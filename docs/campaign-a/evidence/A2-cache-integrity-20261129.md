@@ -52,3 +52,22 @@ now uses a disposable copy.
 4. One byte flipped in a cached render: quarantined (`cache_events`), that render redone, compile and the
    other scene reused, film verified.
 5. `force=True`: no stage reused; 4/4 lines re-synthesized; `release_qualified: true`.
+
+## INV-05: v0.1 reference film through the A2 pipeline (local, observed)
+
+`aether produce examples/films/a-day-out.screenplay.json --out outputs/a2-a-day-out`: every key changed, so
+this was a full real render. Result: 69.8 s, 13 lines, 9/9 checks PASS, `release_qualified: true`,
+character-skill-build `59e01db29626` with `dirty: []`, 308 s wall.
+
+## CI on c52b01d (run 46295370951), observed
+
+| Job | Result |
+|---|---|
+| unit windows-2022 | 133 tests: 131 passed, 2 allowed skips (opt-in E2E); FFmpeg present, so the media-integrity tests ran |
+| unit ubuntu-24.04 | 133 tests: 127 passed, 6 allowed skips (2 opt-in E2E + 4 Windows-only shim) |
+| e2e windows-2022 | **2/2 passed, 0 skipped**; cold manifest: 2 lines synthesized, release_qualified, FFmpeg 9.1 essentials |
+| e2e ubuntu-24.04 | **2/2 passed, 0 skipped**; cold manifest: 2 lines synthesized, release_qualified, FFmpeg 6.1.1 |
+
+G2: **PASS** on c52b01d. Residual for later milestones: the HyperFrames npm transitive lock and verified
+offline provisioning (A6), concurrency/locking of the same keys (A3), and the browser identity on Linux, which
+hashes the `google-chrome` launcher rather than the binary (A6 doctor).
