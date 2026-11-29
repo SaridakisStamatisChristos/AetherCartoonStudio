@@ -1,0 +1,20 @@
+[project]
+name = "aethercartoon"
+version = "0.1.0"
+description = "Local, LLM-free cartoon production engine: screenplay JSON -> Kokoro speech -> lip-synced SVG rig -> HyperFrames render -> FFmpeg film."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["kokoro-onnx==0.6.1", "soundfile==0.14.0", "numpy==2.4.6", "onnxruntime==1.32.0"]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2"]
+
+[project.scripts]
+aethercartoon = "aethercartoon.cli:main"
+
+[tool.setuptools]
+packages = ["aethercartoon"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

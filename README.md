@@ -1,0 +1,109 @@
+# AetherCartoon Studio
+
+**A local, LLM-free cartoon production engine (v0.1).** You write a screenplay JSON and get back a
+verified, lip-synced, multi-character, multi-scene film (`film.mp4` + `film.srt` + poster). Everything
+runs on your machine's CPU: Kokoro ONNX speech, SVG/GSAP character animation, headless-Chrome
+rendering and FFmpeg assembly. There are no paid APIs, no cloud rendering, and no model calls per
+frame or per line.
+
+```
+screenplay.json ──► Kokoro TTS (CPU) ──► character-skill-build scene compiler ──► HyperFrames CLI ──► FFmpeg ──► film.mp4 + .srt
+      ▲                 cached by hash          rig · mouth cues · camera · captions     cached renders     transitions      + verify.json
+library/characters.json (persistent cast: rig + voice per character)
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams and the integration contract.
+
+## Quick start (Windows 10/11)
+
+```powershell
+git clone https://github.com/SaridakisStamatisChristos/AetherCartoonStudio.git
+cd AetherCartoonStudio
+powershell -ExecutionPolicy Bypass -File .\install.ps1        # one-time, ~400 MB of downloads
+.\aether.ps1 produce examples\films\a-day-out.screenplay.json
+```
+
+The film lands in `outputs\a-day-out\`: `film.mp4`, `film.srt`, `film.jpg`, `manifest.json`,
+`verify.json` and `continuity.png`.
+
+**Prerequisites** (the installer checks them): Node.js 22+, Python 3.11, Git for Windows, Google
+Chrome and winget. The installer adds FFmpeg with winget if it is missing. Expect about 1 minute of
+render time per 15 seconds of 1080p film on a typical laptop CPU.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `.\aether.ps1 produce FILE.screenplay.json` | Full pipeline + automatic verification (exit 0 = all checks pass) |
+| `… produce FILE --width 1280 --height 720 --fps 24 --quality draft` | Override resolution, FPS and render quality |
+| `… produce FILE --dry-run` | Speech + compile only (fast check of a new screenplay) |
+| `… produce FILE --offline` | No network: npm cache only, proxies blocked, compositions audited |
+| `… produce FILE --force` | Ignore all caches |
+| `.\aether.ps1 batch examples\films` | Produce every `*.screenplay.json` in a folder; failures don't stop the batch |
+| `.\aether.ps1 verify outputs\a-day-out` | Re-run the acceptance checks |
+| `.\aether.ps1 tts --text "Hi!" --voice af_heart --out hi.wav` | One line of speech |
+| `.\aether.ps1 voices` / `cast` / `doctor` | List voices / the character library / check the install |
+
+`aether.ps1` is a thin wrapper around `python -m aethercartoon`, which works on any OS where the
+dependencies exist.
+
+## Writing a film
+
+- **Screenplay**: scenes, who stands where, and who says or does what. Reference: [docs/SCREENPLAY.md](docs/SCREENPLAY.md).
+- **Cast**: [library/characters.json](library/characters.json). Each character's rig, height and voice
+  are defined once. Screenplays can't override them, so a character looks and sounds the same in every
+  scene and every film.
+- **Examples**: [examples/films/a-day-out.screenplay.json](examples/films/a-day-out.screenplay.json)
+  is two scenes with 6 characters, a narrator and a recurring character, with fade transition,
+  captions and camera cuts. [examples/films/hello.screenplay.json](examples/films/hello.screenplay.json)
+  is a 720p draft smoke test.
+
+## Caching, resume and batch
+
+Every stage is content-addressed: speech per line, compiled scene, render per scene, normalized
+part, final film. Rerunning a command after an interruption, or after editing one line, redoes only
+what changed. An edited line means one new WAV and one scene re-render; a different resolution means
+re-scaling only. Caches live in `cache/` and are shared by all films. Delete the folder to reclaim
+space. Details: [docs/ARCHITECTURE.md#caching-and-resumability](docs/ARCHITECTURE.md#caching-and-resumability).
+
+## Verification
+
+`produce` ends with automatic checks, written to `outputs/<film>/verify.json`:
+decode · format (size, fps, audio) · duration (scenes − transitions) · speech energy in every subtitle
+window · silence between lines · SRT ↔ script · lip-sync cues per line (open while speaking, closed
+at the end) · animation present in every scene · cast continuity (same rig and voice in every scene,
+rig present in each composition). Results of the reference run are in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q                          # unit tests (seconds; no models needed)
+$env:AETHER_INTEGRATION = '1'; .\.venv\Scripts\python.exe -m pytest tests\test_integration.py -q   # real end-to-end render
+```
+
+## Dependencies and pins
+
+All versions are pinned in [aether.lock.json](aether.lock.json) and [requirements.txt](requirements.txt):
+HyperFrames CLI `0.9.52`, character-skill-build commit `59e01db2`, HyperFrames source commit
+`da8c087c` (optional, development only), kokoro-onnx `0.6.1`, and the Kokoro v1.0 model and voices by
+SHA-256. The two upstream projects stay **independent external checkouts** (default
+`%USERPROFILE%\character-skill-build`, override with `AETHER_CHAR_ROOT`). This repository contains
+none of their source, and the engine never modifies them. Licenses:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Model weights, virtual environments, caches and
+videos are never committed.
+
+## Status and limits (v0.1)
+
+- English speech only (`en-us`, `en-gb`). Other languages need a separately verified model.
+- Lip-sync uses the compiler's spectral cue analysis, which is approximate and not phoneme-exact.
+  Installing [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on `PATH` makes the
+  compiler use phoneme-based cues automatically.
+- Characters are limited to the rigs registered in character-skill-build.
+- The character-skill-build studio UI is Vietnamese. An English studio and GUI are future work;
+  v0.1 is the CLI engine.
+- `--offline` blocks npm and proxy-honouring clients and audits compositions for remote assets.
+  Headless Chrome itself ignores proxy variables (see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
+- Optional future layers: LLM-assisted screenplay drafting, which would emit the same validated JSON.
+  The engine itself never needs it.

@@ -1,0 +1,358 @@
+{
+  "film": "<repo>\\outputs\\a-day-out\\film.mp4",
+  "pass": true,
+  "checks": {
+    "decode": {
+      "pass": true,
+      "error": null
+    },
+    "format": {
+      "pass": true,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30.0,
+      "frames": 2094,
+      "audio": {
+        "codec": "aac",
+        "sample_rate": 48000,
+        "channels": 2
+      },
+      "bytes": 10722633
+    },
+    "duration": {
+      "pass": true,
+      "actual": 69.8,
+      "expected": 69.8
+    },
+    "speech": {
+      "pass": true,
+      "lines": [
+        {
+          "start": 6.71,
+          "end": 11.57,
+          "rms_dbfs": -22.7,
+          "text": "Saturday morning. Mia stops at the corner cafe on "
+        },
+        {
+          "start": 11.82,
+          "end": 13.85,
+          "rms_dbfs": -22.4,
+          "text": "Good morning, Mia! The usual?"
+        },
+        {
+          "start": 17.0,
+          "end": 20.33,
+          "rms_dbfs": -25.0,
+          "text": "Yes please. A hot chocolate with extra marshmallow"
+        },
+        {
+          "start": 20.58,
+          "end": 22.92,
+          "rms_dbfs": -22.2,
+          "text": "Coming right up. Where are you off to today?"
+        },
+        {
+          "start": 25.22,
+          "end": 28.91,
+          "rms_dbfs": -24.5,
+          "text": "The animal clinic. My brother is taking Bella for "
+        },
+        {
+          "start": 31.21,
+          "end": 32.94,
+          "rms_dbfs": -21.7,
+          "text": "Give Bella a pat from me!"
+        },
+        {
+          "start": 33.19,
+          "end": 34.83,
+          "rms_dbfs": -24.7,
+          "text": "I will. Thank you, bye!"
+        },
+        {
+          "start": 43.84,
+          "end": 46.28,
+          "rms_dbfs": -23.0,
+          "text": "Hello, you two! And this must be Bella."
+        },
+        {
+          "start": 49.43,
+          "end": 51.67,
+          "rms_dbfs": -20.3,
+          "text": "Yes. She has been a little sleepy this week."
+        },
+        {
+          "start": 51.92,
+          "end": 54.3,
+          "rms_dbfs": -24.0,
+          "text": "Let me take a look. Good girl, Bella."
+        },
+        {
+          "start": 56.8,
+          "end": 60.19,
+          "rms_dbfs": -23.4,
+          "text": "Good news. She is healthy. She just needs more wal"
+        },
+        {
+          "start": 62.49,
+          "end": 64.68,
+          "rms_dbfs": -24.1,
+          "text": "Then we will walk her to the park right now!"
+        },
+        {
+          "start": 64.93,
+          "end": 66.68,
+          "rms_dbfs": -19.9,
+          "text": "Thank you, doctor! Come on, Bella!"
+        }
+      ],
+      "last_line_end": 66.68
+    },
+    "silence": {
+      "pass": true,
+      "gaps": [
+        {
+          "start": 14.0,
+          "end": 16.85,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 23.07,
+          "end": 25.07,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 29.06,
+          "end": 31.06,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 34.98,
+          "end": 43.69,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 46.43,
+          "end": 49.28,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 54.45,
+          "end": 56.65,
+          "rms_dbfs": -120.0
+        },
+        {
+          "start": 60.34,
+          "end": 62.34,
+          "rms_dbfs": -120.0
+        }
+      ],
+      "quietest_line_dbfs": -25.0
+    },
+    "subtitles": {
+      "pass": true,
+      "entries": 13,
+      "lines": 13
+    },
+    "lipsync": {
+      "pass": true,
+      "lines": [
+        {
+          "scene": "cafe",
+          "who": "narrator",
+          "pass": true,
+          "open_fraction": 0.68,
+          "shapes": 31,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "rosa",
+          "pass": true,
+          "open_fraction": 0.54,
+          "shapes": 11,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "mia",
+          "pass": true,
+          "open_fraction": 0.55,
+          "shapes": 19,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "rosa",
+          "pass": true,
+          "open_fraction": 0.62,
+          "shapes": 13,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "mia",
+          "pass": true,
+          "open_fraction": 0.53,
+          "shapes": 27,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "rosa",
+          "pass": true,
+          "open_fraction": 0.47,
+          "shapes": 11,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "cafe",
+          "who": "mia",
+          "pass": true,
+          "open_fraction": 0.65,
+          "shapes": 6,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "dr_lee",
+          "pass": true,
+          "open_fraction": 0.44,
+          "shapes": 13,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "sam",
+          "pass": true,
+          "open_fraction": 0.53,
+          "shapes": 13,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "dr_lee",
+          "pass": true,
+          "open_fraction": 0.43,
+          "shapes": 16,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "dr_lee",
+          "pass": true,
+          "open_fraction": 0.41,
+          "shapes": 20,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "mia",
+          "pass": true,
+          "open_fraction": 0.61,
+          "shapes": 14,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "clinic",
+          "who": "sam",
+          "pass": true,
+          "open_fraction": 0.51,
+          "shapes": 9,
+          "ends_closed": true,
+          "method": "spectral"
+        }
+      ]
+    },
+    "animation": {
+      "pass": true,
+      "scenes": [
+        {
+          "scene": "cafe",
+          "mean_abs_diff": [
+            38.62,
+            3.94
+          ],
+          "pass": true
+        },
+        {
+          "scene": "clinic",
+          "mean_abs_diff": [
+            25.05,
+            27.95
+          ],
+          "pass": true
+        }
+      ]
+    },
+    "continuity": {
+      "pass": true,
+      "cast": {
+        "narrator": {
+          "rig": "narrator",
+          "voice": "bm_george",
+          "scenes": [
+            "cafe"
+          ],
+          "problems": []
+        },
+        "rosa": {
+          "rig": "barista",
+          "voice": "bf_emma",
+          "scenes": [
+            "cafe"
+          ],
+          "problems": []
+        },
+        "mia": {
+          "rig": "girl",
+          "voice": "af_heart",
+          "scenes": [
+            "cafe",
+            "clinic"
+          ],
+          "problems": []
+        },
+        "dr_lee": {
+          "rig": "vet",
+          "voice": "af_bella",
+          "scenes": [
+            "clinic"
+          ],
+          "problems": []
+        },
+        "bella": {
+          "rig": "dog",
+          "voice": null,
+          "scenes": [
+            "clinic"
+          ],
+          "problems": []
+        },
+        "sam": {
+          "rig": "boy",
+          "voice": "am_puck",
+          "scenes": [
+            "clinic"
+          ],
+          "problems": []
+        }
+      },
+      "recurring": [
+        "mia"
+      ]
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "film": "<repo>\\outputs\\hello\\film.mp4",
+  "pass": true,
+  "checks": {
+    "decode": {
+      "pass": true,
+      "error": null
+    },
+    "format": {
+      "pass": true,
+      "width": 1280,
+      "height": 720,
+      "fps": 24.0,
+      "frames": 216,
+      "audio": {
+        "codec": "aac",
+        "sample_rate": 48000,
+        "channels": 2
+      },
+      "bytes": 445086
+    },
+    "duration": {
+      "pass": true,
+      "actual": 9.0,
+      "expected": 9.0
+    },
+    "speech": {
+      "pass": true,
+      "lines": [
+        {
+          "start": 0.6,
+          "end": 1.81,
+          "rms_dbfs": -24.1,
+          "text": "Hi Grandpa!"
+        },
+        {
+          "start": 4.96,
+          "end": 7.79,
+          "rms_dbfs": -25.0,
+          "text": "Hello, sweetheart. Ready for our walk?"
+        }
+      ],
+      "last_line_end": 7.79
+    },
+    "silence": {
+      "pass": true,
+      "gaps": [
+        {
+          "start": 1.96,
+          "end": 4.81,
+          "rms_dbfs": -120.0
+        }
+      ],
+      "quietest_line_dbfs": -25.0
+    },
+    "subtitles": {
+      "pass": true,
+      "entries": 2,
+      "lines": 2
+    },
+    "lipsync": {
+      "pass": true,
+      "lines": [
+        {
+          "scene": "hello",
+          "who": "mia",
+          "pass": true,
+          "open_fraction": 0.6,
+          "shapes": 9,
+          "ends_closed": true,
+          "method": "spectral"
+        },
+        {
+          "scene": "hello",
+          "who": "grandpa",
+          "pass": true,
+          "open_fraction": 0.5,
+          "shapes": 14,
+          "ends_closed": true,
+          "method": "spectral"
+        }
+      ]
+    },
+    "animation": {
+      "pass": true,
+      "scenes": [
+        {
+          "scene": "hello",
+          "mean_abs_diff": [
+            1.84,
+            3.04
+          ],
+          "pass": true
+        }
+      ]
+    },
+    "continuity": {
+      "pass": true,
+      "cast": {
+        "grandpa": {
+          "rig": "grandpa",
+          "voice": "am_michael",
+          "scenes": [
+            "hello"
+          ],
+          "problems": []
+        },
+        "mia": {
+          "rig": "girl",
+          "voice": "af_heart",
+          "scenes": [
+            "hello"
+          ],
+          "problems": []
+        }
+      },
+      "recurring": []
+    }
+  }
+}

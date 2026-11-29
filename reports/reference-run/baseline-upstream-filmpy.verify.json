@@ -1,0 +1,137 @@
+{
+  "file": "<repo>\\outputs\\run-verified\\film.mp4",
+  "bytes": 48962504,
+  "duration_s": 72.2,
+  "video": {
+    "codec": "h264",
+    "width": 1920,
+    "height": 1080,
+    "fps": "30/1",
+    "frames": "2166"
+  },
+  "audio": {
+    "codec": "aac",
+    "sample_rate": "48000",
+    "channels": 2
+  },
+  "decode_ok": true,
+  "lines": [
+    {
+      "start": 6.71,
+      "end": 10.6,
+      "rms_dbfs": -22.5,
+      "speech": true,
+      "text": "Good morning! Welcome to the corner cafe. What can I get you"
+    },
+    {
+      "start": 13.75,
+      "end": 18.03,
+      "rms_dbfs": -25.0,
+      "speech": true,
+      "text": "Hi! Could I have a hot chocolate, please? With extra marshma"
+    },
+    {
+      "start": 18.28,
+      "end": 21.86,
+      "rms_dbfs": -22.8,
+      "speech": true,
+      "text": "Extra marshmallows, coming right up. Are you heading to scho"
+    },
+    {
+      "start": 24.16,
+      "end": 27.89,
+      "rms_dbfs": -24.7,
+      "speech": true,
+      "text": "Not today. I am visiting the animal clinic with my brother."
+    },
+    {
+      "start": 30.19,
+      "end": 32.94,
+      "rms_dbfs": -22.4,
+      "speech": true,
+      "text": "How lovely. Here you go, and have a wonderful day!"
+    },
+    {
+      "start": 33.19,
+      "end": 35.01,
+      "rms_dbfs": -25.1,
+      "speech": true,
+      "text": "Thank you so much. Bye!"
+    },
+    {
+      "start": 44.04,
+      "end": 47.89,
+      "rms_dbfs": -23.5,
+      "speech": true,
+      "text": "Hello there! Is this Bella? She looks very happy to see us."
+    },
+    {
+      "start": 51.04,
+      "end": 54.05,
+      "rms_dbfs": -20.8,
+      "speech": true,
+      "text": "Yes, this is Bella. She has been a little tired this week."
+    },
+    {
+      "start": 54.3,
+      "end": 56.9,
+      "rms_dbfs": -23.7,
+      "speech": true,
+      "text": "Let me take a quick look. Good girl, Bella."
+    },
+    {
+      "start": 59.4,
+      "end": 63.85,
+      "rms_dbfs": -23.0,
+      "speech": true,
+      "text": "Good news! She is healthy. She just needs more walks and fre"
+    },
+    {
+      "start": 66.15,
+      "end": 69.03,
+      "rms_dbfs": -20.5,
+      "speech": true,
+      "text": "Thank you, doctor! Come on, Bella, let's go for a walk."
+    }
+  ],
+  "gaps": [
+    {
+      "start": 10.7,
+      "end": 13.65,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 21.96,
+      "end": 24.06,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 27.99,
+      "end": 30.09,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 35.11,
+      "end": 43.94,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 47.99,
+      "end": 50.94,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 57.0,
+      "end": 59.3,
+      "rms_dbfs": -120.0
+    },
+    {
+      "start": 63.95,
+      "end": 66.05,
+      "rms_dbfs": -120.0
+    }
+  ],
+  "last_line_end_s": 69.03,
+  "last_line_within_video": true,
+  "pass": true
+}

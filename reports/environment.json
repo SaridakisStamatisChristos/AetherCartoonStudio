@@ -1,0 +1,53 @@
+{
+  "_about": "Reference machine on which v0.1 was verified (2026-11-29). Pins for reproduction are in aether.lock.json and requirements.txt.",
+  "machine": {
+    "os": "Microsoft Windows 11 Home 10.0.26300",
+    "cpu": "AMD Ryzen 9 7845HX (CPU inference and capture; no CUDA)",
+    "ram_gb": 15.2
+  },
+  "tools": {
+    "node": "22.17.0",
+    "npm": "10.9.2",
+    "python": "3.11.9",
+    "git": "2.53.0.windows.1",
+    "ffmpeg": "9.1-full_build-www.gyan.dev (winget Gyan.FFmpeg)",
+    "bun": "1.4.5 (winget Oven-sh.Bun; hyperframes declares 1.4.4)",
+    "chrome": "158.0.8127.37 (scene timing); HyperFrames capture uses its own chrome-headless-shell"
+  },
+  "python_packages": {
+    "kokoro-onnx": "0.6.1",
+    "onnxruntime": "1.32.0",
+    "onnxruntime_provider_used": "CPUExecutionProvider",
+    "numpy": "2.4.6",
+    "soundfile": "0.14.0",
+    "phonemizer": "3.6.0",
+    "espeakng-loader": "0.2.4",
+    "pytest": "8.4.2 (dev)"
+  },
+  "renderer": {
+    "hyperframes_cli_npm": "0.9.52",
+    "hyperframes_fork_local_cli": "0.9.106 (built from da8c087c; verified, not used by the engine)"
+  },
+  "upstream_checkouts": {
+    "character-skill-build": {
+      "path": "~/character-skill-build",
+      "branch": "main",
+      "commit": "59e01db29626fd90a265a8d4b5b30b45a7c4f133",
+      "origin": "https://github.com/SaridakisStamatisChristos/character-skill-build.git",
+      "upstream": "https://github.com/tinhthanh/character-skill-build.git",
+      "status": "clean"
+    },
+    "hyperframes": {
+      "path": "~/hyperframes",
+      "branch": "main",
+      "commit": "da8c087c2e9a1455a067262f6086d419ddab58f9",
+      "origin": "https://github.com/SaridakisStamatisChristos/hyperframes.git",
+      "upstream": "https://github.com/heygen-com/hyperframes.git",
+      "status": "clean (bun install placed lefthook git hooks in .git/hooks)"
+    }
+  },
+  "models": {
+    "kokoro-v1.0.onnx": { "bytes": 325505369, "sha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a" },
+    "voices-v1.0.bin": { "bytes": 28214398, "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" }
+  }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Git-sh shim: upstream scripts call python3; Windows ships python.exe.
+exec python "$@"

@@ -1,0 +1,12 @@
+{
+  "_about": "Persistent cast. A screenplay refers to characters by these names; rig, height, species and voice come only from here, so a character looks and sounds the same in every scene and every film. rig = a character id registered in character-skill-build (characters/*.js, plus the built-in 'vet'); voice = a Kokoro voice id.",
+  "characters": {
+    "mia":     { "rig": "girl",    "height": 600, "voice": "af_heart",  "speed": 1.0, "lang": "en-us", "description": "Curious girl in a yellow dress; Sam's older sister." },
+    "sam":     { "rig": "boy",     "height": 570, "voice": "am_puck",   "speed": 1.0, "lang": "en-us", "description": "Mia's younger brother; Bella's owner." },
+    "rosa":    { "rig": "barista", "height": 760, "voice": "bf_emma",   "speed": 1.0, "lang": "en-gb", "description": "Barista at the corner cafe." },
+    "dr_lee":  { "rig": "vet",     "height": 760, "voice": "af_bella",  "speed": 1.0, "lang": "en-us", "description": "Friendly veterinarian." },
+    "grandpa": { "rig": "grandpa", "height": 700, "voice": "am_michael", "speed": 0.95, "lang": "en-us", "description": "Mia and Sam's grandfather." },
+    "bella":   { "species": "dog", "height": 320, "description": "Sam's dog. Does not speak." },
+    "narrator": { "narrator": true, "voice": "bm_george", "speed": 1.0, "lang": "en-gb", "description": "Off-screen storyteller." }
+  }
+}

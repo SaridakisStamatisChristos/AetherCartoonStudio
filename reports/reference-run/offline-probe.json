@@ -1,0 +1,22 @@
+{
+  "screenplay": "examples\\films\\hello.screenplay.json",
+  "exit_code": 0,
+  "output": "<repo>\\outputs\\offline-probe-20261129-192404",
+  "samples": 37,
+  "processes_watched": [
+    "chrome-headless-shell",
+    "cmd",
+    "conhost",
+    "ffmpeg",
+    "ffprobe",
+    "node",
+    "nvidia-smi",
+    "powershell",
+    "python",
+    "tasklist"
+  ],
+  "connections_seen": 32,
+  "loopback_only": true,
+  "external": [],
+  "external_processes": []
+}

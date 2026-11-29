@@ -1,0 +1,19 @@
+# Large or machine-specific — never committed
+.venv/
+models/
+cache/
+build/
+outputs/
+node_modules/
+reports/logs/
+reports/hf-check-*/
+*.mp4
+*.mov
+*.webm
+*.wav
+*.onnx
+*.bin
+*.partial.*
+__pycache__/
+.pytest_cache/
+*.code-workspace

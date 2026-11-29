@@ -1,0 +1,223 @@
+"""Command line: python -m aethercartoon <command>  (or .\\aether.ps1 <command> on Windows).
+
+  produce  SCREENPLAY [--width W --height H --fps N --quality Q --out DIR --force --offline --dry-run --no-verify]
+  batch    PATH...    produce every *.screenplay.json given (files or folders); continue past failures
+  verify   OUT_DIR    re-run the acceptance checks on a produced film
+  tts      --text T --voice V --out F.wav [--speed S --lang L]
+  voices   list Kokoro voices
+  cast     list the character library
+  doctor   check tools, pins, models and the npm cache (with --offline: what an offline run needs)
+
+No command calls an LLM or a paid/cloud service.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import __version__
+from .config import AetherError, Settings
+from .util import sha256_file
+
+
+def _settings(a) -> Settings:
+    s = Settings(offline=getattr(a, "offline", False))
+    if getattr(a, "char_root", None):
+        s.char_root = Path(a.char_root)
+    return s
+
+
+def cmd_produce(a) -> int:
+    from . import screenplay
+    from .pipeline import Producer
+    from .verify import summary, verify_film
+
+    s = _settings(a)
+    plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality})
+    manifest = Producer(s, force=a.force, dry_run=a.dry_run).produce(plan, Path(a.out) if a.out else None)
+    if a.dry_run or a.no_verify:
+        return 0
+    report = verify_film(Path(manifest["output"]["path"]).parent, plan.library)
+    print("verification:\n" + summary(report))
+    return 0 if report["pass"] else 2
+
+
+def cmd_batch(a) -> int:
+    files = []
+    for p in map(Path, a.paths):
+        files += sorted(p.rglob("*.screenplay.json")) if p.is_dir() else [p]
+    if not files:
+        raise AetherError("batch: no *.screenplay.json found")
+    results = []
+    for f in files:
+        print(f"\n=== {f}")
+        t = time.perf_counter()
+        ns = argparse.Namespace(**{**vars(a), "screenplay": str(f), "out": None})
+        try:
+            code = cmd_produce(ns)
+        except AetherError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            code = 1
+        results.append({"screenplay": str(f), "exit": code, "seconds": round(time.perf_counter() - t, 1)})
+    print("\nbatch summary:")
+    for r in results:
+        print(f"  {'OK  ' if r['exit'] == 0 else 'FAIL'} {r['seconds']:7.1f}s  {r['screenplay']}")
+    return 0 if all(r["exit"] == 0 for r in results) else 1
+
+
+def cmd_verify(a) -> int:
+    from .screenplay import load_library
+    from .verify import summary, verify_film
+
+    report = verify_film(Path(a.out_dir), load_library(_settings(a)))
+    print(summary(report) if not a.json else json.dumps(report, indent=2))
+    return 0 if report["pass"] else 2
+
+
+def cmd_tts(a) -> int:
+    from .tts import SpeechEngine
+
+    eng = SpeechEngine(_settings(a))
+    clip = eng.speak(a.text, a.voice, a.speed, a.lang)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(clip.path, a.out)
+    print(json.dumps({**clip.meta, "path": str(Path(a.out).resolve()), "cached": clip.cached}))
+    return 0
+
+
+def cmd_voices(a) -> int:
+    from .tts import SpeechEngine
+
+    eng = SpeechEngine(_settings(a))
+    print(f"provider: {eng.provider()}")
+    print("\n".join(v for v in eng.voices() if a.all or v[:2] in ("af", "am", "bf", "bm")))
+    return 0
+
+
+def cmd_cast(a) -> int:
+    from .screenplay import load_library
+
+    for name, c in load_library(_settings(a)).items():
+        print(f"  {name:<10} rig={c.get('rig') or c.get('species') or 'narrator':<9} voice={c.get('voice') or '-':<11} {c.get('description', '')}")
+    return 0
+
+
+def _ver(cmd):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        return (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 and (p.stdout or p.stderr).strip() else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def cmd_doctor(a) -> int:
+    s = _settings(a)
+    rows, ok = [], True
+
+    def row(name, good, detail, required=True):
+        nonlocal ok
+        ok &= good or not required
+        rows.append(f"  {'ok  ' if good else ('FAIL' if required else 'warn')} {name:<22} {detail}")
+
+    row("python", sys.version_info[:2] >= (3, 10), sys.version.split()[0])
+    for tool in ("ffmpeg", "ffprobe"):
+        v = _ver([tool, "-version"])
+        row(tool, bool(v), v or "not found: winget install --id Gyan.FFmpeg -e")
+    node = _ver(["node", "--version"])
+    row("node", bool(node), node or "not found: install Node.js 22+")
+    row("chrome", bool(s.chrome()), s.chrome() or "not found: install Google Chrome or set CHROME")
+    if sys.platform == "win32":
+        row("git sh", (Path(s.env()["PATH"].split(";")[-1]) / "sh.exe").is_file() or bool(shutil.which("sh")), "Git for Windows sh.exe (used by tools/chrome.sh)")
+    commit = s.char_commit()
+    row("character-skill-build", bool(commit), f"{s.char_root} @ {commit[:12] if commit else '-'}")
+    row("  pinned commit", commit == s.char_commit_pinned, f"lock {s.char_commit_pinned[:12]}", required=False)
+    for key in ("model", "voices"):
+        spec = s.lock["kokoro"][key]
+        p = s.models_dir / spec["file"]
+        good = p.is_file() and (a.quick or sha256_file(p) == spec["sha256"])
+        row(f"kokoro {key}", good, f"{p}{'' if a.quick else ' (sha256 verified)' if good else ' missing or hash mismatch: run install.ps1'}")
+    try:
+        import kokoro_onnx  # noqa: F401
+        import onnxruntime
+
+        row("kokoro-onnx", True, f"onnxruntime {onnxruntime.__version__}, providers {onnxruntime.get_available_providers()}")
+    except ImportError as exc:
+        row("kokoro-onnx", False, f"{exc} (run install.ps1)")
+    env = s.env()
+    hf = subprocess.run([s.npx(), "--yes", f"hyperframes@{s.hyperframes_version}", "--version"], capture_output=True, text=True, env=env, timeout=300) \
+        if shutil.which("npx.cmd" if sys.platform == "win32" else "npx") else None
+    hf_ok = bool(hf and hf.returncode == 0)
+    row(f"hyperframes@{s.hyperframes_version}", hf_ok, ("in npm cache" if s.offline else "available") if hf_ok else
+        ("not in the npm cache: run install.ps1 online first" if s.offline else ((hf.stderr if hf else "npx missing").strip()[-200:])))
+    print(f"AetherCartoon Studio {__version__} doctor{' (offline)' if s.offline else ''}\n" + "\n".join(rows))
+    return 0 if ok else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="aethercartoon", description="Local, LLM-free cartoon production engine.")
+    ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--char-root", help="character-skill-build checkout (default: AETHER_CHAR_ROOT or ~/character-skill-build)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def render_opts(p):
+        p.add_argument("--width", type=int)
+        p.add_argument("--height", type=int)
+        p.add_argument("--fps", type=int)
+        p.add_argument("--quality", choices=["draft", "looks", "standard", "high", "delivery"])
+        p.add_argument("--force", action="store_true", help="ignore caches and redo every stage")
+        p.add_argument("--offline", action="store_true", help="no network: npm cache only, proxies blocked, compositions audited")
+        p.add_argument("--dry-run", action="store_true", help="speech + compile only")
+        p.add_argument("--no-verify", action="store_true")
+
+    p = sub.add_parser("produce", help="screenplay -> verified film")
+    p.add_argument("screenplay")
+    p.add_argument("--out", help="output folder (default outputs/<film id>)")
+    render_opts(p)
+    p.set_defaults(fn=cmd_produce)
+
+    p = sub.add_parser("batch", help="produce many screenplays")
+    p.add_argument("paths", nargs="+")
+    render_opts(p)
+    p.set_defaults(fn=cmd_batch)
+
+    p = sub.add_parser("verify", help="acceptance checks on a produced film")
+    p.add_argument("out_dir")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_verify)
+
+    p = sub.add_parser("tts", help="one line of Kokoro speech")
+    p.add_argument("--text", required=True)
+    p.add_argument("--voice", default="af_heart")
+    p.add_argument("--out", required=True)
+    p.add_argument("--speed", type=float, default=1.0)
+    p.add_argument("--lang", default="en-us")
+    p.set_defaults(fn=cmd_tts)
+
+    p = sub.add_parser("voices", help="list Kokoro voices")
+    p.add_argument("--all", action="store_true")
+    p.set_defaults(fn=cmd_voices)
+
+    sub.add_parser("cast", help="list the character library").set_defaults(fn=cmd_cast)
+
+    p = sub.add_parser("doctor", help="check the installation")
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--quick", action="store_true", help="skip model hashing")
+    p.set_defaults(fn=cmd_doctor)
+    return ap
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
+    try:
+        return a.fn(a)
+    except AetherError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\ninterrupted: completed stages are cached; rerun the same command to resume", file=sys.stderr)
+        return 130

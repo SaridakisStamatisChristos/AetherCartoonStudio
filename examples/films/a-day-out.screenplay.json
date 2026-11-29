@@ -1,0 +1,56 @@
+{
+  "id": "a-day-out",
+  "title": "A Day Out",
+  "description": "Two scenes. Mia appears in both (same rig, same voice): she buys a hot chocolate, then joins Sam and Bella at the vet.",
+  "output": { "width": 1920, "height": 1080, "fps": 30, "quality": "looks" },
+  "transition": { "kind": "fade", "duration": 0.8 },
+  "subtitles": true,
+  "poster": 3.0,
+  "seed": 11,
+  "scenes": [
+    {
+      "id": "cafe",
+      "background": { "wall": "#7a4b3a", "wallDark": "#3b2219", "floor": "#4a2e22" },
+      "props": [ { "kind": "counter", "x": 1560, "color": "#8d5a3b" } ],
+      "characters": [
+        { "name": "narrator" },
+        { "name": "rosa", "x": 1320, "faces": "mia" },
+        { "name": "mia", "x": 640, "enter": "left", "faces": "rosa" }
+      ],
+      "script": [
+        { "who": "narrator", "say": "Saturday morning. Mia stops at the corner cafe on her way across town." },
+        { "who": "rosa", "say": "Good morning, Mia! The usual?", "mood": "happy", "do": ["wave"] },
+        { "who": "mia", "say": "Yes please. A hot chocolate with extra marshmallows.", "mood": "happy" },
+        { "who": "rosa", "say": "Coming right up. Where are you off to today?", "do": ["nod"], "shot": "wide" },
+        { "who": "mia", "say": "The animal clinic. My brother is taking Bella for a check-up.", "do": ["nod"] },
+        { "who": "rosa", "say": "Give Bella a pat from me!", "mood": "happy" },
+        { "who": "mia", "say": "I will. Thank you, bye!", "do": ["wave"], "shot": "wide" }
+      ],
+      "camera": true,
+      "captions": true
+    },
+    {
+      "id": "clinic",
+      "background": { "wall": "#1f4a5c", "wallDark": "#0c1c26", "floor": "#0f2a38" },
+      "props": [ { "kind": "counter", "x": 250, "color": "#5f7d8c" } ],
+      "characters": [
+        { "name": "dr_lee", "x": 560, "enter": "left", "faces": "sam" },
+        { "name": "bella", "x": 960, "faces": "dr_lee" },
+        { "name": "sam", "x": 1300, "seated": "chair", "faces": "dr_lee" },
+        { "name": "mia", "x": 1620, "faces": "dr_lee" }
+      ],
+      "script": [
+        { "who": "bella", "do": ["wagTail"] },
+        { "who": "dr_lee", "say": "Hello, you two! And this must be Bella.", "mood": "happy", "do": ["wave"] },
+        { "who": "sam", "say": "Yes. She has been a little sleepy this week.", "mood": "worried" },
+        { "who": "dr_lee", "say": "Let me take a look. Good girl, Bella.", "shot": ["dr_lee", "bella"] },
+        { "who": "bella", "do": ["bark"] },
+        { "who": "dr_lee", "say": "Good news. She is healthy. She just needs more walks.", "mood": "happy", "do": ["nod"], "shot": "wide" },
+        { "who": "mia", "say": "Then we will walk her to the park right now!", "mood": "happy" },
+        { "who": "sam", "say": "Thank you, doctor! Come on, Bella!", "mood": "happy", "do": ["cheer"] }
+      ],
+      "camera": true,
+      "captions": true
+    }
+  ]
+}

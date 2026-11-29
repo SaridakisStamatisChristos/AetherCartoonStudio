@@ -1,0 +1,421 @@
+{
+  "engine": "0.1.0",
+  "film": {
+    "id": "a-day-out",
+    "title": "A Day Out",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "quality": "looks",
+    "canvas": [
+      1920,
+      1080
+    ],
+    "transition": "fade",
+    "transition_duration": 0.8,
+    "screenplay": "<repo>\\examples\\films\\a-day-out.screenplay.json"
+  },
+  "output": {
+    "path": "<repo>\\outputs\\a-day-out\\film.mp4",
+    "srt": "<repo>\\outputs\\a-day-out\\film.srt",
+    "poster": "<repo>\\outputs\\a-day-out\\film.jpg",
+    "duration": 69.8,
+    "probe": {
+      "duration": 69.8,
+      "video": {
+        "width": 1920,
+        "height": 1080,
+        "fps": "30/1",
+        "frames": 2094,
+        "codec": "h264"
+      },
+      "audio": {
+        "codec": "aac",
+        "sample_rate": 48000,
+        "channels": 2
+      }
+    },
+    "scene_offsets": [
+      0.0,
+      37.5
+    ],
+    "lines": [
+      {
+        "start": 6.71,
+        "end": 11.57,
+        "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+        "scene": "cafe"
+      },
+      {
+        "start": 11.82,
+        "end": 13.85,
+        "text": "Good morning, Mia! The usual?",
+        "scene": "cafe"
+      },
+      {
+        "start": 17.0,
+        "end": 20.33,
+        "text": "Yes please. A hot chocolate with extra marshmallows.",
+        "scene": "cafe"
+      },
+      {
+        "start": 20.58,
+        "end": 22.92,
+        "text": "Coming right up. Where are you off to today?",
+        "scene": "cafe"
+      },
+      {
+        "start": 25.22,
+        "end": 28.91,
+        "text": "The animal clinic. My brother is taking Bella for a check-up.",
+        "scene": "cafe"
+      },
+      {
+        "start": 31.21,
+        "end": 32.94,
+        "text": "Give Bella a pat from me!",
+        "scene": "cafe"
+      },
+      {
+        "start": 33.19,
+        "end": 34.83,
+        "text": "I will. Thank you, bye!",
+        "scene": "cafe"
+      },
+      {
+        "start": 43.84,
+        "end": 46.28,
+        "text": "Hello, you two! And this must be Bella.",
+        "scene": "clinic"
+      },
+      {
+        "start": 49.43,
+        "end": 51.67,
+        "text": "Yes. She has been a little sleepy this week.",
+        "scene": "clinic"
+      },
+      {
+        "start": 51.92,
+        "end": 54.3,
+        "text": "Let me take a look. Good girl, Bella.",
+        "scene": "clinic"
+      },
+      {
+        "start": 56.8,
+        "end": 60.19,
+        "text": "Good news. She is healthy. She just needs more walks.",
+        "scene": "clinic"
+      },
+      {
+        "start": 62.49,
+        "end": 64.68,
+        "text": "Then we will walk her to the park right now!",
+        "scene": "clinic"
+      },
+      {
+        "start": 64.93,
+        "end": 66.68,
+        "text": "Thank you, doctor! Come on, Bella!",
+        "scene": "clinic"
+      }
+    ],
+    "expected_duration": 69.8
+  },
+  "cast": {
+    "narrator": {
+      "rig": "narrator",
+      "voice": "bm_george",
+      "scenes": [
+        "cafe"
+      ]
+    },
+    "rosa": {
+      "rig": "barista",
+      "voice": "bf_emma",
+      "scenes": [
+        "cafe"
+      ]
+    },
+    "mia": {
+      "rig": "girl",
+      "voice": "af_heart",
+      "scenes": [
+        "cafe",
+        "clinic"
+      ]
+    },
+    "dr_lee": {
+      "rig": "vet",
+      "voice": "af_bella",
+      "scenes": [
+        "clinic"
+      ]
+    },
+    "bella": {
+      "rig": "dog",
+      "voice": null,
+      "scenes": [
+        "clinic"
+      ]
+    },
+    "sam": {
+      "rig": "boy",
+      "voice": "am_puck",
+      "scenes": [
+        "clinic"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "cafe",
+      "composition": "<repo>\\build\\a-day-out\\cafe\\composition",
+      "part": "<repo>\\cache\\parts\\7e7eb89a4df2662f2b39.mp4",
+      "duration": 38.3,
+      "compile_key": "d29028cbbf963476ae35",
+      "render_key": "6d420c223cd9b87f074e",
+      "part_key": "7e7eb89a4df2662f2b39",
+      "reused": {
+        "compile": true,
+        "render": true,
+        "normalize": true
+      },
+      "speech": [
+        {
+          "who": "narrator",
+          "voice": "bm_george",
+          "key": "f4fca8c63a320f4f8dfc",
+          "file": "voice/narrator-f4fca8c63a320f4f8dfc.wav",
+          "duration_s": 4.862,
+          "cached": true,
+          "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+          "rms_dbfs": -22.7
+        },
+        {
+          "who": "rosa",
+          "voice": "bf_emma",
+          "key": "f0065505496a9572dd0e",
+          "file": "voice/rosa-f0065505496a9572dd0e.wav",
+          "duration_s": 2.033,
+          "cached": true,
+          "text": "Good morning, Mia! The usual?",
+          "rms_dbfs": -22.4
+        },
+        {
+          "who": "mia",
+          "voice": "af_heart",
+          "key": "5f400c2f86566b46f451",
+          "file": "voice/mia-5f400c2f86566b46f451.wav",
+          "duration_s": 3.327,
+          "cached": true,
+          "text": "Yes please. A hot chocolate with extra marshmallows.",
+          "rms_dbfs": -24.9
+        },
+        {
+          "who": "rosa",
+          "voice": "bf_emma",
+          "key": "e74cea6a883de1fe8e4e",
+          "file": "voice/rosa-e74cea6a883de1fe8e4e.wav",
+          "duration_s": 2.336,
+          "cached": true,
+          "text": "Coming right up. Where are you off to today?",
+          "rms_dbfs": -22.1
+        },
+        {
+          "who": "mia",
+          "voice": "af_heart",
+          "key": "a8727455d140a3963c69",
+          "file": "voice/mia-a8727455d140a3963c69.wav",
+          "duration_s": 3.69,
+          "cached": true,
+          "text": "The animal clinic. My brother is taking Bella for a check-up.",
+          "rms_dbfs": -24.4
+        },
+        {
+          "who": "rosa",
+          "voice": "bf_emma",
+          "key": "9496f9681571c4d4bdfd",
+          "file": "voice/rosa-9496f9681571c4d4bdfd.wav",
+          "duration_s": 1.731,
+          "cached": true,
+          "text": "Give Bella a pat from me!",
+          "rms_dbfs": -21.7
+        },
+        {
+          "who": "mia",
+          "voice": "af_heart",
+          "key": "7c61408b711320d02172",
+          "file": "voice/mia-7c61408b711320d02172.wav",
+          "duration_s": 1.645,
+          "cached": true,
+          "text": "I will. Thank you, bye!",
+          "rms_dbfs": -24.7
+        }
+      ],
+      "timings": {
+        "duration": 38.3,
+        "lines": [
+          {
+            "start": 6.71,
+            "end": 11.57,
+            "text": "Saturday morning. Mia stops at the corner cafe on her way across town."
+          },
+          {
+            "start": 11.82,
+            "end": 13.850000000000001,
+            "text": "Good morning, Mia! The usual?"
+          },
+          {
+            "start": 17,
+            "end": 20.33,
+            "text": "Yes please. A hot chocolate with extra marshmallows."
+          },
+          {
+            "start": 20.58,
+            "end": 22.919999999999998,
+            "text": "Coming right up. Where are you off to today?"
+          },
+          {
+            "start": 25.22,
+            "end": 28.91,
+            "text": "The animal clinic. My brother is taking Bella for a check-up."
+          },
+          {
+            "start": 31.21,
+            "end": 32.94,
+            "text": "Give Bella a pat from me!"
+          },
+          {
+            "start": 33.19,
+            "end": 34.83,
+            "text": "I will. Thank you, bye!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clinic",
+      "composition": "<repo>\\build\\a-day-out\\clinic\\composition",
+      "part": "<repo>\\cache\\parts\\c7a8e0f312532c16d18d.mp4",
+      "duration": 32.3,
+      "compile_key": "c6d1bc20fb90dbabac50",
+      "render_key": "c7a8287c29a52abdcf5e",
+      "part_key": "c7a8e0f312532c16d18d",
+      "reused": {
+        "compile": true,
+        "render": true,
+        "normalize": true
+      },
+      "speech": [
+        {
+          "who": "dr_lee",
+          "voice": "af_bella",
+          "key": "64f5e39f4db64622a2e9",
+          "file": "voice/dr_lee-64f5e39f4db64622a2e9.wav",
+          "duration_s": 2.436,
+          "cached": true,
+          "text": "Hello, you two! And this must be Bella.",
+          "rms_dbfs": -22.9
+        },
+        {
+          "who": "sam",
+          "voice": "am_puck",
+          "key": "650a9ce065fcf116c213",
+          "file": "voice/sam-650a9ce065fcf116c213.wav",
+          "duration_s": 2.243,
+          "cached": true,
+          "text": "Yes. She has been a little sleepy this week.",
+          "rms_dbfs": -20.3
+        },
+        {
+          "who": "dr_lee",
+          "voice": "af_bella",
+          "key": "ccf7957176a3593ec05e",
+          "file": "voice/dr_lee-ccf7957176a3593ec05e.wav",
+          "duration_s": 2.379,
+          "cached": true,
+          "text": "Let me take a look. Good girl, Bella.",
+          "rms_dbfs": -23.9
+        },
+        {
+          "who": "dr_lee",
+          "voice": "af_bella",
+          "key": "696cdf3f184436a800b1",
+          "file": "voice/dr_lee-696cdf3f184436a800b1.wav",
+          "duration_s": 3.393,
+          "cached": true,
+          "text": "Good news. She is healthy. She just needs more walks.",
+          "rms_dbfs": -23.3
+        },
+        {
+          "who": "mia",
+          "voice": "af_heart",
+          "key": "92c196a2c07e315565e9",
+          "file": "voice/mia-92c196a2c07e315565e9.wav",
+          "duration_s": 2.189,
+          "cached": true,
+          "text": "Then we will walk her to the park right now!",
+          "rms_dbfs": -24.1
+        },
+        {
+          "who": "sam",
+          "voice": "am_puck",
+          "key": "b7dd1f0a3c35238fef1c",
+          "file": "voice/sam-b7dd1f0a3c35238fef1c.wav",
+          "duration_s": 1.753,
+          "cached": true,
+          "text": "Thank you, doctor! Come on, Bella!",
+          "rms_dbfs": -19.9
+        }
+      ],
+      "timings": {
+        "duration": 32.3,
+        "lines": [
+          {
+            "start": 6.34,
+            "end": 8.780000000000001,
+            "text": "Hello, you two! And this must be Bella."
+          },
+          {
+            "start": 11.93,
+            "end": 14.17,
+            "text": "Yes. She has been a little sleepy this week."
+          },
+          {
+            "start": 14.42,
+            "end": 16.8,
+            "text": "Let me take a look. Good girl, Bella."
+          },
+          {
+            "start": 19.3,
+            "end": 22.69,
+            "text": "Good news. She is healthy. She just needs more walks."
+          },
+          {
+            "start": 24.99,
+            "end": 27.18,
+            "text": "Then we will walk her to the park right now!"
+          },
+          {
+            "start": 27.43,
+            "end": 29.18,
+            "text": "Thank you, doctor! Come on, Bella!"
+          }
+        ]
+      }
+    }
+  ],
+  "versions": {
+    "hyperframes_cli": "0.9.52",
+    "character_skill_build": "59e01db29626fd90a265a8d4b5b30b45a7c4f133",
+    "kokoro_model": "26253d766db03519",
+    "python": "3.11.9"
+  },
+  "speech_stats": {
+    "synthesized": 0,
+    "reused": 13,
+    "synth_seconds": 0.0
+  },
+  "offline": false,
+  "wall_seconds": 1.0
+}

@@ -1,0 +1,88 @@
+# Screenplay format (v0.1)
+
+A screenplay is one JSON file (`*.screenplay.json`) describing a whole film. Unknown keys are errors.
+Working examples are in `examples/films/`.
+
+```json
+{
+  "id": "a-day-out",
+  "title": "A Day Out",
+  "output": { "width": 1920, "height": 1080, "fps": 30, "quality": "looks" },
+  "canvas": { "width": 1920, "height": 1080 },
+  "transition": { "kind": "fade", "duration": 0.8 },
+  "subtitles": true,
+  "poster": 3.0,
+  "seed": 11,
+  "intro": { "title": "A Day Out", "text": "Episode 1" },
+  "outro": { "title": "The End" },
+  "library": "my-cast.json",
+  "scenes": [ { "...": "see below" } ]
+}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `id` | file name | Output folder `outputs/<id>/`; lowercase letters, digits, `-` |
+| `output.width/height` | 1920×1080 | Final video size; must keep the canvas aspect ratio (FFmpeg scales with Lanczos) |
+| `output.fps` | 30 | Render and output frame rate (1–120) |
+| `output.quality` | `looks` | HyperFrames quality: `draft` (fast preview), `looks`, `standard`, `high`, `delivery` |
+| `canvas` | 1920×1080 | Composition size the rig is laid out on (character `x` positions use it); use 1080×1920 for vertical |
+| `transition.kind` | `fade` | `fade`, `dissolve`, `fadeblack`, `slide`, `wipe`, or `cut` (no overlap) |
+| `transition.duration` | 0.8 | Overlap in seconds (0–3; ignored for `cut`) |
+| `subtitles` | true | Write `film.srt` from every spoken line |
+| `poster` | 1.0 | Second of the film saved as `film.jpg`; `false` for none |
+| `seed` | — | Base random seed; scene *n* gets `seed + n` unless it sets its own |
+| `intro` / `outro` | — | Title cards (`title`, `text`, `cta`, `logo`, `dur`, `color`), kept on the first / last scene |
+| `library` | `library/characters.json` | Alternative cast file, relative to the screenplay |
+
+## Scenes
+
+```json
+{
+  "id": "clinic",
+  "background": { "wall": "#1f4a5c", "wallDark": "#0c1c26", "floor": "#0f2a38" },
+  "props": [ { "kind": "counter", "x": 250, "color": "#5f7d8c" } ],
+  "characters": [
+    { "name": "dr_lee", "x": 560, "enter": "left", "faces": "sam" },
+    { "name": "sam", "x": 1300, "seated": "chair", "faces": "dr_lee" },
+    "bella"
+  ],
+  "script": [
+    { "who": "bella", "do": ["wagTail"] },
+    { "who": "dr_lee", "say": "Hello! And this must be Bella.", "mood": "happy", "do": ["wave"] },
+    { "who": "sam", "say": "She has been sleepy this week.", "mood": "worried", "shot": "wide" },
+    { "together": [ { "who": "dr_lee", "do": ["nod"] }, { "who": "sam", "do": ["cheer"] } ] }
+  ],
+  "camera": true,
+  "captions": true
+}
+```
+
+- `characters` lists **library names** with per-scene placement only: `x`, `enter`, `faces`, `seated`,
+  `holds`, `holdsHidden`, `z`, `on`, `wears`, `side`, `rides`, `inTub`. Identity keys (`id`, `rig`,
+  `species`, `height`, `voice`) are rejected here, because they come from the library so that each
+  character stays the same across scenes and films.
+- `script` turns use the character-skill-build turn keys (`who`, `say`, `do`, `shot`, `mood`, `show`,
+  `enter`, `exit`, `view`, `dur`, …). Every `say` without an `audio` gets Kokoro speech in the speaker's
+  library voice. A per-line `voice` is rejected.
+- Other scene keys pass through to `tools/scene.py` unchanged: `seed`, `gap`, `background`, `props`,
+  `camera`, `captions`, `layout`, `music`, `musicVolume`, `set`, `sides`, `marks`, `sounds`, `hook`.
+  Their full reference is in character-skill-build (`python tools/scene.py --help`, `references/`).
+- Actions in `do` come from the rig (`wave`, `nod`, `cheer`, `greet`, `write`, `bark`, `wagTail`,
+  `meow`, `[face, "@name"]`, `[handOver, "@name"]`, …); see `tools/action-catalog.json` upstream.
+
+## Character library (`library/characters.json`)
+
+```json
+{ "characters": {
+    "mia":      { "rig": "girl", "height": 600, "voice": "af_heart", "speed": 1.0, "lang": "en-us" },
+    "bella":    { "species": "dog", "height": 320 },
+    "narrator": { "narrator": true, "voice": "bm_george", "lang": "en-gb" }
+} }
+```
+
+- `rig`: a character id registered in character-skill-build (`barista`, `boy`, `clerk`, `girl`,
+  `grandpa`, `granny`, `manager`, `mother`, `owner_man`, `owner_woman`, `pharmacist`,
+  `receptionist`, `vet`). `species`: `dog`, `cat`, `orange_cat`, `black_cat`, `white_cat`, `calico`.
+- `voice`: any Kokoro voice (`.\aether.ps1 voices`); `lang`: `en-us` or `en-gb`; `speed`: 0.5–2.0.
+- `narrator: true`: an off-screen voice with captions and no body.

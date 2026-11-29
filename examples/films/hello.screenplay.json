@@ -1,0 +1,24 @@
+{
+  "id": "hello",
+  "title": "Hello (smoke test)",
+  "description": "Smallest useful film: one scene, two speakers, draft quality at 1280x720. Used by the integration test.",
+  "output": { "width": 1280, "height": 720, "fps": 24, "quality": "draft" },
+  "transition": { "kind": "cut" },
+  "poster": 1.0,
+  "scenes": [
+    {
+      "id": "hello",
+      "background": { "wall": "#2d4a3e", "wallDark": "#12221b", "floor": "#1b3128" },
+      "characters": [
+        { "name": "grandpa", "x": 700, "faces": "mia" },
+        { "name": "mia", "x": 1240, "faces": "grandpa" }
+      ],
+      "script": [
+        { "who": "mia", "say": "Hi Grandpa!", "do": ["wave"] },
+        { "who": "grandpa", "say": "Hello, sweetheart. Ready for our walk?", "mood": "happy" }
+      ],
+      "camera": false,
+      "captions": true
+    }
+  ]
+}
