@@ -59,3 +59,14 @@ The fault-matrix E2E, on the real toolchain with isolated roots:
 Limits: locking guarantees cover local filesystems only. Disk-full is simulated at the cache-publish
 boundary, not exercised host-wide. "No orphan processes" is checked by command-line match on the
 isolated temp root. Multi-file atomicity is not claimed: the pointer replace is the commit point.
+
+## CI on 88a4895 (run 46298543584), observed
+
+| Job | Result |
+|---|---|
+| unit windows-2022 | 145 tests: 142 passed, 3 allowed skips (opt-in E2E) |
+| unit ubuntu-24.04 | 145 tests: 138 passed, 7 allowed skips (3 opt-in E2E + 4 Windows-only shim) |
+| e2e windows-2022 | **3/3 passed, 0 skipped** (cold/warm, selective rebuild + corruption + force, concurrency/kill/resume/failed-verify/portability/sidecars) |
+| e2e ubuntu-24.04 | **3/3 passed, 0 skipped** (same; Linux kill path uses process groups + `pgrep`) |
+
+G3: **PASS** on 88a4895.

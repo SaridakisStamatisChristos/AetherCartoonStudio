@@ -4,7 +4,7 @@
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
 branch: campaign-a/a3-concurrency   # stacked: a1 (PR #1) <- a2 (PR #2) <- a3
-head: <A3 candidate pending CI; see git log>
+head: 88a4895d8adf0d6d51c609733fd70bf6057cbc80   # A3 tested candidate (CI 46298543584 green)
 parent: 6d2c9d04c5812d19e5446403417a357bc5acb2a0   # A2 branch head (code tested at c52b01d)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: none   # A1 gate passed; acceptance = owner merge of PR
@@ -34,7 +34,9 @@ findings:
   AC-11: {state: partially repaired (TTS + tool identities in keys; strict pin policy); remaining: npm transitive lock for HyperFrames -> A6}
   AC-12: {state: path confinement added in A2 (assets.resolve)}
   G3:
-    status: UNVERIFIED          # local: 142 unit + 3 real E2E pass (fault matrix incl. concurrency/kill/resume); CI pending
+    status: PASS                # CI 46298543584 on 88a4895: unit 145 + real E2E 3/3 (0 skips) on windows-2022 and ubuntu-24.04
+    tested_revision: 88a4895
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/3 (base campaign-a/a2-cache-integrity)
     evidence: docs/campaign-a/evidence/A3-concurrency-20261129.md
   AC-03: {state: reproduced+repaired, regression: tests/test_concurrency.py, E2E concurrency step}
   AC-14: {state: partially repaired (bounded subprocess output); verifier full-PCM decode remains -> A7}
@@ -43,8 +45,9 @@ findings:
   INV-04-publish-before-verify: {state: reproduced+repaired, regression: E2E failed-verification step, test_publication_pointer_*}
   NEW-A2-01: {state: reproduced+repaired, note: "renderer writes work files into composition folder; render now uses disposable copy"}
   AC-07/08/09/10/13/15/16/20: {state: static, owner: per CAMPAIGN-A table}
+  # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: confirm A3 CI on the pushed candidate, open the A3 PR (base campaign-a/a2-cache-integrity), then A4 (independent audiovisual acceptance: AC-07/08/09/13/16)
+next_action: A4 (independent audiovisual acceptance: AC-07/08/09/13/16) on new branch campaign-a/a4-av-acceptance stacked on campaign-a/a3-concurrency. Start: reproduce AC-08 (unrelated audio passes RMS check), AC-13 (SRT end times unchecked), AC-16 (duration derived from rendered parts), AC-09 (silent film fails), AC-07 (cues pass without rendered mouth).
 blockers: []
 rollback: "main is untouched (6175e18). Drop branch campaign-a/a1-ci-baseline to roll back; no user files or forks modified."
 ```
