@@ -83,7 +83,7 @@ def test_speaker_must_be_in_scene(settings, data):
     ("output", {"width": 1080, "height": 1080}, "aspect"),
     ("output", {"quality": "ultra"}, "quality"),
     ("transition", {"kind": "spin"}, "kind"),
-    ("bogus", 1, "unknown keys"),
+    ("bogus", 1, "unknown key"),
 ])
 def test_invalid_film_settings(settings, data, key, value, match):
     data[key] = value

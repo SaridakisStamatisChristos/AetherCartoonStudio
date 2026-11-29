@@ -61,6 +61,7 @@ class Settings:
     cache_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_CACHE", ROOT / "cache")))
     output_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_OUTPUT", ROOT / "outputs")))
     library_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_LIBRARY", ROOT / "library")))
+    build_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_BUILD", ROOT / "build")))
     offline: bool = False
     lock: dict = field(default_factory=load_lock)
 

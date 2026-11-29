@@ -63,7 +63,8 @@ class Producer:
         if commit != self.s.char_commit_pinned:
             log(f"  ! character-skill-build is at {commit[:12]}, lock pins {self.s.char_commit_pinned[:12]} (renders are keyed by the actual commit)")
         out_dir = Path(out_dir or self.s.output_dir / plan.id)
-        build_root = self.s.root / "build" / plan.id
+        build_root = self.s.build_dir / plan.id
+        self.preflight(plan)
         logs = out_dir / "logs"
         log(f"film {plan.id!r}: {len(plan.scenes)} scene(s) -> {out_dir}  [{plan.width}x{plan.height} @ {plan.fps} fps, quality {plan.quality}{', OFFLINE' if self.s.offline else ''}]")
 
@@ -88,6 +89,16 @@ class Producer:
         write_json(out_dir / "manifest.json", manifest)
         log(f"film -> {film['path']}  ({film['duration']:.1f} s, {time.perf_counter() - t0:.0f} s wall)")
         return manifest
+
+    def preflight(self, plan: FilmPlan) -> None:
+        """Fail before any synthesis/compile/render work if a speaking character's voice is unknown."""
+        needed = {(ln.who, ln.voice) for sc in plan.scenes for ln in sc.lines}
+        if not needed:
+            return
+        known = set(self.speech.voices())
+        bad = sorted(f"{who} -> {voice}" for who, voice in needed if voice not in known)
+        if bad:
+            raise AetherError(f"unknown Kokoro voice(s) in the character library: {', '.join(bad)} (see: aether voices)")
 
     # ------------------------------------------------------------------------------------------ #
     def _speech(self, sc: ScenePlan) -> list:
@@ -223,6 +234,8 @@ class Producer:
                 for n, (b, e, text, _) in enumerate(entries, 1):
                     fh.write(f"{n}\n{srt_stamp(b)} --> {srt_stamp(e)}\n{text}\n\n")
         poster = None
+        if plan.poster is not None and plan.poster >= ffprobe(film)["duration"]:
+            raise AetherError(f"poster: {plan.poster:g} s is not inside the {ffprobe(film)['duration']:.2f} s film")
         if plan.poster is not None:
             poster = out_dir / "film.jpg"
             run(["ffmpeg", "-y", "-v", "error", "-ss", f"{plan.poster:g}", "-i", film, "-frames:v", "1", "-q:v", "2", poster], log=logs / "ffmpeg.log", what="poster")

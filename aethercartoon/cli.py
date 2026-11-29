@@ -53,15 +53,24 @@ def cmd_batch(a) -> int:
         files += sorted(p.rglob("*.screenplay.json")) if p.is_dir() else [p]
     if not files:
         raise AetherError("batch: no *.screenplay.json found")
-    results = []
+    from . import screenplay
+
+    results, owners = [], {}
     for f in files:
         print(f"\n=== {f}")
         t = time.perf_counter()
         ns = argparse.Namespace(**{**vars(a), "screenplay": str(f), "out": None})
         try:
+            film_id = screenplay.load(f, _settings(a)).id          # validate first: one bad file never stops the batch
+            if film_id in owners:
+                raise AetherError(f"film id {film_id!r} is also produced by {owners[film_id]}; ids must be unique in a batch")
+            owners[film_id] = str(f)
             code = cmd_produce(ns)
         except AetherError as exc:
             print(f"error: {exc}", file=sys.stderr)
+            code = 1
+        except Exception as exc:  # noqa: BLE001 - isolate unexpected failures per item, report, continue
+            print(f"error: unexpected {type(exc).__name__}: {exc}", file=sys.stderr)
             code = 1
         results.append({"screenplay": str(f), "exit": code, "seconds": round(time.perf_counter() - t, 1)})
     print("\nbatch summary:")

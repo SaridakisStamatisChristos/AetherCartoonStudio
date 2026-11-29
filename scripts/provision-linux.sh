@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Reproducible Linux (Ubuntu 22.04/24.04) provisioning for AetherCartoon Studio. Run from the repo root:
+#     bash scripts/provision-linux.sh            # needs: python3.11, node 22, git, curl, sudo apt (for ffmpeg)
+# Steps (each checked; fails on the first error): FFmpeg, character-skill-build at the pinned commit,
+# .venv with pinned requirements, Kokoro model + voices verified by SHA-256, pinned HyperFrames CLI in the npm cache.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CHAR_ROOT="${AETHER_CHAR_ROOT:-$HOME/character-skill-build}"
+PY="${PYTHON:-python3.11}"
+lock() { "$PY" -c "import json,sys; d=json.load(open('$ROOT/aether.lock.json')); print(eval(sys.argv[1], {}, {'d': d}))" "$1"; }
+
+command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+ffmpeg -version | head -1
+
+if [ -f "$CHAR_ROOT/tools/scene.py" ]; then
+  echo "character-skill-build present at $CHAR_ROOT ($(git -C "$CHAR_ROOT" rev-parse --short HEAD)); left unchanged"
+else
+  git clone -q "$(lock "d['dependencies']['character-skill-build']['origin']")" "$CHAR_ROOT"
+  git -C "$CHAR_ROOT" remote add upstream "$(lock "d['dependencies']['character-skill-build']['upstream']")"
+  git -C "$CHAR_ROOT" -c advice.detachedHead=false checkout -q "$(lock "d['dependencies']['character-skill-build']['commit']")"
+fi
+
+[ -x "$ROOT/.venv/bin/python" ] || "$PY" -m venv "$ROOT/.venv"
+"$ROOT/.venv/bin/python" -m pip install -q --upgrade pip
+"$ROOT/.venv/bin/python" -m pip install -q -r "$ROOT/requirements.txt" -r "$ROOT/requirements-dev.txt"
+"$ROOT/.venv/bin/python" -m pip check
+
+mkdir -p "$ROOT/models/kokoro"
+for key in model voices; do
+  file="$(lock "d['kokoro']['$key']['file']")"; url="$(lock "d['kokoro']['$key']['url']")"; sha="$(lock "d['kokoro']['$key']['sha256']")"
+  dst="$ROOT/models/kokoro/$file"
+  if [ ! -f "$dst" ] || [ "$(sha256sum "$dst" | cut -d' ' -f1)" != "$sha" ]; then
+    curl --fail --location --silent --show-error --output "$dst.part" "$url"
+    [ "$(sha256sum "$dst.part" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 mismatch: $file" >&2; rm -f "$dst.part"; exit 1; }
+    mv "$dst.part" "$dst"
+  fi
+  echo "$file verified"
+done
+
+HYPERFRAMES_NO_TELEMETRY=1 npx --yes "hyperframes@$(lock "d['hyperframes_cli']")" --version
+AETHER_CHAR_ROOT="$CHAR_ROOT" "$ROOT/.venv/bin/python" -m aethercartoon doctor
