@@ -69,7 +69,7 @@ def test_speech_is_cached(engine):
     b = engine.speak("Hello there.", "af_heart")
     assert FakeKokoro.calls == 1 and not a.cached and b.cached and a.path == b.path
     assert a.path.is_file() and a.duration == pytest.approx(1.0)
-    meta = json.loads(a.path.with_suffix(".json").read_text())
+    meta = json.loads(a.path.with_suffix(".json").read_text())["meta"]
     assert meta["voice"] == "af_heart" and meta["provider"] == "CPUExecutionProvider"
 
 

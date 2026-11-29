@@ -84,3 +84,70 @@ def test_hello_cold_then_warm(isolated):
         for name in ("manifest.json", "verify.json", "film.srt"):
             shutil.copy(out / name, Path(dest) / name)
         (Path(dest) / "manifest-cold.json").write_text(json.dumps(cold, indent=2), encoding="utf-8")
+
+
+def _png(color: tuple, size=16) -> bytes:
+    import struct
+    import zlib
+
+    raw = b"".join(b"\x00" + bytes(color) * size for _ in range(size))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 0)) + chunk(b"IEND", b"")
+
+
+def test_selective_rebuild_corruption_recovery_and_force(isolated):
+    """A2 / G2 on the real toolchain: two scenes, only scene "b" uses an image.
+    edit image bytes (same size + mtime) -> only b recompiles/renders; unrelated file -> nothing rebuilt;
+    a flipped byte in a cached render -> quarantined and only that render redone; --force -> every stage redone."""
+    s, tmp = isolated
+    sp_dir = tmp / "sp"
+    sp_dir.mkdir()
+    data = json.loads(HELLO.read_text(encoding="utf-8"))
+    data["id"], data["transition"] = "assets-e2e", {"kind": "cut"}
+    b = json.loads(json.dumps(data["scenes"][0]))
+    b["id"], b["background"] = "b", {**b["background"], "image": "bg.png"}
+    data["scenes"].append(b)
+    sp = sp_dir / "assets.screenplay.json"
+    sp.write_text(json.dumps(data), encoding="utf-8")
+    img = sp_dir / "bg.png"
+    img.write_bytes(_png((220, 40, 40)))
+    out = tmp / "out" / "assets-e2e"
+
+    def produce(**kw):
+        return Producer(s, **kw).produce(screenplay.load(sp, s), out)
+
+    def reused(m):
+        return {sc["id"]: sc["reused"] for sc in m["scenes"]}
+
+    cold = produce()
+    assert reused(cold) == {"hello": {"compile": False, "render": False, "normalize": False},
+                            "b": {"compile": False, "render": False, "normalize": False}}
+    assert cold["scenes"][1]["assets"][0]["field"] == "scenes[1].background.image"
+
+    st = img.stat()
+    img.write_bytes(_png((40, 40, 220)))
+    os.utime(img, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert img.stat().st_size == st.st_size
+    edited = produce()
+    assert reused(edited)["hello"] == {"compile": True, "render": True, "normalize": True}
+    assert reused(edited)["b"] == {"compile": False, "render": False, "normalize": False}
+    assert edited["speech_stats"]["synthesized"] == 0
+    assert edited["scenes"][1]["assets"][0]["sha256"] != cold["scenes"][1]["assets"][0]["sha256"]
+
+    (sp_dir / "notes.txt").write_text("unrelated", encoding="utf-8")
+    assert all(all(v.values()) for v in reused(produce()).values()), "unrelated file caused a rebuild"
+
+    obj = s.cache_dir / "renders" / f"{edited['scenes'][0]['render_key']}.mp4"
+    raw = bytearray(obj.read_bytes())
+    raw[len(raw) // 2] ^= 0xFF
+    obj.write_bytes(bytes(raw))
+    healed = produce()
+    assert reused(healed)["hello"] == {"compile": True, "render": False, "normalize": True}   # same bytes again -> same part key
+    assert reused(healed)["b"] == {"compile": True, "render": True, "normalize": True}
+    assert any(e["event"] == "quarantined" and e["stage"] == "renders" for e in healed["cache_events"])
+    assert verify_film(out, screenplay.load(sp, s).library)["pass"]
+
+    forced = produce(force=True)
+    assert all(not any(v.values()) for v in reused(forced).values())
+    assert forced["speech_stats"]["synthesized"] == 4 and forced["speech_stats"]["reused"] == 0
+    assert forced["release_qualified"] is True
