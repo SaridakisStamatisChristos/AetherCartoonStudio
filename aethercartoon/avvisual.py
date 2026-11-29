@@ -1,0 +1,461 @@
+"""Rendered-frame checks against the DOM probe (A4 / AC-07, INV-06, INV-07).
+
+The probe (probe.py) says where each rig's face/mouth/body is and what its mouth-open channel (`mieng`) and pose
+channels are at frame times. These checks compare that intent with the PIXELS of the rendered film:
+
+  mouth      per spoken line of a visible rig: crop a fixed-size mouth ROI anchored on the FACE box (so mouth-shape
+             changes cannot move the crop), measure v(t) = mean |ROI(t) - closed reference|, and require it to follow
+             mieng(t): Pearson r >= MOUTH_R_MIN and open-minus-closed contrast >= MOUTH_CONTRAST_MIN grey levels.
+             Also: the rig's mieng must actually move during the line (DOM follows the cues), and the line's
+             speakCues step must use this line's own cue file. Off-screen/hidden speakers and narrators: N/A.
+             ROI smaller than MIN_ROI_PX in the output: UNVERIFIED (too small to measure), never PASS.
+  motion     per visible rig and scene: over the sample pairs where the DOM pose changes by >= POSE_EPS, the rendered
+             body crops (blurred, aligned by best translation within +-ALIGN_PX at analysis scale, so a camera pan over
+             a frozen frame is compensated) must change by >= MOTION_PEAK_MIN grey levels at least once and by
+             >= MOTION_MEAN_MIN on average. A scene whose
+             rigs do not move in the DOM is an intentionally static shot: N/A, not FAIL.
+  continuity DOM rig identity per cast member and scene (host element id -> registered rig), and one runtime bundle
+             digest across scenes; voices are bound in expect.py.
+  captions   burned-in captions: at each line's midpoint the DOM caption is visible and its words belong to a line
+             spoken then. Pixel legibility is NOT measured (reported as a limitation).
+
+Thresholds are calibrated on labeled fixtures (docs/campaign-a/evidence/A4-*.md); they are not perceptual
+guarantees. Frames inside transition blends are never sampled.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+MOUTH_R_MIN = 0.8
+MOUTH_CONTRAST_MIN = 5.0
+MOUTH_MIENG_SPREAD = 0.15
+MIN_ROI_PX = 10
+MOUTH_ALIGN_PX = 2
+MIN_MOUTH_SAMPLES = 8
+MAX_MOUTH_SAMPLES = 36
+MOTION_STEP_S = 0.5
+MOTION_PEAK_MIN = 2.4       # calibrated (A4 evidence): positives >= 2.84, frozen/frozen-pan negatives <= 1.92
+MOTION_MEAN_MIN = 1.9       # positives >= 2.35, negatives <= 1.48
+POSE_EPS = 10.0       # summed |change| of the rig pose channels between two samples (idle drift: 3-8)
+IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is about the body
+ALIGN_PX = 6
+ANALYSIS_H = 96
+OPEN_SHAPES = set("BCDEFGH")
+
+
+# --------------------------------------------------------------------------------------------- frames
+def grab_crops(film: Path, requests: dict[int, list[tuple[int, int, int, int]]], width: int, height: int) -> dict[int, list[np.ndarray]]:
+    """Decode only the requested frame indices (one FFmpeg pass, streamed) and return grey crops (x, y, w, h)."""
+    """Frame-exact: the film is decoded once in presentation order and streamed; only requested frames are kept
+    (no seeking, no select-expression limits). Memory holds only the crops."""
+    if not requests:
+        return {}
+    last = max(requests)
+    out: dict[int, list[np.ndarray]] = {}
+    size = width * height
+    proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(film), "-map", "0:v:0", "-vf", "format=gray", "-fps_mode", "passthrough",
+                             "-frames:v", str(last + 1), "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        for n in range(last + 1):
+            buf = proc.stdout.read(size)
+            if len(buf) < size:
+                break
+            if n in requests:
+                img = np.frombuffer(buf, dtype=np.uint8).reshape(height, width)
+                out[n] = [img[y:y + h, x:x + w].astype(np.float64) for x, y, w, h in requests[n]]
+    finally:
+        proc.stdout.close()
+        proc.kill()
+        proc.wait()
+    if len(out) != len(requests):
+        raise ValueError(f"the film has fewer frames than expected: got {len(out)} of {len(requests)} requested (last {last})")
+    return out
+
+
+def _resize(img: np.ndarray, h: int, w: int) -> np.ndarray:
+    ys = (np.arange(h) * img.shape[0] / h).astype(int)
+    xs = (np.arange(w) * img.shape[1] / w).astype(int)
+    return img[np.ix_(ys, xs)]
+
+
+def _area(img: np.ndarray, target_h: int) -> np.ndarray:
+    f = max(1, img.shape[0] // target_h)
+    h, w = img.shape[0] // f * f, img.shape[1] // f * f
+    return img[:h, :w].reshape(h // f, f, w // f, f).mean(axis=(1, 3)) if f > 1 else img
+
+
+def _blur(img: np.ndarray) -> np.ndarray:
+    """3x3 box blur: suppresses sub-pixel resampling differences (camera pans/zooms) before comparing poses."""
+    p = np.pad(img, 1, mode="edge")
+    return sum(p[dy:dy + img.shape[0], dx:dx + img.shape[1]] for dy in range(3) for dx in range(3)) / 9.0
+
+
+def aligned_mad(a: np.ndarray, b: np.ndarray, radius: int = ALIGN_PX) -> float:
+    """Min over integer shifts |dx|,|dy| <= radius of the mean absolute difference on the overlap."""
+    best = math.inf
+    h, w = a.shape
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            ya, yb = max(0, dy), max(0, -dy)
+            xa, xb = max(0, dx), max(0, -dx)
+            hh, ww = h - abs(dy), w - abs(dx)
+            if hh < h // 2 or ww < w // 2:
+                continue
+            d = float(np.mean(np.abs(a[ya:ya + hh, xa:xa + ww] - b[yb:yb + hh, xb:xb + ww])))
+            best = min(best, d)
+    return best
+
+
+def _pearson(x: list[float], y: list[float]) -> float:
+    xa, ya = np.asarray(x, float), np.asarray(y, float)
+    if xa.size < 3 or xa.std() < 1e-9 or ya.std() < 1e-9:
+        return 0.0
+    return float(np.corrcoef(xa, ya)[0, 1])
+
+
+def read_cues(path: Path) -> dict | None:
+    try:
+        m = re.search(r"\]\s*=\s*(\{.*\})\s*;?\s*$", path.read_text(encoding="utf-8"), re.S)      # window.VOICE_CUES["k"] = {...};
+        return json.loads(m.group(1)) if m else None
+    except (OSError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------------------------- plan
+class ScenePlan:
+    """Frame times to probe for one scene, and the crops each check needs."""
+
+    def __init__(self, exp, sc):
+        self.exp, self.sc = exp, sc
+        fps, n = exp.fps, sc.frames
+        lo = exp.blend_frames if sc.index > 0 else 0
+        hi = n - (exp.blend_frames if sc.index < len(exp.scenes) - 1 else 0)
+        self.ok_frame = lambda k: lo <= k < hi
+        self.mouth: dict[int, list[int]] = {}
+        for ln in sc.lines:
+            if ln.narrator:
+                continue
+            a, b = math.ceil(ln.rel_start * fps), math.floor(ln.rel_end * fps)
+            ks = [k for k in range(a, b + 1) if self.ok_frame(k)]
+            if len(ks) > MAX_MOUTH_SAMPLES:
+                ks = [ks[round(i * (len(ks) - 1) / (MAX_MOUTH_SAMPLES - 1))] for i in range(MAX_MOUTH_SAMPLES)]
+            self.mouth[ln.index] = ks
+        self.motion = [k for k in (round((MOTION_STEP_S / 2 + i * MOTION_STEP_S) * fps) for i in range(int(float(sc.duration) / MOTION_STEP_S)))
+                       if self.ok_frame(k)]
+        self.caption = {ln.index: round((ln.rel_start + ln.rel_end) / 2 * fps) for ln in sc.lines if sc.captions and ln.rel_end - ln.rel_start >= 0.4}
+        self.caption = {i: k for i, k in self.caption.items() if self.ok_frame(k)}
+        frames = set(self.motion) | set(self.caption.values())
+        for ks in self.mouth.values():
+            frames |= set(ks)
+        self.frames = sorted(frames)
+
+    def times(self) -> list[float]:
+        return [k / self.exp.fps for k in self.frames]
+
+
+def _sample_map(probe: dict, plan: ScenePlan) -> dict[int, dict]:
+    return {k: s for k, s in zip(plan.frames, probe["samples"])}
+
+
+def _char(sample: dict, host: str) -> dict | None:
+    return next((c for c in sample["chars"] if c.get("host") == host), None)
+
+
+def _out_box(box, sx: float, sy: float, W: int, H: int):
+    x, y, w, h = box
+    X, Y, Wd, Ht = int(round(x * sx)), int(round(y * sy)), int(round(w * sx)), int(round(h * sy))
+    if X < 0 or Y < 0 or X + Wd > W or Y + Ht > H or Wd <= 0 or Ht <= 0:
+        return None
+    return (X, Y, Wd, Ht)
+
+
+# --------------------------------------------------------------------------------------------- checks
+def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> tuple[dict, dict]:
+    """Crop requests per film frame for mouth and motion checks; returns (requests, index) where index maps
+    (check, scene, key, frame) -> position in requests[frame]."""
+    sx, sy = exp.width / exp.canvas[0], exp.height / exp.canvas[1]
+    req: dict[int, list] = {}
+    index: dict[tuple, int] = {}
+
+    def add(kind, scene, key, film_frame, box):
+        req.setdefault(film_frame, []).append(box)
+        index[(kind, scene, key, film_frame)] = len(req[film_frame]) - 1
+
+    for sc in exp.scenes:
+        plan, probe = plans[sc.id], probes.get(sc.id)
+        if probe is None:
+            continue
+        smap = _sample_map(probe, plan)
+        for ln in sc.lines:
+            ks = plan.mouth.get(ln.index, [])
+            roi = _mouth_roi(ks, smap, ln.who)
+            if roi is None:
+                continue
+            for k in ks:
+                c = _char(smap[k], ln.who)
+                if not c or not c.get("visible") or not c.get("face"):
+                    continue
+                box = _out_box(_roi_box(roi, c["face"]), sx, sy, exp.width, exp.height)
+                if box:
+                    add("mouth", sc.id, ln.index, sc.offset_frames + k, box)
+        for host in _rig_hosts(probe):
+            for a, b in zip(plan.motion, plan.motion[1:]):
+                ca, cb = _char(smap[a], host), _char(smap[b], host)
+                if not (ca and cb and ca.get("visible") and cb.get("visible") and ca.get("body") and cb.get("body")):
+                    continue
+                ux0, uy0 = min(ca["body"][0], cb["body"][0]), min(ca["body"][1], cb["body"][1])
+                ux1 = max(ca["body"][0] + ca["body"][2], cb["body"][0] + cb["body"][2])
+                uy1 = max(ca["body"][1] + ca["body"][3], cb["body"][1] + cb["body"][3])
+                box = _clip_box((ux0, uy0, ux1 - ux0, uy1 - uy0), sx, sy, exp.width, exp.height)
+                if box:
+                    for k in (a, b):
+                        add("motion", sc.id, (host, a, b), sc.offset_frames + k, box)
+    return req, index
+
+
+def _clip_box(box, sx, sy, W, H):
+    x, y, w, h = box
+    X0, Y0 = max(0, int(math.floor(x * sx))), max(0, int(math.floor(y * sy)))
+    X1, Y1 = min(W, int(math.ceil((x + w) * sx))), min(H, int(math.ceil((y + h) * sy)))
+    if X1 - X0 < 8 or Y1 - Y0 < 8:
+        return None
+    return (X0, Y0, X1 - X0, Y1 - Y0)
+
+
+def _rig_hosts(probe: dict) -> list[str]:
+    return [s["host"] for s in probe.get("sequences", []) if s.get("host")]
+
+
+def _mouth_roi(ks, smap, who):
+    """Mouth ROI in FACE units (offset of its centre from the face centre and its size, both / face width), so it
+    follows camera zooms and pans: the probe's face box already includes the camera transform. Mouth-shape changes
+    do not move it (the face box does not depend on the mouth)."""
+    offs, ws, hs = [], [], []
+    for k in ks:
+        c = _char(smap[k], who)
+        if c and c.get("visible") and c.get("face") and c.get("mouth") and c["face"][2] > 0:
+            fx, fy, fw, fh = c["face"]
+            mx, my, mw, mh = c["mouth"]
+            offs.append(((mx + mw / 2 - (fx + fw / 2)) / fw, (my + mh / 2 - (fy + fh / 2)) / fw))
+            ws.append(mw / fw)
+            hs.append(mh / fw)
+    if not offs:
+        return None
+    o = (float(np.median([p[0] for p in offs])), float(np.median([p[1] for p in offs])))
+    return o, (max(ws) * 1.5, max(hs) * 2.0)
+
+
+def _roi_box(roi, face):
+    (ox, oy), (rw, rh) = roi
+    fx, fy, fw, fh = face
+    cx, cy = fx + fw / 2 + ox * fw, fy + fh / 2 + oy * fw
+    return (cx - rw * fw / 2, cy - rh * fw / 2, rw * fw, rh * fw)
+
+
+def _bilinear(img: np.ndarray, h: int, w: int) -> np.ndarray:
+    """Resample to h x w (separable linear interpolation): every mouth crop is compared at one analysis size."""
+    ys, xs = np.linspace(0, img.shape[0] - 1, h), np.linspace(0, img.shape[1] - 1, w)
+    tmp = np.array([np.interp(xs, np.arange(img.shape[1]), row) for row in img])
+    return np.array([np.interp(ys, np.arange(img.shape[0]), col) for col in tmp.T]).T
+
+
+def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) -> dict:
+    sx = exp.width / exp.canvas[0]
+    lines, statuses = [], []
+    for sc in exp.scenes:
+        for ln in sc.lines:
+            base = {"scene": sc.id, "who": ln.who, "text": ln.text[:50]}
+            if ln.narrator:
+                lines.append({**base, "status": "NOT_APPLICABLE", "reason": "narrator (no on-screen mouth)"})
+                continue
+            if sc.id in probe_errors:
+                lines.append({**base, "status": "UNVERIFIED", "reason": probe_errors[sc.id]})
+                continue
+            probe, plan = probes[sc.id], plans[sc.id]
+            seq = next((s for s in probe.get("sequences", []) if s.get("host") == ln.who), None)
+            problems = []
+            if seq is None:
+                lines.append({**base, "status": "FAIL", "problems": [f"no rig for {ln.who!r} in the composition"]})
+                continue
+            step = next((st for st in seq["steps"] if st["name"] == "speakCues" and st.get("sound") == ln.clip_src
+                         and abs(st["start"] - ln.rel_start) <= 0.02), None)
+            if step is None:
+                problems.append(f"no speakCues step of {ln.who!r} plays this line's cues ({ln.clip_src}) at {ln.rel_start:.2f} s")
+            smap = _sample_map(probe, plan)
+            ks = plan.mouth.get(ln.index, [])
+            pts = [(k, _char(smap[k], ln.who)) for k in ks]
+            usable = [(k, c) for k, c in pts if (("mouth", sc.id, ln.index, sc.offset_frames + k) in index)]
+            visible = [c for _, c in pts if c and c.get("visible")]
+            roi = _mouth_roi(ks, smap, ln.who)
+            if not visible:
+                entry = {**base, "status": "NOT_APPLICABLE" if not problems else "FAIL", "reason": "speaker not visible during the line", "problems": problems}
+                lines.append(entry)
+                continue
+            faces = [c["face"][2] for c in visible if c.get("face")]
+            fw_min = min(faces) if faces else 0.0
+            if roi is None or roi[1][0] * fw_min * sx < MIN_ROI_PX or roi[1][1] * fw_min * sx < MIN_ROI_PX / 2:
+                size = None if roi is None else f"{roi[1][0] * fw_min * sx:.0f}x{roi[1][1] * fw_min * sx:.0f} px"
+                lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED", "reason": f"mouth too small to measure ({size})", "problems": problems})
+                continue
+            if len(usable) < MIN_MOUTH_SAMPLES:
+                lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED",
+                              "reason": f"only {len(usable)} measurable frame(s) (mouth out of frame or in a transition)", "problems": problems})
+                continue
+            m = [c["mieng"] for _, c in usable]
+            ts = [k for k, _ in usable]
+            imgs = [crops[sc.offset_frames + k][index[("mouth", sc.id, ln.index, sc.offset_frames + k)]] for k, _ in usable]
+            hh, ww = min(i.shape[0] for i in imgs), min(i.shape[1] for i in imgs)
+            imgs = [_bilinear(i, hh, ww) for i in imgs]          # zoom-normalised: same face-relative region, one size
+            order = np.argsort(m)
+            closed = list(order[: max(2, len(m) // 4)])
+            # v(t): difference from the NEAREST-IN-TIME closed-mouth frame, after the best +-MOUTH_ALIGN_PX shift.
+            # Slow drift (head bob, camera pan, ROI rounding) is mostly removed; a mouth opening is not a translation.
+            v = []
+            for i in range(len(imgs)):
+                j = min((c for c in closed if c != i), key=lambda c: abs(ts[c] - ts[i]))
+                v.append(aligned_mad(imgs[i], imgs[j], MOUTH_ALIGN_PX))
+            r = _pearson(m, v)
+            third = max(2, len(m) // 3)
+            contrast = float(np.mean([v[i] for i in order[-third:]]) - np.mean([v[i] for i in order[:third]]))
+            spread = float(max(m) - min(m))
+            cues = read_cues(sc.evidence / f"{Path(ln.clip_src or '').stem.replace('-', '_')}.cues.js") if ln.clip_src else None
+            cue_link = None
+            if cues:
+                def shape(t):
+                    rel = t - ln.rel_start
+                    return next((c["value"] for c in cues.get("mouthCues", []) if c["start"] <= rel < c["end"]), None)
+                op = [c["mieng"] for k, c in usable if shape(k / exp.fps) in OPEN_SHAPES]
+                cl = [c["mieng"] for k, c in usable if shape(k / exp.fps) == "X"]
+                if op and cl:
+                    cue_link = round(float(np.mean(op) - np.mean(cl)), 3)
+            if spread < MOUTH_MIENG_SPREAD:
+                problems.append(f"the rig's mouth channel barely moves during the line (spread {spread:.2f}): the DOM does not follow the cues")
+            if cue_link is not None and cue_link <= 0:
+                problems.append(f"mouth channel is not more open on open cue shapes than on rest (X) shapes ({cue_link})")
+            if r < MOUTH_R_MIN:
+                problems.append(f"rendered mouth does not follow the rig (r={r:.2f} < {MOUTH_R_MIN})")
+            if contrast < MOUTH_CONTRAST_MIN:
+                problems.append(f"rendered open/closed mouth contrast {contrast:.2f} < {MOUTH_CONTRAST_MIN} grey levels")
+            lines.append({**base, "status": "FAIL" if problems else "PASS", "samples": len(usable), "r": round(r, 3), "contrast": round(contrast, 2),
+                          "mieng_spread": round(spread, 3), "cue_dom_link": cue_link, "roi_px": [int(ww), int(hh)], "problems": problems})
+    statuses = [x["status"] for x in lines]
+    if not lines:
+        return {"status": "NOT_APPLICABLE", "reason": "no spoken lines", "lines": []}
+    status = "FAIL" if "FAIL" in statuses else ("UNVERIFIED" if "UNVERIFIED" in statuses else ("PASS" if "PASS" in statuses else "NOT_APPLICABLE"))
+    return {"status": status, "lines": lines, "thresholds": {"r_min": MOUTH_R_MIN, "contrast_min": MOUTH_CONTRAST_MIN, "min_roi_px": MIN_ROI_PX}}
+
+
+def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
+    scenes = []
+    for sc in exp.scenes:
+        if sc.id in probe_errors:
+            scenes.append({"scene": sc.id, "status": "UNVERIFIED", "reason": probe_errors[sc.id]})
+            continue
+        probe, plan = probes[sc.id], plans[sc.id]
+        smap = _sample_map(probe, plan)
+        chars = []
+        for host in _rig_hosts(probe):
+            pairs = []
+            for a, b in zip(plan.motion, plan.motion[1:]):
+                key = ("motion", sc.id, (host, a, b), sc.offset_frames + a)
+                if key not in index:
+                    continue
+                pa, pb = _char(smap[a], host)["pose"] or {}, _char(smap[b], host)["pose"] or {}
+                common = (set(pa) & set(pb)) - IGNORE_CHANNELS
+                dom = float(sum(abs(pa[k] - pb[k]) for k in common))
+                ia = crops[sc.offset_frames + a][index[key]]
+                ib = crops[sc.offset_frames + b][index[("motion", sc.id, (host, a, b), sc.offset_frames + b)]]
+                h, w = min(ia.shape[0], ib.shape[0]), min(ia.shape[1], ib.shape[1])
+                da, db = _blur(_area(ia[:h, :w], ANALYSIS_H)), _blur(_area(ib[:h, :w], ANALYSIS_H))
+                pairs.append({"t": [round(a / exp.fps, 2), round(b / exp.fps, 2)], "dom": round(dom, 3), "rendered": round(aligned_mad(da, db), 3)})
+            if not pairs:
+                chars.append({"host": host, "status": "NOT_APPLICABLE", "reason": "not visible outside transitions"})
+                continue
+            top = max(p["dom"] for p in pairs)
+            if top < POSE_EPS:
+                chars.append({"host": host, "status": "NOT_APPLICABLE", "reason": f"static by authoring (max pose change {top:.2f})", "pairs": len(pairs)})
+                continue
+            moved = [p["rendered"] for p in pairs if p["dom"] >= POSE_EPS]          # pairs the composition moves this rig in
+            peak, mean = float(max(moved)), float(np.mean(moved))
+            ok = peak >= MOTION_PEAK_MIN and mean >= MOTION_MEAN_MIN
+            chars.append({"host": host, "status": "PASS" if ok else "FAIL", "moved_pairs": len(moved), "rendered_peak": round(peak, 3),
+                          "rendered_mean": round(mean, 3), "rendered_median": round(float(np.median(moved)), 3),
+                          **({} if ok else {"problems": [f"{host!r} moves in the composition but the rendered body barely changes "
+                                                         f"(peak {peak:.2f} < {MOTION_PEAK_MIN} or mean {mean:.2f} < {MOTION_MEAN_MIN} grey levels "
+                                                         f"over {len(moved)} pairs)"]})})
+        st = [c["status"] for c in chars]
+        status = "FAIL" if "FAIL" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE")
+        scenes.append({"scene": sc.id, "status": status, "characters": chars, **({"reason": "intentionally static shot"} if status == "NOT_APPLICABLE" else {})})
+    st = [s["status"] for s in scenes]
+    status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
+    return {"status": status, "scenes": scenes, "thresholds": {"peak_min": MOTION_PEAK_MIN, "mean_min": MOTION_MEAN_MIN, "pose_eps": POSE_EPS, "align_px": ALIGN_PX}}
+
+
+def check_continuity(exp, probes, probe_errors) -> dict:
+    problems, cast, digests = [], {}, {}
+    for sc in exp.scenes:
+        for f in ("character.slim.js", "gsap.min.js"):
+            p = sc.evidence / f
+            if p.is_file():
+                digests.setdefault(f, set()).add(hashlib.sha256(p.read_bytes()).hexdigest())
+        if sc.id in probe_errors:
+            continue
+        rigs = {s["host"]: s["rig"] for s in probes[sc.id].get("sequences", []) if s.get("host")}
+        for name, c in sc.cast.items():
+            entry = cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})
+            entry["scenes"].append(sc.id)
+            lib = exp.library.get(name, {})
+            want = lib.get("rig") or lib.get("species") or "narrator"
+            if want == "narrator":
+                if name in rigs:
+                    problems.append(f"{sc.id}: narrator {name!r} has an on-screen rig")
+                continue
+            if name not in rigs:
+                problems.append(f"{sc.id}: {name!r} has no rig in the rendered composition")
+            elif rigs[name] != want:
+                problems.append(f"{sc.id}: {name!r} is drawn with rig {rigs[name]!r}, the library says {want!r}")
+        for host in set(rigs) - set(sc.cast):
+            problems.append(f"{sc.id}: unexpected rig host {host!r}")
+    for f, d in digests.items():
+        if len(d) > 1:
+            problems.append(f"{f} differs between scenes ({len(d)} versions)")
+    if probe_errors:
+        return {"status": "FAIL" if problems else "UNVERIFIED", "reason": "; ".join(sorted(set(probe_errors.values()))), "problems": problems}
+    return {"status": "FAIL" if problems else "PASS", "cast": cast, "recurring": [n for n, c in cast.items() if len(c["scenes"]) > 1],
+            "problems": problems, "scope": "DOM rig identity per scene + runtime bundle digest; voices bound by speech keys (timeline)"}
+
+
+def check_captions(exp, plans, probes, probe_errors) -> dict:
+    words = lambda s: re.findall(r"[\w']+", s.lower())
+    rows, problems, applicable = [], [], False
+    for sc in exp.scenes:
+        if not sc.captions:
+            continue
+        applicable = True
+        if sc.id in probe_errors:
+            return {"status": "UNVERIFIED", "reason": probe_errors[sc.id]}
+        plan, probe = plans[sc.id], probes[sc.id]
+        smap = _sample_map(probe, plan)
+        for ln in sc.lines:
+            k = plan.caption.get(ln.index)
+            if k is None:
+                continue
+            cap = smap[k].get("caption")
+            t = k / exp.fps
+            speaking = [o for o in sc.lines if o.rel_start <= t <= o.rel_end]
+            ok = bool(cap and cap.get("visible") and cap.get("opacity", 0) > 0.5 and cap.get("text")
+                      and any(set(words(cap["text"])) <= set(words(o.text)) for o in speaking))
+            rows.append({"scene": sc.id, "t": round(t, 2), "caption": (cap or {}).get("text"), "ok": ok})
+            if not ok:
+                problems.append(f"{sc.id} {t:.2f} s: caption {(cap or {}).get('text')!r} is not part of the line(s) spoken then")
+    if not applicable:
+        return {"status": "NOT_APPLICABLE", "reason": "no scene burns in captions"}
+    return {"status": "FAIL" if problems else "PASS", "samples": rows[:40], "problems": problems[:20],
+            "limitation": "DOM caption state only: pixel legibility of burned-in captions is not measured"}

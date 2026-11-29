@@ -18,7 +18,7 @@ flowchart TD
     RENDER["HyperFrames CLI (npm, pinned)<br/>headless Chrome capture"] -->|"cache/renders/&lt;hash&gt;.mp4"| NORM
     NORM["FFmpeg normalize<br/>scale to output size, fps, AAC 48 kHz"] -->|"cache/parts/&lt;hash&gt;.mp4"| ASM
     ASM["FFmpeg assemble<br/>xfade + acrossfade / concat"] --> OUT["outputs/&lt;film&gt;/<br/>film.mp4 · film.srt · film.jpg · manifest.json"]
-    OUT --> VER["verify.py<br/>decode · format · duration · speech · silence<br/>subtitles · lipsync · animation · continuity"]
+    OUT --> VER["verify.py + expect.py · avaudio.py · avvisual.py · probe.py · srt.py<br/>decode · format · frames · duration · timeline · dialogue · audio_mix<br/>subtitles · sidecars · cues · mouth · motion · continuity · captions"]
     VER --> REP["verify.json + continuity.png"]
 ```
 
@@ -53,7 +53,7 @@ flowchart LR
 | Screenplay schema, cast continuity, voices | `aethercartoon/screenplay.py`, `library/characters.json` |
 | Speech synthesis and caching | `aethercartoon/tts.py` (kokoro-onnx 0.6.1, CPUExecutionProvider) |
 | Staging, cache keys, resumability, assembly, SRT | `aethercartoon/pipeline.py` |
-| Acceptance checks | `aethercartoon/verify.py` |
+| Acceptance checks | `aethercartoon/verify.py` (orchestration, frames, cues), `expect.py` (expected schedule), `avaudio.py` (acoustic oracle), `probe.py` + `probe.js` (DOM probe), `avvisual.py` (mouth, motion, rig identity, captions), `srt.py` |
 | SVG/GSAP rig, actions, camera, captions, mouth cues, audio clip timing | character-skill-build `tools/scene.py` |
 | Frame-accurate capture and encoding | HyperFrames CLI |
 | Windows portability of the upstream tooling | `compat/win/` (no upstream edits) |
@@ -95,8 +95,9 @@ project folder. `--force` reads no cache at any stage, speech included.
 against the screenplay's folder (or a trusted `--asset-root`). After resolving symlinks and junctions they
 must stay inside an allowed root. URLs, reserved device names and non-image types are rejected. Each image
 is copied **by value** into the build folder under `assets/<sha16>-<name>`, so the compiler reads exactly
-the bytes that were hashed. Audio assets (`music`, `sounds`, explicit turn `audio`) are rejected until
-they can be verified (Campaign A4).
+the bytes that were hashed. Audio assets (`music`, `sounds`, explicit turn `audio`) are rejected: the A4
+verifier models the film audio as the synthesized dialogue clips only (anything else is "unexpected audio"),
+and there is no stem provenance or mix oracle for other sources yet.
 
 **Dependency policy.** By default (strict), character-skill-build must be at the commit pinned in
 `aether.lock.json`, with no uncommitted or untracked files in the paths that affect a build. `--dev`
@@ -115,13 +116,17 @@ accepts anything, records the actual fingerprints in `manifest.json` and marks t
 - **Publication.** A film is built in `outputs/<film>/.candidates/<id>/` under the output lock and verified.
   Then the folder is renamed into `generations/<id>/`, and `CURRENT.json` is atomically replaced (temporary
   file + `os.replace`). That pointer write is the commit point; there is no claim of a multi-file atomic
-  rename. Previous generations stay intact. A failed verification or exception goes to `failed/<id>/`
-  with `error.txt`, and `--no-verify` output goes to `unverified/<id>/`; neither ever moves the pointer.
+  rename. Previous generations stay intact. Only a verification status of PASS is published. A FAIL or
+  an exception goes to `failed/<id>/` (with `error.txt` for exceptions); UNVERIFIED (a required check could not
+  be measured, e.g. no Chrome for the DOM probe) and `--no-verify` output go to `unverified/<id>/`. None of
+  these ever moves the pointer.
   A crashed job's candidate stays in `.candidates/` for inspection. A generation contains only the sidecars
   that this production made, so a stale `film.srt` or `film.jpg` cannot survive.
 - **Portability.** Manifest paths are relative to the generation. Each generation carries its library and
-  screenplay snapshots and per-scene evidence (`scenes/<id>/index.html`, cues, timings), so
-  `aether verify` works on a copy anywhere. CLI verification is read-only.
+  screenplay snapshots and the whole compiled composition of every scene (`scenes/<id>/`: page, rig runtime,
+  cues, timings and the source WAVs), so `aether verify` works on a copy anywhere against the film's own
+  sources. CLI verification is read-only. Generations from before A4 (manifest schema < 3) lack the source
+  clips and runtime: they re-verify as UNVERIFIED and should be re-produced.
 - **Supervision.** Child processes run in their own process group with per-stage timeouts (`TIMEOUTS` ×
   `AETHER_TIMEOUT_SCALE`). On a timeout or interruption the whole tree is killed (`taskkill /T` or
   `killpg`). Output streams to disk; only a bounded tail is kept in memory.

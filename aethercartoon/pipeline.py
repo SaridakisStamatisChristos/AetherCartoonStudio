@@ -21,7 +21,9 @@ Concurrency and publication (A3):
 from __future__ import annotations
 
 import copy
+import math
 import os
+from fractions import Fraction
 import re
 import shutil
 import sys
@@ -30,18 +32,37 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, assets, publish
+from . import __version__, assets, publish, srt
 from .cache import CacheStore, media_meta_unchanged, validate_media
 from .config import AetherError, Settings
+from .expect import scene_frames as _scene_frames
 from .locking import FileLock
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
-from .util import ffprobe, read_json, run, sha256_file, srt_stamp, stable_hash, write_json
+from .util import ffprobe, read_json, run, sha256_file, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 3, "render": 3, "normalize": 3, "film": 3}
+STAGE_VERSION = {"compile": 3, "render": 3, "normalize": 4, "film": 3}   # normalize 4: NEW-A4-03
 STAMP = ".aether-compile.json"
 TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
+
+
+def scene_frames(duration, fps: int) -> int:
+    """Frames HyperFrames renders for an authored scene duration (exact decimal arithmetic)."""
+    return _scene_frames(Fraction(str(duration)), fps)
+
+
+def normalize_cmd(raw: Path, info: dict, width: int, height: int, fps: int, out: Path) -> list:
+    """FFmpeg command that scales/retimes a rendered scene to the film format, adding silence if it has no audio."""
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", raw]
+    if not info["audio"]:
+        # Silence must outlast the video: '-shortest' then ends on the last video frame. (A '-t' rounded to
+        # milliseconds could round DOWN and cut the final frame of a dialogue-free scene: NEW-A4-03.)
+        pad = math.ceil(info["duration"] * 1000) / 1000 + 2 / fps
+        cmd += ["-f", "lavfi", "-t", f"{pad:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+    vf = f"scale={width}:{height}:flags=lanczos,fps={fps},format=yuv420p"
+    return cmd + ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", out]
 
 
 def log(msg: str) -> None:
@@ -119,7 +140,7 @@ class Producer:
                     pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
                     results.append(SceneResult(sc.id, comp, timings, ckey, rkey, pkey, part, ffprobe(part)["duration"], speech,
                                                {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
-                    publish.copy_scene_evidence(comp, cand / "scenes" / sc.id)
+                    publish.copy_scene_evidence(comp, cand / "scenes" / sc.id, exclude={STAMP})
                 film = self._assemble(plan, results, cand, logs)
                 write_json(cand / "library.json", {"characters": plan.library})
                 if plan.source:
@@ -133,11 +154,13 @@ class Producer:
 
             report = None
             if self.verify:
-                from .verify import summary, verify_film
+                from .verify import status_of, summary, verify_film
 
                 report = verify_film(cand, plan.library)
                 log("verification:\n" + summary(report))
-            state = "unverified" if report is None else ("verified" if report["pass"] else "failed")
+            # Only a PASS is published. A FAIL goes to failed/; UNVERIFIED (a required check could not be measured,
+            # e.g. no Chrome for the DOM probe) and --no-verify go to unverified/. Neither replaces CURRENT.json.
+            state = "unverified" if report is None else {"PASS": "verified", "FAIL": "failed"}.get(status_of(report), "unverified")
             dest = publish.settle(out_dir, gid, cand, state, film["sha256"])
         manifest["published"] = {"state": state, "generation": dest.relative_to(out_dir).as_posix(), "dir": str(dest)}
         manifest["verification"] = report
@@ -287,14 +310,8 @@ class Producer:
             if self._cached(self.parts, key):
                 return key, self.parts.path(key), True
             self.parts.dir.mkdir(parents=True, exist_ok=True)
-            info = ffprobe(raw)
             tmp = _unique(self.parts.path(key), ".partial.mp4")
-            cmd = ["ffmpeg", "-y", "-v", "error", "-i", raw]
-            if not info["audio"]:
-                cmd += ["-f", "lavfi", "-t", f"{info['duration']:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
-            vf = f"scale={plan.width}:{plan.height}:flags=lanczos,fps={plan.fps},format=yuv420p"
-            cmd += ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", tmp]
+            cmd = normalize_cmd(raw, ffprobe(raw), plan.width, plan.height, plan.fps, tmp)
             try:
                 run(cmd, env=self.env, log=logs / "ffmpeg.log", what="FFmpeg normalize", timeout=TIMEOUTS["ffmpeg"])
                 meta = validate_media(tmp, need_audio=True, width=plan.width, height=plan.height, fps=plan.fps)
@@ -329,15 +346,14 @@ class Producer:
         entries, offsets, start = [], [], 0.0
         for r in results:
             offsets.append(round(start, 3))
-            for ln in r.timings.get("lines", []):
-                entries.append((start + float(ln["start"]), start + float(ln["end"]), str(ln["text"]), r.id))
+            for n, ln in enumerate(r.timings.get("lines", [])):
+                who = r.speech[n]["who"] if n < len(r.speech) else None
+                entries.append((start + float(ln["start"]), start + float(ln["end"]), str(ln["text"]), r.id, who))
             start += r.duration - blend
-        srt = None
+        srt_name = None
         if plan.subtitles:
-            srt = cand / "film.srt"
-            with open(srt, "w", encoding="utf-8") as fh:
-                for n, (b, e, text, _) in enumerate(entries, 1):
-                    fh.write(f"{n}\n{srt_stamp(b)} --> {srt_stamp(e)}\n{text}\n\n")
+            srt_name = "film.srt"                       # ordered by start: simultaneous lines stay in time order (NEW-A4-01)
+            srt.write(cand / srt_name, [(b, e, text) for b, e, text, _, _ in entries])
         poster = None
         info = ffprobe(film)
         if plan.poster is not None and plan.poster >= info["duration"]:
@@ -346,10 +362,14 @@ class Producer:
             poster = cand / "film.jpg"
             run(["ffmpeg", "-y", "-v", "error", "-ss", f"{plan.poster:g}", "-i", film, "-frames:v", "1", "-q:v", "2", poster],
                 log=logs / "ffmpeg.log", what="poster", timeout=TIMEOUTS["ffmpeg"])
-        return {"path": "film.mp4", "srt": srt and "film.srt", "poster": poster and "film.jpg", "duration": info["duration"], "probe": info,
+        # Expectations from the AUTHORED timeline (compiler data-duration), never from rendered part lengths (AC-16).
+        frames = [scene_frames(r.timings.get("duration"), plan.fps) for r in results]
+        blend_frames = round(Fraction(str(blend)) * plan.fps)
+        expected_frames = sum(frames) - blend_frames * max(0, len(results) - 1)
+        return {"path": "film.mp4", "srt": srt_name, "poster": poster and "film.jpg", "duration": info["duration"], "probe": info,
                 "sha256": sha256_file(film), "film_key": key, "reused": reused, "scene_offsets": offsets,
-                "lines": [{"start": round(b, 3), "end": round(e, 3), "text": t, "scene": s} for b, e, t, s in entries],
-                "expected_duration": round(sum(r.duration for r in results) - blend * (len(results) - 1), 3)}
+                "lines": [{"start": round(b, 3), "end": round(e, 3), "text": t, "scene": s, "who": w} for b, e, t, s, w in entries],
+                "expected_frames": expected_frames, "expected_duration": round(expected_frames / plan.fps, 4)}
 
     def _assemble_into_store(self, plan: FilmPlan, results, key: str, blend: float, logs: Path) -> None:
         self.films.dir.mkdir(parents=True, exist_ok=True)
@@ -387,15 +407,16 @@ class Producer:
             for name, c in sc.cast.items():
                 cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})["scenes"].append(sc.id)
         return {
-            "schema": 2,
+            "schema": 3,
             "engine": __version__,
             "generation": gid,
             "film": {"id": plan.id, "title": plan.title, "width": plan.width, "height": plan.height, "fps": plan.fps, "quality": plan.quality,
                      "canvas": list(plan.canvas), "transition": plan.transition, "transition_duration": plan.transition_duration,
-                     "screenplay": "screenplay.json" if plan.source else None, "library": "library.json"},
+                     "screenplay": "screenplay.json" if plan.source else None, "library": "library.json", "overrides": plan.overrides},
             "output": film,
             "cast": cast,
-            "scenes": [{"id": r.id, "evidence": f"scenes/{r.id}", "duration": r.duration, "compile_key": r.compile_key,
+            "scenes": [{"id": r.id, "evidence": f"scenes/{r.id}", "duration": r.duration, "authored_duration": r.timings.get("duration"),
+                        "expected_frames": scene_frames(r.timings.get("duration"), plan.fps), "compile_key": r.compile_key,
                         "render_key": r.render_key, "part_key": r.part_key, "reused": r.reused, "speech": r.speech, "assets": r.assets,
                         "timings": {"duration": r.timings.get("duration"), "lines": r.timings.get("lines", [])}} for r in results],
             "versions": {"hyperframes_cli": self.s.hyperframes_version, "character_skill_build": self.prov.csb["commit"],

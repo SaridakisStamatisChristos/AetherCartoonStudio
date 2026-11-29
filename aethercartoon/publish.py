@@ -81,9 +81,12 @@ def resolve(path: Path) -> Path:
     raise AetherError(f"{path}: neither a published film folder ({POINTER}) nor a generation folder (manifest.json)")
 
 
-def copy_scene_evidence(composition: Path, dest: Path) -> None:
-    """Small per-scene files the verifier needs, copied so a generation verifies on any machine (AC-17)."""
+def copy_scene_evidence(composition: Path, dest: Path, exclude: set[str] = frozenset()) -> None:
+    """The whole compiled composition (page, rig runtime, cues, timings, source WAVs), copied so a generation
+    verifies on any machine (AC-17) against its own source clips and runtime (A4). Byte-identical copies."""
     dest.mkdir(parents=True, exist_ok=True)
-    for f in composition.iterdir():
-        if f.is_file() and (f.name in ("index.html", "timings.json") or f.name.endswith(".cues.js")):
-            shutil.copy2(f, dest / f.name)
+    for f in sorted(composition.rglob("*")):
+        rel = f.relative_to(composition)
+        if f.is_file() and rel.as_posix() not in exclude:
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest / rel)

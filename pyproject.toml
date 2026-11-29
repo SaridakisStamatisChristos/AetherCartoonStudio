@@ -16,5 +16,8 @@ aethercartoon = "aethercartoon.cli:main"
 [tool.setuptools]
 packages = ["aethercartoon"]
 
+[tool.setuptools.package-data]
+aethercartoon = ["probe.js"]   # loaded by probe.py at verification time
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

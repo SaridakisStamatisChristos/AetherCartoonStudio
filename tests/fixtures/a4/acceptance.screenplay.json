@@ -1,0 +1,45 @@
+{
+  "id": "a4-acceptance",
+  "title": "A4 acceptance (multi-scene)",
+  "description": "A4 audiovisual acceptance fixture: narrator line, normal turns, simultaneous speech, then a dialogue-free quiet scene across a fade.",
+  "output": { "width": 1280, "height": 720, "fps": 24, "quality": "draft" },
+  "transition": { "kind": "fade", "duration": 0.5 },
+  "poster": 1.0,
+  "seed": 5,
+  "scenes": [
+    {
+      "id": "talk",
+      "background": { "wall": "#3a3550", "wallDark": "#1b1828", "floor": "#2a2638" },
+      "characters": [
+        "narrator",
+        { "name": "grandpa", "x": 700, "faces": "mia" },
+        { "name": "mia", "x": 1240, "faces": "grandpa" }
+      ],
+      "script": [
+        { "who": "narrator", "say": "One quiet evening." },
+        { "who": "mia", "say": "Grandpa, look at the stars!" },
+        { "together": [
+          { "who": "mia", "say": "Wow!" },
+          { "who": "grandpa", "say": "Beautiful." }
+        ] },
+        { "who": "grandpa", "say": "Time for bed, little one." }
+      ],
+      "camera": false,
+      "captions": true
+    },
+    {
+      "id": "quiet",
+      "background": { "wall": "#1f3a4a", "wallDark": "#0d1a22", "floor": "#16303d" },
+      "characters": [
+        { "name": "grandpa", "x": 700, "faces": "mia" },
+        { "name": "mia", "x": 1240, "faces": "grandpa" }
+      ],
+      "script": [
+        { "who": "mia", "do": ["wave"], "dur": 2.0 },
+        { "who": "grandpa", "do": ["nod"], "dur": 2.0 }
+      ],
+      "camera": false,
+      "captions": false
+    }
+  ]
+}
