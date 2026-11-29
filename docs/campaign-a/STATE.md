@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a3-concurrency   # stacked: a1 (PR #1) <- a2 (PR #2) <- a3
-head: 88a4895d8adf0d6d51c609733fd70bf6057cbc80   # A3 tested candidate (CI 46298543584 green)
-parent: 6d2c9d04c5812d19e5446403417a357bc5acb2a0   # A2 branch head (code tested at c52b01d)
+branch: main   # A1-A3 merged (owner-approved 2026-11-29); A4 branches from main
+head: 51703187ee3484fa3269c7ee00ea305870cef285   # merge of #3; tree identical to tested A3 branch; CI 46299832451 green on main (4/4, real E2E both OS)
+parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: none   # A1 gate passed; acceptance = owner merge of PR
-active_milestone: A3
+last_accepted_milestone: A3   # PRs #1, #2, #3 merged into main by owner approval (merge commits; tested SHAs 5f6ea34, c52b01d, 88a4895 are ancestors of main)
+active_milestone: A4
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -47,9 +47,9 @@ findings:
   AC-07/08/09/10/13/15/16/20: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: A4 (independent audiovisual acceptance: AC-07/08/09/13/16) on new branch campaign-a/a4-av-acceptance stacked on campaign-a/a3-concurrency. Start: reproduce AC-08 (unrelated audio passes RMS check), AC-13 (SRT end times unchecked), AC-16 (duration derived from rendered parts), AC-09 (silent film fails), AC-07 (cues pass without rendered mouth).
+next_action: A4 (independent audiovisual acceptance: AC-07/08/09/13/16) on new branch campaign-a/a4-av-acceptance from main (51703187). Start: reproduce AC-08 (unrelated audio passes RMS check), AC-13 (SRT end times unchecked), AC-16 (duration derived from rendered parts), AC-09 (silent film fails), AC-07 (cues pass without rendered mouth).
 blockers: []
-rollback: "main is untouched (6175e18). Drop branch campaign-a/a1-ci-baseline to roll back; no user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A3 are merge commits on main; revert merge commits individually (#3, then #2, then #1) if needed. No user files or forks modified."
 ```
 
 ## Notes for resuming
