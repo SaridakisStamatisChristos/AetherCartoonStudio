@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a4-av-acceptance   # from main 5170318/bc77a06 (A1-A3 merged, owner-approved 2026-11-29)
+branch: campaign-a/a5-phoneme-lipsync   # from campaign-a/a4-av-acceptance 0dc1339: PR #4 NOT merged (checked 2026-11-30), A5 depends on it
 head: 51703187ee3484fa3269c7ee00ea305870cef285   # merge of #3; tree identical to tested A3 branch; CI 46299832451 green on main (4/4, real E2E both OS)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A3   # PRs #1, #2, #3 merged into main by owner approval (merge commits; tested SHAs 5f6ea34, c52b01d, 88a4895 are ancestors of main)
-active_milestone: A4
+active_milestone: A5
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -59,10 +59,21 @@ findings:
   NEW-A4-02: {state: reproduced+repaired, note: "v0.1 silence check built gaps across overlapping lines (false FAIL)", regression: E2E a4-acceptance}
   NEW-A4-03: {state: found-by-oracle+repaired, note: "normalize dropped the last frame of dialogue-free scenes (ms rounding + -shortest)", regression: test_normalize_keeps_last_frame_of_silent_scene}
   NEW-A4-04: {state: found-on-holdout+repaired, note: "mouth ROI fixed-size under camera zoom; dr_lee host id dr-lee", regression: test_mouth_follows_through_camera_zoom, test_probe_host_ids_*}
+  G5:
+    status: UNVERIFIED            # blocked on owner decisions NEW-A5-02/03/04; no CI on this branch yet
+    tested_revision: local only (ebd090c + A-neutral phi commit)
+    evidence: docs/campaign-a/evidence/A5-lipsync-20261130.md (+ .json)
+    limitation: cue phi definition changed (closed-lip A neutral; thresholds unchanged; disclosed); a-day-out not blind for it
+  AC-07-A5: {state: implemented (backend choice, record, label check); rendered-mouth on Rhubarb holdout line r 0.762 -> NEW-A5-03}
+  AC-11-rhubarb: {state: reproduced+repaired (pinned TOFU digests, runtime digest, explicit install), regression: tests/test_lipsync.py}
+  NEW-A5-01: {state: reproduced+repaired, note: "Rhubarb.exe fails on paths >= 260 chars", regression: test_shim_gives_rhubarb_a_short_copy_of_long_paths}
+  NEW-A5-02: {state: found-on-new-fixture, open, note: "A4 motion oracle false FAIL on a5-phonemes under both backends", owner: decision}
+  NEW-A5-03: {state: found-on-holdout, open, note: "Rhubarb a-day-out mia line mouth r 0.762 < 0.8", owner: investigate}
+  NEW-A5-04: {state: found, open, note: "spectral 'Yes!' cues phi 0.32 (true detection); fixture not a valid spectral positive"}
   AC-10/15/20: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: Owner decides merge of PR #4 (G4 PASS on 94b85b0). After merge, A5 (optional Rhubarb, phoneme-aware lip sync; findings AC-07 remainder, AC-11 Rhubarb provenance) on a new branch from main. If not merged yet, A5 may branch from campaign-a/a4-av-acceptance with the dependency stated.
+next_action: Owner decisions on NEW-A5-02 (recalibrate A4 motion vs fixture change), NEW-A5-03 (investigate Rhubarb mouth r), NEW-A5-04 (fixture expectation for spectral). Then fix test_a5_lipsync_backends, run CI on the exact SHA, open the A5 PR based on campaign-a/a4-av-acceptance. PR #4 merge decision still pending.
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A3 are merge commits on main; revert merge commits individually (#3, then #2, then #1) if needed. No user files or forks modified."
 ```

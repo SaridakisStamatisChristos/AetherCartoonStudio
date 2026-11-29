@@ -1,0 +1,4566 @@
+{
+ "tested_code": "ebd090c + A-neutral phi (this commit)",
+ "measure": {
+  "rhubarb": {
+   "origin": "installed",
+   "exe_name": "rhubarb.exe",
+   "version": "1.14.0",
+   "runtime_sha256": "eb1c2571ac21779a67e4026bdd30990cccf5183596d2378dd875fcc1e0b0db3b",
+   "platform": "windows-x64",
+   "pinned": true,
+   "problem": null
+  },
+  "cue_level": {
+   "clips": 28,
+   "phi_calibration": {
+    "A4 (A closed)": {
+     "rhubarb": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 14,
+        "false_fail": [
+         "a5-phonemes:adee92e4"
+        ],
+        "phi_min": 0.303,
+        "phi_median": 0.721,
+        "phi_max": 0.974
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.466,
+        "phi_median": -0.124,
+        "phi_max": 0.274
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.135,
+        "phi_median": 0.323,
+        "phi_max": 0.599
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.201,
+        "phi_median": 0.134,
+        "phi_max": 0.704
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 10,
+        "false_fail": [
+         "a-day-out:238751e7",
+         "a-day-out:bc0d5de8",
+         "a-day-out:f4d3c4f1"
+        ],
+        "phi_min": 0.274,
+        "phi_median": 0.616,
+        "phi_max": 0.763
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.406,
+        "phi_median": -0.085,
+        "phi_max": 0.031
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 2,
+        "phi_min": -0.031,
+        "phi_median": 0.201,
+        "phi_max": 0.498
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.17,
+        "phi_median": 0.124,
+        "phi_max": 0.595
+       }
+      }
+     },
+     "rhubarb+dialog": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 14,
+        "false_fail": [
+         "a5-phonemes:adee92e4"
+        ],
+        "phi_min": 0.303,
+        "phi_median": 0.721,
+        "phi_max": 0.974
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.466,
+        "phi_median": -0.124,
+        "phi_max": 0.274
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.151,
+        "phi_median": 0.323,
+        "phi_max": 0.599
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.068,
+        "phi_median": 0.134,
+        "phi_max": 0.704
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 10,
+        "false_fail": [
+         "a-day-out:238751e7",
+         "a-day-out:bc0d5de8",
+         "a-day-out:f4d3c4f1"
+        ],
+        "phi_min": 0.274,
+        "phi_median": 0.616,
+        "phi_max": 0.763
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.406,
+        "phi_median": -0.083,
+        "phi_max": 0.044
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.019,
+        "phi_median": 0.201,
+        "phi_max": 0.479
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.179,
+        "phi_median": 0.124,
+        "phi_max": 0.595
+       }
+      }
+     },
+     "spectral": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 14,
+        "false_fail": [
+         "a5-phonemes:c76672a4"
+        ],
+        "phi_min": 0.322,
+        "phi_median": 0.722,
+        "phi_max": 0.901
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.627,
+        "phi_median": -0.079,
+        "phi_max": 0.472
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.273,
+        "phi_median": 0.181,
+        "phi_max": 0.493
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 1,
+        "phi_min": -0.152,
+        "phi_median": 0.2,
+        "phi_max": 0.699
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.473,
+        "phi_median": 0.625,
+        "phi_max": 0.908
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.424,
+        "phi_median": -0.026,
+        "phi_max": 0.148
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.187,
+        "phi_median": 0.11,
+        "phi_max": 0.358
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.143,
+        "phi_median": 0.088,
+        "phi_max": 0.501
+       }
+      }
+     },
+     "amplitude": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 15,
+        "phi_min": 0.647,
+        "phi_median": 0.812,
+        "phi_max": 0.927
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.577,
+        "phi_median": -0.098,
+        "phi_max": 0.334
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.206,
+        "phi_median": 0.269,
+        "phi_max": 0.506
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 1,
+        "phi_min": -0.325,
+        "phi_median": 0.213,
+        "phi_max": 0.663
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.589,
+        "phi_median": 0.734,
+        "phi_max": 0.862
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.416,
+        "phi_median": -0.182,
+        "phi_max": 0.351
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.067,
+        "phi_median": 0.173,
+        "phi_max": 0.517
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.244,
+        "phi_median": 0.117,
+        "phi_max": 0.517
+       }
+      }
+     }
+    },
+    "A neutral": {
+     "rhubarb": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 15,
+        "phi_min": 0.566,
+        "phi_median": 0.864,
+        "phi_max": 0.978
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.472,
+        "phi_median": -0.058,
+        "phi_max": 0.274
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 1,
+        "phi_min": -0.201,
+        "phi_median": 0.338,
+        "phi_max": 0.622
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.237,
+        "phi_median": 0.221,
+        "phi_max": 0.704
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.486,
+        "phi_median": 0.743,
+        "phi_max": 0.826
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.368,
+        "phi_median": -0.025,
+        "phi_max": 0.069
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.043,
+        "phi_median": 0.336,
+        "phi_max": 0.578
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.165,
+        "phi_median": 0.177,
+        "phi_max": 0.693
+       }
+      }
+     },
+     "rhubarb+dialog": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 15,
+        "phi_min": 0.566,
+        "phi_median": 0.814,
+        "phi_max": 0.978
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.494,
+        "phi_median": -0.058,
+        "phi_max": 0.274
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 1,
+        "phi_min": -0.212,
+        "phi_median": 0.338,
+        "phi_max": 0.622
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.028,
+        "phi_median": 0.221,
+        "phi_max": 0.704
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.492,
+        "phi_median": 0.743,
+        "phi_max": 0.826
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.368,
+        "phi_median": -0.025,
+        "phi_max": 0.066
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.029,
+        "phi_median": 0.336,
+        "phi_max": 0.578
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.17,
+        "phi_median": 0.177,
+        "phi_max": 0.693
+       }
+      }
+     },
+     "spectral": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 14,
+        "false_fail": [
+         "a5-phonemes:c76672a4"
+        ],
+        "phi_min": 0.322,
+        "phi_median": 0.847,
+        "phi_max": 0.935
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.627,
+        "phi_median": 0.068,
+        "phi_max": 0.301
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.273,
+        "phi_median": 0.246,
+        "phi_max": 0.563
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.343,
+        "phi_median": 0.24,
+        "phi_max": 0.699
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.61,
+        "phi_median": 0.782,
+        "phi_max": 0.935
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.424,
+        "phi_median": -0.078,
+        "phi_max": 0.271
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.102,
+        "phi_median": 0.185,
+        "phi_max": 0.527
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.218,
+        "phi_median": 0.091,
+        "phi_max": 0.501
+       }
+      }
+     },
+     "amplitude": {
+      "calibration": {
+       "positive": {
+        "n": 15,
+        "pass": 15,
+        "phi_min": 0.677,
+        "phi_median": 0.815,
+        "phi_max": 0.927
+       },
+       "late_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.577,
+        "phi_median": -0.077,
+        "phi_max": 0.334
+       },
+       "early_0.3s": {
+        "n": 15,
+        "pass": 0,
+        "phi_min": -0.206,
+        "phi_median": 0.28,
+        "phi_max": 0.565
+       },
+       "other_clip": {
+        "n": 15,
+        "pass": 2,
+        "phi_min": -0.325,
+        "phi_median": 0.23,
+        "phi_max": 0.663
+       }
+      },
+      "holdout": {
+       "positive": {
+        "n": 13,
+        "pass": 13,
+        "phi_min": 0.648,
+        "phi_median": 0.796,
+        "phi_max": 0.935
+       },
+       "late_0.3s": {
+        "n": 13,
+        "pass": 0,
+        "phi_min": -0.416,
+        "phi_median": -0.132,
+        "phi_max": 0.318
+       },
+       "early_0.3s": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.032,
+        "phi_median": 0.232,
+        "phi_max": 0.549
+       },
+       "other_clip": {
+        "n": 13,
+        "pass": 1,
+        "phi_min": -0.261,
+        "phi_median": 0.108,
+        "phi_max": 0.619
+       }
+      }
+     }
+    }
+   },
+   "expected_totals": {
+    "bilabial": 55,
+    "labiodental": 21,
+    "rounded": 72
+   },
+   "summary": {
+    "rhubarb": {
+     "n": 28,
+     "errors": 0,
+     "structure_failures": 0,
+     "phi_median": 0.643,
+     "phi_min": 0.274,
+     "below_A4_phi_threshold": 4,
+     "max_abs_peak_lag_s": 0.28,
+     "changes_per_s_median": 6.39,
+     "closures_per_bilabial": 0.87,
+     "g_runs_per_labiodental": 0.86,
+     "f_runs_per_rounded": 0.46,
+     "shapes_used": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "X"
+     ],
+     "compute_rtf_median": 0.728,
+     "deterministic": true
+    },
+    "rhubarb+dialog": {
+     "n": 28,
+     "errors": 0,
+     "structure_failures": 0,
+     "phi_median": 0.63,
+     "phi_min": 0.274,
+     "below_A4_phi_threshold": 4,
+     "max_abs_peak_lag_s": 0.28,
+     "changes_per_s_median": 6.55,
+     "closures_per_bilabial": 0.91,
+     "g_runs_per_labiodental": 0.9,
+     "f_runs_per_rounded": 0.49,
+     "shapes_used": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "X"
+     ],
+     "compute_rtf_median": 0.734,
+     "deterministic": null
+    },
+    "spectral": {
+     "n": 28,
+     "errors": 0,
+     "structure_failures": 0,
+     "phi_median": 0.671,
+     "phi_min": 0.322,
+     "below_A4_phi_threshold": 1,
+     "max_abs_peak_lag_s": 0.02,
+     "changes_per_s_median": 5.89,
+     "closures_per_bilabial": 0.93,
+     "g_runs_per_labiodental": 0.0,
+     "f_runs_per_rounded": 0.31,
+     "shapes_used": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "X"
+     ],
+     "compute_rtf_median": 0.084,
+     "deterministic": null
+    },
+    "amplitude": {
+     "n": 28,
+     "errors": 0,
+     "structure_failures": 0,
+     "phi_median": 0.756,
+     "phi_min": 0.589,
+     "below_A4_phi_threshold": 0,
+     "max_abs_peak_lag_s": 0.02,
+     "changes_per_s_median": 5.31,
+     "closures_per_bilabial": 0.55,
+     "g_runs_per_labiodental": 0.0,
+     "f_runs_per_rounded": 0.0,
+     "shapes_used": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "X"
+     ],
+     "compute_rtf_median": 0.074,
+     "deterministic": null
+    }
+   },
+   "rows": [
+    {
+     "film": "hello",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Hi Grandpa!",
+     "seconds": 1.21,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.655,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 6.59,
+     "shapes": {
+      "X": 0.29,
+      "C": 0.33,
+      "B": 0.21,
+      "A": 0.08,
+      "D": 0.3
+     },
+     "compute_rtf": 1.021,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "hello",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Hi Grandpa!",
+     "seconds": 1.21,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.655,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 6.59,
+     "shapes": {
+      "X": 0.29,
+      "C": 0.33,
+      "B": 0.21,
+      "A": 0.08,
+      "D": 0.3
+     },
+     "compute_rtf": 1.005,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "hello",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Hi Grandpa!",
+     "seconds": 1.21,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.836,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 7.41,
+     "shapes": {
+      "X": 0.43,
+      "D": 0.24,
+      "E": 0.18,
+      "C": 0.18,
+      "A": 0.06,
+      "B": 0.12
+     },
+     "compute_rtf": 0.117,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "hello",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Hi Grandpa!",
+     "seconds": 1.21,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.75,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.94,
+     "shapes": {
+      "X": 0.45,
+      "D": 0.52,
+      "B": 0.24
+     },
+     "compute_rtf": 0.122,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "hello",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Hello, sweetheart. Ready for our walk?",
+     "seconds": 2.83,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.792,
+     "peak_lag_s": 0.04,
+     "changes_per_s": 6.02,
+     "shapes": {
+      "X": 0.74,
+      "C": 0.21,
+      "E": 0.2,
+      "F": 0.56,
+      "B": 0.76,
+      "D": 0.28,
+      "G": 0.07
+     },
+     "compute_rtf": 0.655,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 7
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 2,
+     "deterministic": true
+    },
+    {
+     "film": "hello",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Hello, sweetheart. Ready for our walk?",
+     "seconds": 2.83,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.792,
+     "peak_lag_s": 0.04,
+     "changes_per_s": 6.02,
+     "shapes": {
+      "X": 0.74,
+      "C": 0.21,
+      "E": 0.2,
+      "F": 0.56,
+      "B": 0.76,
+      "D": 0.28,
+      "G": 0.07
+     },
+     "compute_rtf": 0.624,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 7
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 2
+    },
+    {
+     "film": "hello",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Hello, sweetheart. Ready for our walk?",
+     "seconds": 2.83,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.653,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.95,
+     "shapes": {
+      "X": 1.31,
+      "E": 0.28,
+      "D": 0.26,
+      "B": 0.6,
+      "C": 0.28,
+      "A": 0.1
+     },
+     "compute_rtf": 0.059,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 7
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "hello",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Hello, sweetheart. Ready for our walk?",
+     "seconds": 2.83,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.805,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.66,
+     "shapes": {
+      "X": 1.13,
+      "C": 0.72,
+      "D": 0.34,
+      "B": 0.64
+     },
+     "compute_rtf": 0.057,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 7
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "One quiet evening.",
+     "seconds": 1.73,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.896,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.79,
+     "shapes": {
+      "X": 0.31,
+      "F": 0.29,
+      "C": 0.21,
+      "B": 0.77,
+      "G": 0.14
+     },
+     "compute_rtf": 0.908,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 2,
+     "deterministic": true
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "One quiet evening.",
+     "seconds": 1.73,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.896,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.79,
+     "shapes": {
+      "X": 0.31,
+      "F": 0.29,
+      "C": 0.21,
+      "B": 0.77,
+      "G": 0.14
+     },
+     "compute_rtf": 0.886,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 2
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "One quiet evening.",
+     "seconds": 1.73,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.774,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.95,
+     "shapes": {
+      "X": 0.41,
+      "D": 0.46,
+      "F": 0.14,
+      "A": 0.14,
+      "B": 0.18,
+      "C": 0.24,
+      "E": 0.16
+     },
+     "compute_rtf": 0.095,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "One quiet evening.",
+     "seconds": 1.73,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.834,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.37,
+     "shapes": {
+      "X": 0.37,
+      "D": 0.48,
+      "C": 0.54,
+      "B": 0.24,
+      "A": 0.1
+     },
+     "compute_rtf": 0.096,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Grandpa, look at the stars!",
+     "seconds": 1.95,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.491,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 6.16,
+     "shapes": {
+      "B": 1.09,
+      "C": 0.12,
+      "A": 0.08,
+      "D": 0.3,
+      "F": 0.09,
+      "X": 0.26
+     },
+     "compute_rtf": 0.706,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Grandpa, look at the stars!",
+     "seconds": 1.95,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.491,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 6.16,
+     "shapes": {
+      "B": 1.09,
+      "C": 0.12,
+      "A": 0.08,
+      "D": 0.3,
+      "F": 0.09,
+      "X": 0.26
+     },
+     "compute_rtf": 0.717,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Grandpa, look at the stars!",
+     "seconds": 1.95,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.545,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.16,
+     "shapes": {
+      "X": 0.77,
+      "D": 0.2,
+      "A": 0.32,
+      "C": 0.28,
+      "E": 0.18,
+      "B": 0.2
+     },
+     "compute_rtf": 0.09,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Grandpa, look at the stars!",
+     "seconds": 1.95,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.647,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.62,
+     "shapes": {
+      "X": 0.41,
+      "D": 0.34,
+      "C": 0.44,
+      "A": 0.3,
+      "B": 0.46
+     },
+     "compute_rtf": 0.072,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Wow!",
+     "seconds": 0.77,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.869,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.51,
+     "shapes": {
+      "X": 0.31,
+      "F": 0.1,
+      "C": 0.21,
+      "H": 0.14
+     },
+     "compute_rtf": 1.398,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Wow!",
+     "seconds": 0.77,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.869,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.51,
+     "shapes": {
+      "X": 0.31,
+      "F": 0.1,
+      "C": 0.21,
+      "H": 0.14
+     },
+     "compute_rtf": 1.423,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Wow!",
+     "seconds": 0.77,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.854,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.21,
+     "shapes": {
+      "X": 0.41,
+      "D": 0.08,
+      "C": 0.28
+     },
+     "compute_rtf": 0.186,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Wow!",
+     "seconds": 0.77,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.9,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.21,
+     "shapes": {
+      "X": 0.39,
+      "D": 0.12,
+      "C": 0.26
+     },
+     "compute_rtf": 0.175,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Beautiful.",
+     "seconds": 1.15,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.962,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.08,
+     "shapes": {
+      "X": 0.33,
+      "A": 0.08,
+      "F": 0.25,
+      "B": 0.21,
+      "G": 0.07,
+      "E": 0.21
+     },
+     "compute_rtf": 0.925,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 1,
+      "rounded": 1
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Beautiful.",
+     "seconds": 1.15,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.962,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.94,
+     "shapes": {
+      "X": 0.33,
+      "A": 0.08,
+      "F": 0.25,
+      "B": 0.28,
+      "C": 0.14,
+      "G": 0.07
+     },
+     "compute_rtf": 0.933,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 1,
+      "rounded": 1
+     },
+     "closures": 0,
+     "g_runs": 1,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Beautiful.",
+     "seconds": 1.15,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.585,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.08,
+     "shapes": {
+      "X": 0.47,
+      "B": 0.06,
+      "C": 0.12,
+      "E": 0.14,
+      "F": 0.14,
+      "A": 0.22
+     },
+     "compute_rtf": 0.196,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 1,
+      "rounded": 1
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Beautiful.",
+     "seconds": 1.15,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.927,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 7.81,
+     "shapes": {
+      "X": 0.43,
+      "B": 0.28,
+      "C": 0.3,
+      "D": 0.14
+     },
+     "compute_rtf": 0.125,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 1,
+      "rounded": 1
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Time for bed, little one.",
+     "seconds": 1.94,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.703,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.7,
+     "shapes": {
+      "X": 0.44,
+      "B": 0.62,
+      "C": 0.48,
+      "A": 0.16,
+      "G": 0.05,
+      "E": 0.05,
+      "F": 0.14
+     },
+     "compute_rtf": 0.723,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Time for bed, little one.",
+     "seconds": 1.94,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.703,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.7,
+     "shapes": {
+      "X": 0.44,
+      "B": 0.62,
+      "C": 0.48,
+      "A": 0.16,
+      "G": 0.05,
+      "E": 0.05,
+      "F": 0.14
+     },
+     "compute_rtf": 0.733,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 1
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Time for bed, little one.",
+     "seconds": 1.94,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.664,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.18,
+     "shapes": {
+      "X": 0.58,
+      "B": 0.38,
+      "D": 0.34,
+      "E": 0.26,
+      "A": 0.3,
+      "C": 0.08
+     },
+     "compute_rtf": 0.078,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a4-acceptance",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Time for bed, little one.",
+     "seconds": 1.94,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.899,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 5.15,
+     "shapes": {
+      "X": 0.56,
+      "B": 0.66,
+      "D": 0.38,
+      "C": 0.34
+     },
+     "compute_rtf": 0.074,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Bob picked a bunch of purple plums by the pond.",
+     "seconds": 3.39,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.303,
+     "peak_lag_s": 0.28,
+     "changes_per_s": 8.55,
+     "shapes": {
+      "X": 0.29,
+      "A": 0.84,
+      "D": 0.46,
+      "C": 0.75,
+      "B": 0.67,
+      "G": 0.15,
+      "E": 0.12,
+      "H": 0.11
+     },
+     "compute_rtf": 0.68,
+     "expected": {
+      "bilabial": 10,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 8,
+     "g_runs": 1,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Bob picked a bunch of purple plums by the pond.",
+     "seconds": 3.39,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.303,
+     "peak_lag_s": 0.28,
+     "changes_per_s": 8.55,
+     "shapes": {
+      "X": 0.29,
+      "A": 0.84,
+      "D": 0.46,
+      "C": 0.75,
+      "B": 0.67,
+      "G": 0.15,
+      "E": 0.12,
+      "H": 0.11
+     },
+     "compute_rtf": 0.642,
+     "expected": {
+      "bilabial": 10,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 8,
+     "g_runs": 1,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Bob picked a bunch of purple plums by the pond.",
+     "seconds": 3.39,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.727,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.9,
+     "shapes": {
+      "X": 0.85,
+      "D": 0.84,
+      "A": 0.52,
+      "E": 0.58,
+      "B": 0.3,
+      "C": 0.3
+     },
+     "compute_rtf": 0.055,
+     "expected": {
+      "bilabial": 10,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Bob picked a bunch of purple plums by the pond.",
+     "seconds": 3.39,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.656,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.72,
+     "shapes": {
+      "X": 0.93,
+      "D": 0.52,
+      "A": 0.48,
+      "C": 1.06,
+      "B": 0.4
+     },
+     "compute_rtf": 0.046,
+     "expected": {
+      "bilabial": 10,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Mm. Maybe.",
+     "seconds": 1.6,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.564,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.9,
+     "shapes": {
+      "X": 0.62,
+      "C": 0.34,
+      "B": 0.32,
+      "A": 0.31
+     },
+     "compute_rtf": 1.027,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Mm. Maybe.",
+     "seconds": 1.6,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.497,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.9,
+     "shapes": {
+      "X": 0.62,
+      "C": 0.34,
+      "A": 0.38,
+      "B": 0.25
+     },
+     "compute_rtf": 0.98,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 4,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Mm. Maybe.",
+     "seconds": 1.6,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.901,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.39,
+     "shapes": {
+      "X": 0.74,
+      "D": 0.3,
+      "F": 0.34,
+      "B": 0.22
+     },
+     "compute_rtf": 0.098,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Mm. Maybe.",
+     "seconds": 1.6,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.855,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 3.76,
+     "shapes": {
+      "X": 0.78,
+      "D": 0.6,
+      "B": 0.22
+     },
+     "compute_rtf": 0.092,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Oh wow, you were early! Who knew?",
+     "seconds": 1.8,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.864,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.57,
+     "shapes": {
+      "X": 0.51,
+      "E": 0.33,
+      "F": 0.53,
+      "C": 0.07,
+      "B": 0.35
+     },
+     "compute_rtf": 0.732,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 8
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 3,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Oh wow, you were early! Who knew?",
+     "seconds": 1.8,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.864,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.13,
+     "shapes": {
+      "X": 0.51,
+      "E": 0.26,
+      "F": 0.53,
+      "C": 0.14,
+      "B": 0.35
+     },
+     "compute_rtf": 0.796,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 8
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 3
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Oh wow, you were early! Who knew?",
+     "seconds": 1.8,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.722,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.01,
+     "shapes": {
+      "X": 0.54,
+      "E": 0.74,
+      "D": 0.16,
+      "B": 0.24,
+      "A": 0.12
+     },
+     "compute_rtf": 0.102,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 8
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Oh wow, you were early! Who knew?",
+     "seconds": 1.8,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.777,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.01,
+     "shapes": {
+      "X": 0.5,
+      "C": 0.8,
+      "D": 0.16,
+      "B": 0.24,
+      "A": 0.1
+     },
+     "compute_rtf": 0.082,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 8
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Five very fine violins.",
+     "seconds": 1.87,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.721,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 8.56,
+     "shapes": {
+      "X": 0.3,
+      "G": 0.44,
+      "C": 0.56,
+      "B": 0.56
+     },
+     "compute_rtf": 0.683,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 5,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 4,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Five very fine violins.",
+     "seconds": 1.87,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.721,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 8.56,
+     "shapes": {
+      "X": 0.3,
+      "G": 0.44,
+      "C": 0.35,
+      "B": 0.77
+     },
+     "compute_rtf": 0.728,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 5,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 4,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Five very fine violins.",
+     "seconds": 1.87,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.758,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.95,
+     "shapes": {
+      "X": 0.43,
+      "D": 0.6,
+      "E": 0.24,
+      "A": 0.24,
+      "C": 0.2,
+      "B": 0.16
+     },
+     "compute_rtf": 0.091,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 5,
+      "rounded": 0
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Five very fine violins.",
+     "seconds": 1.87,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.812,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.81,
+     "shapes": {
+      "X": 0.45,
+      "D": 0.66,
+      "B": 0.4,
+      "C": 0.36
+     },
+     "compute_rtf": 0.078,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 5,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes!",
+     "seconds": 0.8,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.974,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.0,
+     "shapes": {
+      "X": 0.32,
+      "C": 0.26,
+      "B": 0.21
+     },
+     "compute_rtf": 1.165,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes!",
+     "seconds": 0.8,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.974,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.0,
+     "shapes": {
+      "X": 0.32,
+      "C": 0.26,
+      "B": 0.21
+     },
+     "compute_rtf": 1.194,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes!",
+     "seconds": 0.8,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.322,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 3.75,
+     "shapes": {
+      "X": 0.7,
+      "C": 0.1
+     },
+     "compute_rtf": 0.169,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes!",
+     "seconds": 0.8,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.815,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.26,
+     "shapes": {
+      "X": 0.42,
+      "D": 0.12,
+      "C": 0.08,
+      "B": 0.18
+     },
+     "compute_rtf": 0.165,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 0
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "No!",
+     "seconds": 0.79,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.814,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.36,
+     "shapes": {
+      "X": 0.41,
+      "C": 0.09,
+      "E": 0.14,
+      "F": 0.14
+     },
+     "compute_rtf": 1.287,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "No!",
+     "seconds": 0.79,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.814,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.36,
+     "shapes": {
+      "X": 0.41,
+      "C": 0.09,
+      "E": 0.14,
+      "F": 0.14
+     },
+     "compute_rtf": 1.303,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "No!",
+     "seconds": 0.79,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.714,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.09,
+     "shapes": {
+      "X": 0.47,
+      "D": 0.24,
+      "B": 0.08
+     },
+     "compute_rtf": 0.179,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "No!",
+     "seconds": 0.79,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.677,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.09,
+     "shapes": {
+      "X": 0.49,
+      "D": 0.24,
+      "B": 0.06
+     },
+     "compute_rtf": 0.164,
+     "expected": {
+      "bilabial": 0,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Café crème — s'il vous plaît… merci!",
+     "seconds": 2.94,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.679,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 7.13,
+     "shapes": {
+      "X": 0.56,
+      "C": 0.77,
+      "G": 0.07,
+      "B": 0.69,
+      "A": 0.46,
+      "H": 0.25,
+      "E": 0.04,
+      "F": 0.1
+     },
+     "compute_rtf": 0.528,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 2,
+      "rounded": 1
+     },
+     "closures": 3,
+     "g_runs": 1,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Café crème — s'il vous plaît… merci!",
+     "seconds": 2.94,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.596,
+     "peak_lag_s": -0.08,
+     "changes_per_s": 6.45,
+     "shapes": {
+      "X": 0.48,
+      "C": 0.6,
+      "G": 0.14,
+      "B": 0.81,
+      "A": 0.46,
+      "F": 0.14,
+      "H": 0.19,
+      "E": 0.12
+     },
+     "compute_rtf": 0.566,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 2,
+      "rounded": 1
+     },
+     "closures": 3,
+     "g_runs": 2,
+     "f_runs": 1
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Café crème — s'il vous plaît… merci!",
+     "seconds": 2.94,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.744,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.43,
+     "shapes": {
+      "X": 0.82,
+      "D": 0.84,
+      "A": 0.34,
+      "B": 0.66,
+      "E": 0.12,
+      "C": 0.16
+     },
+     "compute_rtf": 0.06,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 2,
+      "rounded": 1
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "grandpa",
+     "voice": "am_michael",
+     "text": "Café crème — s'il vous plaît… merci!",
+     "seconds": 2.94,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.827,
+     "peak_lag_s": 0.02,
+     "changes_per_s": 5.43,
+     "shapes": {
+      "X": 0.64,
+      "D": 0.9,
+      "C": 0.44,
+      "B": 0.66,
+      "A": 0.3
+     },
+     "compute_rtf": 0.049,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 2,
+      "rounded": 1
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it.",
+     "seconds": 7.03,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.515,
+     "peak_lag_s": 0.1,
+     "changes_per_s": 6.68,
+     "shapes": {
+      "X": 0.54,
+      "F": 0.68,
+      "C": 0.78,
+      "H": 0.21,
+      "B": 2.66,
+      "E": 1.31,
+      "D": 0.28,
+      "A": 0.22,
+      "G": 0.35
+     },
+     "compute_rtf": 0.388,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 4,
+      "rounded": 10
+     },
+     "closures": 2,
+     "g_runs": 3,
+     "f_runs": 5,
+     "deterministic": true
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it.",
+     "seconds": 7.03,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.515,
+     "peak_lag_s": 0.1,
+     "changes_per_s": 6.4,
+     "shapes": {
+      "X": 0.54,
+      "F": 0.7,
+      "C": 0.72,
+      "H": 0.21,
+      "B": 2.77,
+      "E": 1.24,
+      "D": 0.28,
+      "A": 0.22,
+      "G": 0.35
+     },
+     "compute_rtf": 0.394,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 4,
+      "rounded": 10
+     },
+     "closures": 2,
+     "g_runs": 3,
+     "f_runs": 5
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it.",
+     "seconds": 7.03,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.698,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.83,
+     "shapes": {
+      "X": 1.35,
+      "D": 1.68,
+      "B": 1.32,
+      "F": 0.3,
+      "E": 0.64,
+      "C": 1.06,
+      "A": 0.68
+     },
+     "compute_rtf": 0.034,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 4,
+      "rounded": 10
+     },
+     "closures": 4,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a5-phonemes",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it.",
+     "seconds": 7.03,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.74,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 3.98,
+     "shapes": {
+      "X": 1.37,
+      "D": 1.4,
+      "B": 1.4,
+      "C": 2.36,
+      "A": 0.5
+     },
+     "compute_rtf": 0.026,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 4,
+      "rounded": 10
+     },
+     "closures": 5,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+     "seconds": 4.86,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.691,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.17,
+     "shapes": {
+      "X": 0.66,
+      "B": 1.55,
+      "A": 0.28,
+      "E": 0.83,
+      "C": 1.3,
+      "D": 0.1,
+      "G": 0.07,
+      "F": 0.07
+     },
+     "compute_rtf": 0.525,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 1,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 1,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+     "seconds": 4.86,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.691,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.17,
+     "shapes": {
+      "X": 0.66,
+      "B": 1.41,
+      "A": 0.28,
+      "E": 0.97,
+      "C": 1.3,
+      "D": 0.1,
+      "G": 0.07,
+      "F": 0.07
+     },
+     "compute_rtf": 0.494,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 1,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 1,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+     "seconds": 4.86,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.651,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.17,
+     "shapes": {
+      "X": 0.76,
+      "B": 0.62,
+      "D": 0.96,
+      "F": 0.58,
+      "C": 0.34,
+      "E": 0.66,
+      "A": 0.94
+     },
+     "compute_rtf": 0.047,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 1,
+      "rounded": 5
+     },
+     "closures": 5,
+     "g_runs": 0,
+     "f_runs": 4
+    },
+    {
+     "film": "a-day-out",
+     "who": "narrator",
+     "voice": "bm_george",
+     "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+     "seconds": 4.86,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.759,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.73,
+     "shapes": {
+      "X": 0.82,
+      "D": 2.06,
+      "C": 0.68,
+      "B": 0.92,
+      "A": 0.38
+     },
+     "compute_rtf": 0.043,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 1,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Good morning, Mia! The usual?",
+     "seconds": 2.03,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.641,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.89,
+     "shapes": {
+      "B": 0.53,
+      "A": 0.16,
+      "E": 0.05,
+      "C": 0.29,
+      "X": 0.51,
+      "F": 0.35,
+      "H": 0.07,
+      "G": 0.07
+     },
+     "compute_rtf": 0.761,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Good morning, Mia! The usual?",
+     "seconds": 2.03,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.628,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.89,
+     "shapes": {
+      "B": 0.68,
+      "A": 0.16,
+      "E": 0.06,
+      "C": 0.21,
+      "X": 0.5,
+      "F": 0.28,
+      "H": 0.14
+     },
+     "compute_rtf": 0.742,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Good morning, Mia! The usual?",
+     "seconds": 2.03,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.696,
+     "peak_lag_s": 0.02,
+     "changes_per_s": 5.41,
+     "shapes": {
+      "X": 0.97,
+      "E": 0.22,
+      "C": 0.36,
+      "F": 0.26,
+      "B": 0.12,
+      "D": 0.1
+     },
+     "compute_rtf": 0.08,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Good morning, Mia! The usual?",
+     "seconds": 2.03,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.831,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.92,
+     "shapes": {
+      "X": 0.75,
+      "D": 0.62,
+      "C": 0.66
+     },
+     "compute_rtf": 0.073,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes please. A hot chocolate with extra marshmallows.",
+     "seconds": 3.33,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.274,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 5.41,
+     "shapes": {
+      "X": 0.28,
+      "C": 0.31,
+      "A": 0.24,
+      "B": 1.81,
+      "D": 0.2,
+      "E": 0.27,
+      "F": 0.21
+     },
+     "compute_rtf": 0.487,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 3
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes please. A hot chocolate with extra marshmallows.",
+     "seconds": 3.33,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.274,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 5.41,
+     "shapes": {
+      "X": 0.28,
+      "C": 0.31,
+      "A": 0.24,
+      "B": 1.81,
+      "D": 0.2,
+      "E": 0.27,
+      "F": 0.21
+     },
+     "compute_rtf": 0.546,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 3
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes please. A hot chocolate with extra marshmallows.",
+     "seconds": 3.33,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.473,
+     "peak_lag_s": 0.02,
+     "changes_per_s": 6.31,
+     "shapes": {
+      "X": 0.95,
+      "D": 0.62,
+      "A": 0.56,
+      "F": 0.18,
+      "E": 0.18,
+      "C": 0.22,
+      "B": 0.62
+     },
+     "compute_rtf": 0.053,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 3
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Yes please. A hot chocolate with extra marshmallows.",
+     "seconds": 3.33,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.621,
+     "peak_lag_s": 0.02,
+     "changes_per_s": 5.41,
+     "shapes": {
+      "X": 0.85,
+      "D": 0.96,
+      "C": 0.34,
+      "A": 0.12,
+      "B": 1.06
+     },
+     "compute_rtf": 0.051,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 3
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Coming right up. Where are you off to today?",
+     "seconds": 2.34,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.625,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.42,
+     "shapes": {
+      "C": 0.6,
+      "A": 0.35,
+      "B": 0.49,
+      "F": 0.49,
+      "E": 0.07,
+      "G": 0.07,
+      "X": 0.26
+     },
+     "compute_rtf": 0.705,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 3
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 3,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Coming right up. Where are you off to today?",
+     "seconds": 2.34,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.625,
+     "peak_lag_s": -0.02,
+     "changes_per_s": 6.42,
+     "shapes": {
+      "C": 0.6,
+      "A": 0.35,
+      "B": 0.49,
+      "F": 0.49,
+      "E": 0.07,
+      "G": 0.07,
+      "X": 0.26
+     },
+     "compute_rtf": 0.729,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 3
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 3
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Coming right up. Where are you off to today?",
+     "seconds": 2.34,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.674,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.57,
+     "shapes": {
+      "X": 0.8,
+      "D": 0.76,
+      "E": 0.08,
+      "B": 0.52,
+      "A": 0.1,
+      "C": 0.08
+     },
+     "compute_rtf": 0.077,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 3
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Coming right up. Where are you off to today?",
+     "seconds": 2.34,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.743,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.57,
+     "shapes": {
+      "X": 0.72,
+      "D": 0.66,
+      "B": 0.42,
+      "C": 0.46,
+      "A": 0.08
+     },
+     "compute_rtf": 0.066,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 1,
+      "rounded": 3
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "The animal clinic. My brother is taking Bella for a check-up.",
+     "seconds": 3.69,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.299,
+     "peak_lag_s": 0.28,
+     "changes_per_s": 6.23,
+     "shapes": {
+      "X": 0.35,
+      "B": 1.8,
+      "C": 0.96,
+      "A": 0.36,
+      "E": 0.07,
+      "H": 0.07,
+      "G": 0.07
+     },
+     "compute_rtf": 0.457,
+     "expected": {
+      "bilabial": 5,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 4,
+     "g_runs": 1,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "The animal clinic. My brother is taking Bella for a check-up.",
+     "seconds": 3.69,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.299,
+     "peak_lag_s": 0.26,
+     "changes_per_s": 6.78,
+     "shapes": {
+      "X": 0.28,
+      "B": 1.45,
+      "C": 1.04,
+      "A": 0.56,
+      "E": 0.21,
+      "H": 0.07,
+      "G": 0.07
+     },
+     "compute_rtf": 0.554,
+     "expected": {
+      "bilabial": 5,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 4,
+     "g_runs": 1,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "The animal clinic. My brother is taking Bella for a check-up.",
+     "seconds": 3.69,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.625,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.5,
+     "shapes": {
+      "X": 1.05,
+      "A": 0.78,
+      "D": 0.88,
+      "E": 0.12,
+      "B": 0.44,
+      "F": 0.14,
+      "C": 0.28
+     },
+     "compute_rtf": 0.062,
+     "expected": {
+      "bilabial": 5,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 5,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "The animal clinic. My brother is taking Bella for a check-up.",
+     "seconds": 3.69,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.701,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.15,
+     "shapes": {
+      "X": 1.03,
+      "A": 0.34,
+      "D": 1.08,
+      "C": 0.72,
+      "B": 0.52
+     },
+     "compute_rtf": 0.054,
+     "expected": {
+      "bilabial": 5,
+      "labiodental": 1,
+      "rounded": 0
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Give Bella a pat from me!",
+     "seconds": 1.73,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.413,
+     "peak_lag_s": -0.06,
+     "changes_per_s": 7.51,
+     "shapes": {
+      "B": 0.78,
+      "A": 0.26,
+      "C": 0.06,
+      "E": 0.14,
+      "D": 0.14,
+      "G": 0.07,
+      "X": 0.28
+     },
+     "compute_rtf": 0.772,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 2,
+      "rounded": 0
+     },
+     "closures": 3,
+     "g_runs": 1,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Give Bella a pat from me!",
+     "seconds": 1.73,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.413,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 7.51,
+     "shapes": {
+      "B": 0.72,
+      "A": 0.26,
+      "C": 0.33,
+      "H": 0.07,
+      "G": 0.07,
+      "X": 0.28
+     },
+     "compute_rtf": 0.771,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 2,
+      "rounded": 0
+     },
+     "closures": 3,
+     "g_runs": 1,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Give Bella a pat from me!",
+     "seconds": 1.73,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.512,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.35,
+     "shapes": {
+      "X": 0.61,
+      "A": 0.3,
+      "C": 0.3,
+      "D": 0.28,
+      "B": 0.16,
+      "E": 0.08
+     },
+     "compute_rtf": 0.093,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 2,
+      "rounded": 0
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "rosa",
+     "voice": "bf_emma",
+     "text": "Give Bella a pat from me!",
+     "seconds": 1.73,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.734,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.78,
+     "shapes": {
+      "X": 0.47,
+      "D": 0.48,
+      "A": 0.1,
+      "B": 0.26,
+      "C": 0.42
+     },
+     "compute_rtf": 0.095,
+     "expected": {
+      "bilabial": 4,
+      "labiodental": 2,
+      "rounded": 0
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "I will. Thank you, bye!",
+     "seconds": 1.64,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.616,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.69,
+     "shapes": {
+      "X": 0.33,
+      "D": 0.36,
+      "B": 0.59,
+      "F": 0.21,
+      "C": 0.07,
+      "A": 0.08
+     },
+     "compute_rtf": 0.757,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 2,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "I will. Thank you, bye!",
+     "seconds": 1.64,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.616,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.69,
+     "shapes": {
+      "X": 0.33,
+      "D": 0.36,
+      "B": 0.59,
+      "F": 0.21,
+      "C": 0.07,
+      "A": 0.08
+     },
+     "compute_rtf": 0.883,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "I will. Thank you, bye!",
+     "seconds": 1.64,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.908,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 3.65,
+     "shapes": {
+      "X": 0.58,
+      "D": 0.6,
+      "B": 0.46
+     },
+     "compute_rtf": 0.094,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 0,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "I will. Thank you, bye!",
+     "seconds": 1.64,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.862,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.69,
+     "shapes": {
+      "X": 0.44,
+      "D": 0.36,
+      "C": 0.26,
+      "A": 0.18,
+      "B": 0.4
+     },
+     "compute_rtf": 0.099,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Hello, you two! And this must be Bella.",
+     "seconds": 2.44,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.598,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.16,
+     "shapes": {
+      "X": 0.66,
+      "C": 0.27,
+      "E": 0.14,
+      "F": 0.64,
+      "B": 0.45,
+      "A": 0.2,
+      "H": 0.07
+     },
+     "compute_rtf": 0.734,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Hello, you two! And this must be Bella.",
+     "seconds": 2.44,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.579,
+     "peak_lag_s": 0.02,
+     "changes_per_s": 6.16,
+     "shapes": {
+      "X": 0.64,
+      "C": 0.43,
+      "E": 0.14,
+      "F": 0.64,
+      "B": 0.31,
+      "A": 0.2,
+      "H": 0.07
+     },
+     "compute_rtf": 0.722,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Hello, you two! And this must be Bella.",
+     "seconds": 2.44,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.625,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.34,
+     "shapes": {
+      "X": 1.0,
+      "D": 0.42,
+      "B": 0.24,
+      "A": 0.46,
+      "F": 0.14,
+      "E": 0.08,
+      "C": 0.1
+     },
+     "compute_rtf": 0.067,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Hello, you two! And this must be Bella.",
+     "seconds": 2.44,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.752,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.75,
+     "shapes": {
+      "X": 0.8,
+      "D": 0.4,
+      "C": 0.56,
+      "A": 0.1,
+      "B": 0.58
+     },
+     "compute_rtf": 0.061,
+     "expected": {
+      "bilabial": 3,
+      "labiodental": 0,
+      "rounded": 4
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Yes. She has been a little sleepy this week.",
+     "seconds": 2.24,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.632,
+     "peak_lag_s": 0.08,
+     "changes_per_s": 5.8,
+     "shapes": {
+      "X": 0.38,
+      "C": 0.44,
+      "B": 0.98,
+      "A": 0.16,
+      "H": 0.21,
+      "F": 0.07
+     },
+     "compute_rtf": 0.655,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Yes. She has been a little sleepy this week.",
+     "seconds": 2.24,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.632,
+     "peak_lag_s": 0.08,
+     "changes_per_s": 6.69,
+     "shapes": {
+      "X": 0.38,
+      "C": 0.44,
+      "B": 0.91,
+      "A": 0.16,
+      "E": 0.14,
+      "F": 0.14,
+      "G": 0.07
+     },
+     "compute_rtf": 0.64,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 2,
+     "g_runs": 1,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Yes. She has been a little sleepy this week.",
+     "seconds": 2.24,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.544,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.8,
+     "shapes": {
+      "X": 0.58,
+      "D": 0.46,
+      "B": 0.3,
+      "F": 0.06,
+      "E": 0.36,
+      "A": 0.48
+     },
+     "compute_rtf": 0.079,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Yes. She has been a little sleepy this week.",
+     "seconds": 2.24,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.685,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.8,
+     "shapes": {
+      "X": 0.58,
+      "D": 0.32,
+      "B": 0.56,
+      "C": 0.68,
+      "A": 0.1
+     },
+     "compute_rtf": 0.076,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 1
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Let me take a look. Good girl, Bella.",
+     "seconds": 2.38,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.59,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.31,
+     "shapes": {
+      "X": 0.5,
+      "H": 0.05,
+      "B": 0.66,
+      "A": 0.08,
+      "C": 0.4,
+      "E": 0.5,
+      "F": 0.18
+     },
+     "compute_rtf": 0.825,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 1,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Let me take a look. Good girl, Bella.",
+     "seconds": 2.38,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.499,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 7.57,
+     "shapes": {
+      "X": 0.47,
+      "H": 0.12,
+      "B": 0.62,
+      "A": 0.16,
+      "C": 0.49,
+      "E": 0.33,
+      "F": 0.18
+     },
+     "compute_rtf": 0.759,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Let me take a look. Good girl, Bella.",
+     "seconds": 2.38,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.556,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.31,
+     "shapes": {
+      "X": 0.98,
+      "F": 0.24,
+      "B": 0.2,
+      "E": 0.24,
+      "A": 0.5,
+      "D": 0.14,
+      "C": 0.08
+     },
+     "compute_rtf": 0.068,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Let me take a look. Good girl, Bella.",
+     "seconds": 2.38,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.843,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.31,
+     "shapes": {
+      "X": 0.84,
+      "D": 0.58,
+      "C": 0.52,
+      "B": 0.32,
+      "A": 0.12
+     },
+     "compute_rtf": 0.061,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Good news. She is healthy. She just needs more walks.",
+     "seconds": 3.39,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.763,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.13,
+     "shapes": {
+      "B": 1.49,
+      "F": 0.56,
+      "X": 0.85,
+      "C": 0.14,
+      "A": 0.08,
+      "E": 0.13,
+      "D": 0.14
+     },
+     "compute_rtf": 0.634,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 2,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Good news. She is healthy. She just needs more walks.",
+     "seconds": 3.39,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.763,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 4.42,
+     "shapes": {
+      "B": 1.35,
+      "F": 0.56,
+      "X": 0.85,
+      "C": 0.28,
+      "A": 0.08,
+      "E": 0.27
+     },
+     "compute_rtf": 0.584,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Good news. She is healthy. She just needs more walks.",
+     "seconds": 3.39,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.556,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.89,
+     "shapes": {
+      "X": 1.49,
+      "D": 0.4,
+      "E": 0.2,
+      "F": 0.2,
+      "A": 0.52,
+      "C": 0.26,
+      "B": 0.32
+     },
+     "compute_rtf": 0.051,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 2
+    },
+    {
+     "film": "a-day-out",
+     "who": "dr_lee",
+     "voice": "af_bella",
+     "text": "Good news. She is healthy. She just needs more walks.",
+     "seconds": 3.39,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.733,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.48,
+     "shapes": {
+      "X": 1.13,
+      "D": 0.52,
+      "C": 0.66,
+      "B": 0.78,
+      "A": 0.3
+     },
+     "compute_rtf": 0.045,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Then we will walk her to the park right now!",
+     "seconds": 2.19,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.568,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 7.31,
+     "shapes": {
+      "X": 0.3,
+      "B": 0.83,
+      "C": 0.12,
+      "F": 0.28,
+      "D": 0.43,
+      "A": 0.08,
+      "E": 0.14
+     },
+     "compute_rtf": 0.747,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 2,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Then we will walk her to the park right now!",
+     "seconds": 2.19,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.568,
+     "peak_lag_s": -0.04,
+     "changes_per_s": 7.76,
+     "shapes": {
+      "X": 0.3,
+      "B": 0.76,
+      "C": 0.12,
+      "F": 0.35,
+      "D": 0.43,
+      "A": 0.08,
+      "E": 0.14
+     },
+     "compute_rtf": 0.79,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 3
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Then we will walk her to the park right now!",
+     "seconds": 2.19,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.704,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.94,
+     "shapes": {
+      "X": 0.39,
+      "E": 0.3,
+      "D": 0.2,
+      "A": 0.44,
+      "B": 0.4,
+      "C": 0.46
+     },
+     "compute_rtf": 0.088,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 3,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "mia",
+     "voice": "af_heart",
+     "text": "Then we will walk her to the park right now!",
+     "seconds": 2.19,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.589,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.48,
+     "shapes": {
+      "X": 0.41,
+      "D": 0.4,
+      "C": 0.46,
+      "A": 0.6,
+      "B": 0.32
+     },
+     "compute_rtf": 0.074,
+     "expected": {
+      "bilabial": 1,
+      "labiodental": 0,
+      "rounded": 5
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Thank you, doctor! Come on, Bella!",
+     "seconds": 1.75,
+     "backend": "rhubarb",
+     "error": null,
+     "structure": [],
+     "phi": 0.645,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 8.56,
+     "shapes": {
+      "X": 0.43,
+      "B": 0.26,
+      "C": 0.4,
+      "D": 0.22,
+      "E": 0.21,
+      "A": 0.16,
+      "H": 0.07
+     },
+     "compute_rtf": 0.679,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0,
+     "deterministic": true
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Thank you, doctor! Come on, Bella!",
+     "seconds": 1.75,
+     "backend": "rhubarb+dialog",
+     "error": null,
+     "structure": [],
+     "phi": 0.645,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 8.56,
+     "shapes": {
+      "X": 0.43,
+      "B": 0.26,
+      "C": 0.4,
+      "D": 0.22,
+      "E": 0.21,
+      "A": 0.16,
+      "H": 0.07
+     },
+     "compute_rtf": 0.734,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 0
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Thank you, doctor! Come on, Bella!",
+     "seconds": 1.75,
+     "backend": "spectral",
+     "error": null,
+     "structure": [],
+     "phi": 0.669,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 6.28,
+     "shapes": {
+      "X": 0.55,
+      "B": 0.16,
+      "F": 0.1,
+      "D": 0.14,
+      "A": 0.2,
+      "E": 0.2,
+      "C": 0.4
+     },
+     "compute_rtf": 0.14,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 2,
+     "g_runs": 0,
+     "f_runs": 1
+    },
+    {
+     "film": "a-day-out",
+     "who": "sam",
+     "voice": "am_puck",
+     "text": "Thank you, doctor! Come on, Bella!",
+     "seconds": 1.75,
+     "backend": "amplitude",
+     "error": null,
+     "structure": [],
+     "phi": 0.639,
+     "peak_lag_s": 0.0,
+     "changes_per_s": 5.14,
+     "shapes": {
+      "X": 0.45,
+      "C": 0.56,
+      "B": 0.24,
+      "D": 0.16,
+      "A": 0.34
+     },
+     "compute_rtf": 0.097,
+     "expected": {
+      "bilabial": 2,
+      "labiodental": 0,
+      "rounded": 2
+     },
+     "closures": 1,
+     "g_runs": 0,
+     "f_runs": 0
+    }
+   ]
+  },
+  "rendered": {
+   "phonemes-rh": {
+    "status": "FAIL",
+    "lipsync": "rhubarb",
+    "mouth": [
+     [
+      "grandpa",
+      0.986,
+      14.85,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.987,
+      14.06,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.949,
+      9.11,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.988,
+      16.68,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.996,
+      19.57,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.994,
+      14.26,
+      "PASS"
+     ],
+     [
+      "grandpa",
+      0.969,
+      12.57,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.93,
+      7.76,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.303,
+     0.564,
+     0.864,
+     0.721,
+     0.974,
+     0.814,
+     0.679,
+     0.515
+    ],
+    "mouth_r_min": 0.93,
+    "mouth_r_median": 0.986
+   },
+   "phonemes-sp": {
+    "status": "FAIL",
+    "lipsync": "spectral",
+    "mouth": [
+     [
+      "grandpa",
+      0.986,
+      16.71,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.987,
+      14.36,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.983,
+      13.53,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.97,
+      19.95,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.981,
+      9.89,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.998,
+      21.12,
+      "PASS"
+     ],
+     [
+      "grandpa",
+      0.983,
+      17.43,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.969,
+      14.29,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.727,
+     0.901,
+     0.722,
+     0.758,
+     0.322,
+     0.714,
+     0.744,
+     0.698
+    ],
+    "mouth_r_min": 0.969,
+    "mouth_r_median": 0.983
+   },
+   "a-day-out-rh": {
+    "status": "FAIL",
+    "lipsync": "rhubarb",
+    "mouth": [
+     [
+      "narrator",
+      null,
+      null,
+      "NOT_APPLICABLE"
+     ],
+     [
+      "rosa",
+      0.98,
+      14.71,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.844,
+      10.33,
+      "PASS"
+     ],
+     [
+      "rosa",
+      0.991,
+      14.12,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.762,
+      8.69,
+      "FAIL"
+     ],
+     [
+      "rosa",
+      0.989,
+      14.45,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.993,
+      16.83,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.98,
+      12.2,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.977,
+      7.87,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.987,
+      11.93,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.977,
+      10.05,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.934,
+      14.66,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.987,
+      16.0,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.691,
+     0.641,
+     0.274,
+     0.625,
+     0.299,
+     0.413,
+     0.616,
+     0.598,
+     0.632,
+     0.59,
+     0.763,
+     0.568,
+     0.645
+    ],
+    "mouth_r_min": 0.762,
+    "mouth_r_median": 0.98
+   },
+   "a-day-out-sp": {
+    "status": "PASS",
+    "lipsync": "spectral",
+    "mouth": [
+     [
+      "narrator",
+      null,
+      null,
+      "NOT_APPLICABLE"
+     ],
+     [
+      "rosa",
+      0.967,
+      16.6,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.989,
+      17.88,
+      "PASS"
+     ],
+     [
+      "rosa",
+      0.973,
+      20.5,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.935,
+      15.28,
+      "PASS"
+     ],
+     [
+      "rosa",
+      0.997,
+      22.02,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.997,
+      25.31,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.996,
+      17.07,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.977,
+      16.8,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.985,
+      12.83,
+      "PASS"
+     ],
+     [
+      "dr_lee",
+      0.835,
+      12.68,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.995,
+      16.85,
+      "PASS"
+     ],
+     [
+      "sam",
+      0.994,
+      15.55,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.651,
+     0.696,
+     0.473,
+     0.674,
+     0.625,
+     0.512,
+     0.908,
+     0.625,
+     0.544,
+     0.556,
+     0.556,
+     0.704,
+     0.669
+    ],
+    "mouth_r_min": 0.835,
+    "mouth_r_median": 0.987
+   },
+   "hello-rh": {
+    "status": "PASS",
+    "lipsync": "rhubarb",
+    "mouth": [
+     [
+      "mia",
+      0.992,
+      21.63,
+      "PASS"
+     ],
+     [
+      "grandpa",
+      0.969,
+      11.57,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.655,
+     0.792
+    ],
+    "mouth_r_min": 0.969,
+    "mouth_r_median": 0.98
+   },
+   "acceptance-rh": {
+    "status": "PASS",
+    "lipsync": "rhubarb",
+    "mouth": [
+     [
+      "narrator",
+      null,
+      null,
+      "NOT_APPLICABLE"
+     ],
+     [
+      "mia",
+      0.969,
+      13.56,
+      "PASS"
+     ],
+     [
+      "mia",
+      0.991,
+      18.5,
+      "PASS"
+     ],
+     [
+      "grandpa",
+      0.982,
+      9.47,
+      "PASS"
+     ],
+     [
+      "grandpa",
+      0.983,
+      12.23,
+      "PASS"
+     ]
+    ],
+    "cue_phi": [
+     0.896,
+     0.491,
+     0.869,
+     0.962,
+     0.703
+    ],
+    "mouth_r_min": 0.969,
+    "mouth_r_median": 0.982
+   }
+  }
+ },
+ "repro_baseline_0dc1339": {
+  "head": "0dc1339fa0f735f63eca0486f273a61fd646601d",
+  "R1": {
+   "cli --lipsync rhubarb": {
+    "exit": 2,
+    "last_line": "aethercartoon: error: unrecognized arguments: --lipsync rhubarb"
+   },
+   "screenplay output.lipsync": "rejected: screenplay r1.screenplay.json: output: unknown key(s) ['lipsync']; allowed: ['fps', 'height', 'quality', 'width']"
+  },
+  "R2": {
+   "no_rhubarb": {
+    "cue_methods": [
+     "spectral",
+     "spectral"
+    ],
+    "compile_keys": [
+     "768ab25a9b0a"
+    ],
+    "manifest.lipsync": null,
+    "provenance.rhubarb": null
+   },
+   "rhubarb_in_env": {
+    "cue_methods": [
+     "rhubarb",
+     "rhubarb"
+    ],
+    "compile_keys": [
+     "ef2f8ac040b5"
+    ],
+    "manifest.lipsync": null,
+    "provenance.rhubarb": {
+     "path_name": "rhubarb.exe",
+     "sha256": "9e289c6b5939ef6b306a61e8105ec721fd8d52b3ce950d08891ea3cc7df5718d"
+    }
+   }
+  },
+  "R4": {
+   "no_rhubarb": {
+    "state": "verified",
+    "status": "PASS",
+    "failed": [],
+    "cue_problems": [],
+    "mouth_r": [
+     0.989,
+     0.988
+    ]
+   },
+   "rhubarb_in_env": {
+    "state": "verified",
+    "status": "PASS",
+    "failed": [],
+    "cue_problems": [],
+    "mouth_r": [
+     0.992,
+     0.97
+    ]
+   }
+  },
+  "R3": {
+   "relabelled_methods": [
+    "rhubarb",
+    "rhubarb"
+   ],
+   "verdict": "PASS",
+   "cues": "PASS"
+  },
+  "R5": {
+   "exit": 2,
+   "last_line": "aethercartoon: error: unrecognized arguments: --lipsync rhubarb"
+  }
+ },
+ "repro_after": {
+  "head": "0dc1339fa0f735f63eca0486f273a61fd646601d",
+  "R1": {
+   "cli --lipsync rhubarb": {
+    "exit": 0,
+    "last_line": "dry run: speech and compositions are ready; nothing rendered or published"
+   },
+   "screenplay output.lipsync": "accepted"
+  },
+  "R2": {
+   "no_rhubarb": {
+    "cue_methods": [
+     "spectral",
+     "spectral"
+    ],
+    "compile_keys": [
+     "fbc0e300161d"
+    ],
+    "manifest.lipsync": {
+     "requested": "auto",
+     "selected": "spectral",
+     "phoneme_based": false,
+     "fallback": "Rhubarb is not installed",
+     "rhubarb": null,
+     "dev_problem": null
+    },
+    "provenance.rhubarb": null
+   },
+   "rhubarb_in_env": {
+    "cue_methods": [
+     "rhubarb",
+     "rhubarb"
+    ],
+    "compile_keys": [
+     "717469dd7ee2"
+    ],
+    "manifest.lipsync": {
+     "requested": "auto",
+     "selected": "rhubarb",
+     "phoneme_based": true,
+     "fallback": null,
+     "rhubarb": {
+      "origin": "RHUBARB",
+      "exe_name": "rhubarb.exe",
+      "version": "1.14.0",
+      "runtime_sha256": "eb1c2571ac21779a67e4026bdd30990cccf5183596d2378dd875fcc1e0b0db3b",
+      "platform": "windows-x64",
+      "pinned": true,
+      "problem": null
+     },
+     "dev_problem": null
+    },
+    "provenance.rhubarb": null
+   }
+  },
+  "R4": {
+   "no_rhubarb": {
+    "state": "verified",
+    "status": "PASS",
+    "failed": [],
+    "cue_problems": [],
+    "mouth_r": [
+     0.993,
+     0.991
+    ]
+   },
+   "rhubarb_in_env": {
+    "state": "verified",
+    "status": "PASS",
+    "failed": [],
+    "cue_problems": [],
+    "mouth_r": [
+     0.992,
+     0.953
+    ]
+   }
+  },
+  "R3": {
+   "relabelled_methods": [
+    "rhubarb",
+    "rhubarb"
+   ],
+   "verdict": "FAIL",
+   "cues": "FAIL"
+  },
+  "R5": {
+   "exit": 1,
+   "last_line": "error: lipsync=rhubarb: Rhubarb Lip Sync is not installed (no RHUBARB, no `aether install-rhubarb` copy, not on PATH). Nothing was produced. To install: run `aether install-rhubarb` once while online (checksum-verified; see docs/LIPSYNC.md), or set RHUBARB. Or choose --lipsync spectral."
+  }
+ }
+}

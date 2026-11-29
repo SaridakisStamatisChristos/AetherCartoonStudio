@@ -46,6 +46,10 @@ CUE_PEAK_LAG_S = 0.15         # calibration films peak within +-0.08 s; a-day-ou
 SHAPES = set("ABCDEFGHX")
 OPEN = set("BCDEFGH")
 CLOSED = set("XA")
+# A5: closed-lip A (M, B, P) is neither "voiced" nor "silent" (m and b are voiced with the lips shut), so it is left out
+# of the cue/audio phi. Labelled evidence (A5 evidence, 28 clips x 4 backends, thresholds unchanged): Rhubarb positives
+# 24/28 -> 28/28, negatives passing not increased. Definition change only; CUE_PHI_MIN / MARGIN / PEAK_LAG unchanged.
+CUE_NEUTRAL = frozenset("A")
 REQUIRED = ("decode", "format", "frames", "duration", "timeline", "dialogue", "audio_mix", "subtitles", "sidecars", "cues",
             "mouth", "motion", "continuity", "captions")
 
@@ -243,7 +247,7 @@ def _check_cues(exp, clips) -> dict:
             if pcm is not None and mc and ok_items:
                 from .avaudio import SR
 
-                agreement = cue_audio_agreement(pcm, SR, mc)
+                agreement = cue_audio_agreement(pcm, SR, mc, neutral=CUE_NEUTRAL)
                 if agreement["phi"] < CUE_PHI_MIN:
                     problems.append(f"open shapes do not follow the voiced audio (phi {agreement['phi']:.2f} < {CUE_PHI_MIN})")
                 if agreement["best_far_phi"] is not None and agreement["best_far_phi"] > agreement["phi"] + CUE_PHI_MARGIN:
