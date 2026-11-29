@@ -62,6 +62,8 @@ class Settings:
     output_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_OUTPUT", ROOT / "outputs")))
     library_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_LIBRARY", ROOT / "library")))
     build_dir: Path = field(default_factory=lambda: Path(os.environ.get("AETHER_BUILD", ROOT / "build")))
+    # Extra trusted folders screenplay assets may come from (besides the screenplay's own folder).
+    asset_roots: list = field(default_factory=lambda: [Path(p) for p in os.environ.get("AETHER_ASSET_ROOTS", "").split(os.pathsep) if p])
     offline: bool = False
     lock: dict = field(default_factory=load_lock)
 

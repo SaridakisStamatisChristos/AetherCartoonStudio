@@ -191,3 +191,12 @@ def test_schema_helpers_reject_bool_and_nonfinite():
     assert schema.integer(3, "x") == 3
     with pytest.raises(schema.SchemaError):
         schema.integer(3.0, "x")
+
+
+@pytest.mark.parametrize("mod,match", [
+    (lambda d: d["scenes"][0].update(music="song.mp3"), r"scenes\[0\]\.music: audio assets are not supported yet"),
+    (lambda d: d["scenes"][0].update(sounds={"wave": "s.wav"}), r"scenes\[0\]\.sounds: audio assets are not supported yet"),
+    (lambda d: d["scenes"][0]["script"][0].update(audio="line.wav"), r"script\[0\]\.audio: explicit audio files are not supported yet"),
+])
+def test_audio_assets_rejected_until_verifiable(tmp_path, settings, mod, match):
+    expect_error(tmp_path, settings, match, data=mutate(mod))

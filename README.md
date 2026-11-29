@@ -38,7 +38,9 @@ render time per 15 seconds of 1080p film on a typical laptop CPU.
 | `… produce FILE --width 1280 --height 720 --fps 24 --quality draft` | Override resolution, FPS and render quality |
 | `… produce FILE --dry-run` | Speech + compile only (fast check of a new screenplay) |
 | `… produce FILE --offline` | No network: npm cache only, proxies blocked, compositions audited |
-| `… produce FILE --force` | Ignore all caches |
+| `… produce FILE --force` | Read no cache at any stage (speech included); publish fresh validated results |
+| `… produce FILE --dev` | Allow an unpinned/dirty character-skill-build (film marked not release-qualified) |
+| `… produce FILE --asset-root DIR` | Trust an extra folder for screenplay images (repeatable) |
 | `.\aether.ps1 batch examples\films` | Produce every `*.screenplay.json` in a folder; failures don't stop the batch |
 | `.\aether.ps1 verify outputs\a-day-out` | Re-run the acceptance checks |
 | `.\aether.ps1 tts --text "Hi!" --voice af_heart --out hi.wav` | One line of speech |

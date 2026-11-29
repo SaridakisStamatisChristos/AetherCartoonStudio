@@ -73,19 +73,35 @@ The engine writes a plain `scene.json` that `tools/scene.py` accepts unchanged:
 
 ## Caching and resumability
 
-| Stage | Key (SHA-256 of) | Stored at |
-|---|---|---|
-| speech | text, voice, speed, lang, model+voices file hashes | `cache/speech/<key>.wav` + `.json` |
-| compile | upstream scene.json (incl. speech keys), character-skill-build commit, engine version | `build/<film>/<scene>/composition/.aether-compile.json` |
-| render | compile key, fps, quality, HyperFrames version, canvas | `cache/renders/<key>.mp4` |
-| normalize | render key, output width/height/fps | `cache/parts/<key>.mp4` |
-| film | part keys, transition | `outputs/<film>/.aether-film.json` |
+Keys are full SHA-256 digests of each stage's effective inputs (Campaign A2). Objects are validated before
+publication (complete decode, expected streams/size/fps; WAV header, sample count, finite and non-silent)
+and re-validated on every hit (byte digest plus recorded metadata). An inconsistent entry is moved to
+`cache/quarantine/<stage>/` (never deleted) and only that stage and its descendants are rebuilt.
 
-Renders and parts are written as `*.partial.mp4` and renamed only once ffprobe can read them. An
-interrupted run therefore resumes at the first unfinished scene. Changing one line of dialogue
-re-synthesizes one WAV and re-renders one scene. Changing only the output resolution re-runs only
-normalization and assembly. Because cache keys are content hashes, the cache is shared between films:
-two films that share a scene render it once.
+| Stage | Key includes | Stored at |
+|---|---|---|
+| speech | text, voice, exact speed, lang, kokoro-onnx/onnxruntime/phonemizer/espeakng versions, model + voices SHA-256 | `cache/speech/<key>.wav` + record `.json` |
+| compile | upstream scene.json, **bytes of every referenced image**, speech digests, character-skill-build *content* fingerprint, browser digest, Rhubarb presence/digest | `build/<film>/<scene>/composition/.aether-compile.json` (key + SHA-256 of every file) |
+| render | compile key, fps, quality, canvas, HyperFrames CLI version, Node version | `cache/renders/<key>.mp4` + record |
+| normalize | render key, output size/fps, FFmpeg version + configuration | `cache/parts/<key>.mp4` + record |
+| film | part keys, transition, fps, FFmpeg identity | `outputs/<film>/film.mp4` + `.aether-film.json` (key + SHA-256) |
+
+Temporary files are unique per process and attempt and are renamed into place only after validation.
+Rendering uses a disposable copy of the composition, because the renderer writes work files into its
+project folder. `--force` reads no cache at any stage, speech included.
+
+**Assets.** Image references (`background.image`, `props[].image`, `props[].items[].image`,
+`set.cutouts[].image|screen`, `set.panels[].image`, turn `show.image`, `intro`/`outro` `logo`) are resolved
+against the screenplay's folder (or a trusted `--asset-root`). After resolving symlinks and junctions they
+must stay inside an allowed root. URLs, reserved device names and non-image types are rejected. Each image
+is copied **by value** into the build folder under `assets/<sha16>-<name>`, so the compiler reads exactly
+the bytes that were hashed. Audio assets (`music`, `sounds`, explicit turn `audio`) are rejected until
+they can be verified (Campaign A4).
+
+**Dependency policy.** By default (strict), character-skill-build must be at the commit pinned in
+`aether.lock.json`, with no uncommitted or untracked files in the paths that affect a build. `--dev`
+accepts anything, records the actual fingerprints in `manifest.json` and marks the film
+`release_qualified: false`. User files and forks are never modified.
 
 ## Offline mode
 

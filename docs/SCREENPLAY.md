@@ -84,5 +84,6 @@ Working examples are in `examples/films/`.
 - `rig`: a character id registered in character-skill-build (`barista`, `boy`, `clerk`, `girl`,
   `grandpa`, `granny`, `manager`, `mother`, `owner_man`, `owner_woman`, `pharmacist`,
   `receptionist`, `vet`). `species`: `dog`, `cat`, `orange_cat`, `black_cat`, `white_cat`, `calico`.
+- Audio assets (`music`, `sounds`, a turn's `audio`) are rejected in v0.1.2 until they can be verified (Campaign A4); every spoken line is synthesized from `say`.
 - `voice`: any Kokoro voice (`.\aether.ps1 voices`); `lang`: `en-us` or `en-gb`; `speed`: 0.5–2.0.
 - `narrator: true`: an off-screen voice with captions and no body.

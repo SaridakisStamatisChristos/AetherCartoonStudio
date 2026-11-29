@@ -148,7 +148,8 @@ def _check_turn(t, p: str, nested: bool) -> None:
         S.arr(t["do"], f"{p}.do", max_len=32)
     S.get(t, "dur", p, S.number, lo=0, hi=600, lo_open=True)
     S.get(t, "mood", p, S.string, min_len=1, max_len=64)
-    S.get(t, "audio", p, S.string, min_len=1, max_len=512)
+    if "audio" in t:
+        S.fail(f"{p}.audio", "explicit audio files are not supported yet (no provenance/verification until A4); spoken lines are synthesized from 'say'")
     if "shot" in t and not isinstance(t["shot"], (str, list)):
         S.fail(f"{p}.shot", f"must be a string or an array, got {S.typename(t['shot'])}")
 
@@ -238,6 +239,9 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     if sid in seen_ids:
         S.fail(f"{p}.id", f"duplicate scene id {sid!r}")
     seen_ids.add(sid)
+    for k in ("music", "musicVolume", "sounds"):
+        if k in sc:
+            S.fail(f"{p}.{k}", "audio assets are not supported yet (no provenance/verification until A4)")
     for k in SCENE_PASSTHROUGH:
         if k in sc and sc[k] is None:
             S.fail(f"{p}.{k}", "must not be null")

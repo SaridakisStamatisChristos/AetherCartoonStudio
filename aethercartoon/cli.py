@@ -29,6 +29,7 @@ def _settings(a) -> Settings:
     s = Settings(offline=getattr(a, "offline", False))
     if getattr(a, "char_root", None):
         s.char_root = Path(a.char_root)
+    s.asset_roots += [Path(p) for p in (getattr(a, "asset_root", None) or [])]
     return s
 
 
@@ -39,7 +40,7 @@ def cmd_produce(a) -> int:
 
     s = _settings(a)
     plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality})
-    manifest = Producer(s, force=a.force, dry_run=a.dry_run).produce(plan, Path(a.out) if a.out else None)
+    manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict").produce(plan, Path(a.out) if a.out else None)
     if a.dry_run or a.no_verify:
         return 0
     report = verify_film(Path(manifest["output"]["path"]).parent, plan.library)
@@ -178,7 +179,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--height", type=int)
         p.add_argument("--fps", type=int)
         p.add_argument("--quality", choices=["draft", "looks", "standard", "high", "delivery"])
-        p.add_argument("--force", action="store_true", help="ignore caches and redo every stage")
+        p.add_argument("--force", action="store_true", help="read no cache at any stage (speech, compile, render, normalize, film); publish fresh validated results")
+        p.add_argument("--dev", action="store_true", help="allow an unpinned/dirty character-skill-build; output is marked not release-qualified")
+        p.add_argument("--asset-root", action="append", metavar="DIR", help="extra trusted folder for screenplay images (repeatable)")
         p.add_argument("--offline", action="store_true", help="no network: npm cache only, proxies blocked, compositions audited")
         p.add_argument("--dry-run", action="store_true", help="speech + compile only")
         p.add_argument("--no-verify", action="store_true")

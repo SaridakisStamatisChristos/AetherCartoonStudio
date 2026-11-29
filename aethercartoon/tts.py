@@ -1,8 +1,9 @@
-"""Local Kokoro ONNX speech (CPU) with a content-addressed cache.
+"""Local Kokoro ONNX speech (CPU) with a validated, content-addressed cache.
 
-Cache key = hash(text, voice, speed, lang, model SHA-256, voices SHA-256). Each entry is
-cache/speech/<key>.wav + <key>.json (voice, duration, levels). Lines already in the cache are never
-re-synthesized; the Kokoro session is loaded lazily, once, only if something is missing.
+Key (full SHA-256) = text, voice, exact speed (repr, no rounding), lang, speech stage version and the TTS
+runtime identity (kokoro-onnx / onnxruntime / phonemizer / espeakng-loader versions, model + voices SHA-256).
+Objects live in cache/speech/<key>.wav with a record (cache.CacheStore); a hit is trusted only after its
+bytes, WAV header and sample count match the record. `force=True` never reads the cache (AC-06).
 """
 from __future__ import annotations
 
@@ -12,11 +13,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .cache import CacheStore, validate_wav
 from .config import AetherError, Settings
-from .util import read_json, sha256_file, stable_hash, write_json
+from .util import stable_hash
 
 ENGLISH_LANGS = ("en-us", "en-gb")
 MIN_PEAK = 1e-3
+STAGE_VERSION = 2
 
 
 @dataclass
@@ -37,35 +40,42 @@ def validate_request(text: str, voice: str, speed: float, lang: str, known_voice
         raise AetherError("speech: empty text")
     if lang not in ENGLISH_LANGS:
         raise AetherError(f"speech: language {lang!r} is not verified; use one of {ENGLISH_LANGS}")
-    if not (0.5 <= float(speed) <= 2.0):
-        raise AetherError(f"speech: speed {speed} outside 0.5..2.0")
+    if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not math.isfinite(speed) or not (0.5 <= float(speed) <= 2.0):
+        raise AetherError(f"speech: speed {speed!r} outside 0.5..2.0")
     if known_voices is not None and voice not in known_voices:
         raise AetherError(f"speech: unknown Kokoro voice {voice!r}")
     return text
 
 
 class SpeechEngine:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, force: bool = False):
         self.settings = settings
-        self.dir = settings.cache_dir / "speech"
+        self.force = force
+        self.store = CacheStore(settings.cache_dir, "speech", ".wav")
+        self.dir = self.store.dir
         self._kokoro = None
-        self._model_id = None
+        self._identity = None
         self.stats = {"synthesized": 0, "reused": 0, "synth_seconds": 0.0}
 
     # -- model -------------------------------------------------------------------------------------
-    def model_id(self) -> str:
-        if self._model_id is None:
+    def identity(self) -> dict:
+        if self._identity is None:
             for p in (self.settings.model_path, self.settings.voices_path):
                 if not p.is_file():
                     raise AetherError(f"Kokoro file missing: {p} (run install.ps1)")
-            self._model_id = stable_hash([sha256_file(self.settings.model_path), sha256_file(self.settings.voices_path)])[:16]
-        return self._model_id
+            from .provenance import tts_identity
+
+            self._identity = tts_identity(self.settings)
+        return self._identity
+
+    def model_id(self) -> str:
+        return stable_hash(self.identity())[:16]
 
     def kokoro(self):
         if self._kokoro is None:
             os.environ.setdefault("ONNX_PROVIDER", "CPUExecutionProvider")
-            self.model_id()
-            from kokoro_onnx import Kokoro  # imported lazily: cache hits need no model
+            self.identity()
+            from kokoro_onnx import Kokoro  # imported lazily: cache hits need no model session
 
             self._kokoro = Kokoro(str(self.settings.model_path), str(self.settings.voices_path))
         return self._kokoro
@@ -78,16 +88,18 @@ class SpeechEngine:
 
     # -- synthesis ---------------------------------------------------------------------------------
     def key(self, text: str, voice: str, speed: float, lang: str) -> str:
-        return stable_hash({"text": text.strip(), "voice": voice, "speed": round(float(speed), 3), "lang": lang, "model": self.model_id()})[:20]
+        return stable_hash({"v": STAGE_VERSION, "text": text.strip(), "voice": voice, "speed": repr(float(speed)), "lang": lang,
+                            "tts": self.identity()})
 
     def speak(self, text: str, voice: str, speed: float = 1.0, lang: str = "en-us") -> SpeechClip:
         text = validate_request(text, voice, speed, lang)
         key = self.key(text, voice, speed, lang)
-        wav, meta_path = self.dir / f"{key}.wav", self.dir / f"{key}.json"
-        if wav.is_file() and meta_path.is_file():
-            meta = read_json(meta_path)
-            self.stats["reused"] += 1
-            return SpeechClip(key, wav, voice, text, meta["duration_s"], meta["sample_rate"], True, meta)
+        if not self.force:
+            rec = self.store.lookup(key, lambda p, meta: _wav_meta_problem(p, meta))
+            if rec:
+                self.stats["reused"] += 1
+                m = rec["meta"]
+                return SpeechClip(key, self.store.path(key), voice, text, m["duration_s"], m["sample_rate"], True, m)
 
         import numpy as np
         import soundfile as sf
@@ -101,20 +113,29 @@ class SpeechEngine:
         if samples.size == 0 or not np.all(np.isfinite(samples)):
             raise AetherError(f"speech: Kokoro returned empty or non-finite audio for {text[:40]!r}")
         peak = float(np.max(np.abs(samples)))
-        rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
         if peak < MIN_PEAK:
             raise AetherError(f"speech: Kokoro returned silence for {text[:40]!r}")
+        rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
         self.dir.mkdir(parents=True, exist_ok=True)
-        tmp = wav.with_suffix(".tmp.wav")
-        sf.write(tmp, samples, sr, subtype="PCM_16")
-        os.replace(tmp, wav)
-        meta = {
-            "text": text, "voice": voice, "speed": float(speed), "lang": lang, "model": self.model_id(),
-            "sample_rate": int(sr), "duration_s": round(samples.size / sr, 3), "synth_s": round(elapsed, 3),
-            "rms_dbfs": round(20 * math.log10(max(rms, 1e-9)), 1), "peak_dbfs": round(20 * math.log10(peak), 1),
-            "provider": kokoro.sess.get_providers()[0],
-        }
-        write_json(meta_path, meta)
+        tmp = self.dir / f".{key}.{os.getpid()}.{time.monotonic_ns()}.tmp.wav"     # unique per attempt
+        try:
+            sf.write(tmp, samples, sr, subtype="PCM_16")
+            wav_meta = validate_wav(tmp)
+            meta = {**wav_meta, "text": text, "voice": voice, "speed": float(speed), "lang": lang, "model": self.model_id(),
+                    "synth_s": round(elapsed, 3), "rms_dbfs": round(20 * math.log10(max(rms, 1e-9)), 1),
+                    "peak_dbfs": round(20 * math.log10(peak), 1), "provider": kokoro.sess.get_providers()[0]}
+            self.store.publish(key, tmp, meta, {"tts": self.identity()})
+        finally:
+            if tmp.exists():
+                tmp.unlink()
         self.stats["synthesized"] += 1
         self.stats["synth_seconds"] += elapsed
-        return SpeechClip(key, wav, voice, text, meta["duration_s"], int(sr), False, meta)
+        return SpeechClip(key, self.store.path(key), voice, text, meta["duration_s"], int(sr), False, meta)
+
+
+def _wav_meta_problem(path: Path, meta: dict) -> str | None:
+    try:
+        validate_wav(path, meta)
+    except AetherError as exc:
+        return str(exc)
+    return None

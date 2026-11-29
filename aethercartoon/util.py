@@ -16,20 +16,14 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-_FILE_HASHES: dict[tuple[str, float, int], str] = {}
-
-
 def sha256_file(path: os.PathLike | str) -> str:
-    p = Path(path)
-    st = p.stat()
-    key = (str(p.resolve()), st.st_mtime, st.st_size)
-    if key not in _FILE_HASHES:
-        h = hashlib.sha256()
-        with open(p, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
-        _FILE_HASHES[key] = h.hexdigest()
-    return _FILE_HASHES[key]
+    """Digest of the bytes on disk now. Deliberately not memoised by (path, mtime, size): a same-size,
+    same-mtime rewrite must change the digest (A2 / AC-05)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def stable_hash(obj) -> str:
