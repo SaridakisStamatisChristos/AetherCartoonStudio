@@ -3,7 +3,7 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: main   # A1-A3 merged (owner-approved 2026-11-29); A4 branches from main
+branch: campaign-a/a4-av-acceptance   # from main 5170318/bc77a06 (A1-A3 merged, owner-approved 2026-11-29)
 head: 51703187ee3484fa3269c7ee00ea305870cef285   # merge of #3; tree identical to tested A3 branch; CI 46299832451 green on main (4/4, real E2E both OS)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
@@ -44,10 +44,22 @@ findings:
   AC-18: {state: reproduced+repaired, regression: E2E sidecars step + verify 'sidecars' check}
   INV-04-publish-before-verify: {state: reproduced+repaired, regression: E2E failed-verification step, test_publication_pointer_*}
   NEW-A2-01: {state: reproduced+repaired, note: "renderer writes work files into composition folder; render now uses disposable copy"}
-  AC-07/08/09/10/13/15/16/20: {state: static, owner: per CAMPAIGN-A table}
+  G4:
+    status: PENDING_CI          # local: unit 193 passed / 4 opt-in skipped; real E2E + calibration below; CI on the candidate SHA not yet run
+    evidence: docs/campaign-a/evidence/A4-av-acceptance-20261129.md
+  AC-07: {state: reproduced+repaired (rendered-mouth check vs DOM probe), regression: test_av_acceptance mouth tests, E2E disconnected_mouth re-render; phoneme accuracy -> A5}
+  AC-08: {state: reproduced+repaired (acoustic NCC + residual), regression: test_audio_counterexamples_fail, E2E tone/shift/swap/wrong-voice}
+  AC-09: {state: reproduced+repaired (N/A scopes + expected silence), regression: test_dialogue_free_film_expects_silence, E2E a4-silent}
+  AC-13: {state: reproduced+repaired (strict SRT start+end), regression: test_srt_counterexamples}
+  AC-16: {state: reproduced+repaired (authored-timeline frame oracle), regression: test_frame_timing, test_truncated_film_*, evidence/A4-repro-ac16.py}
+  NEW-A4-01: {state: reproduced+repaired, note: "simultaneous speech -> SRT out of start order", regression: test_srt_orders_simultaneous_lines_*}
+  NEW-A4-02: {state: reproduced+repaired, note: "v0.1 silence check built gaps across overlapping lines (false FAIL)", regression: E2E a4-acceptance}
+  NEW-A4-03: {state: found-by-oracle+repaired, note: "normalize dropped the last frame of dialogue-free scenes (ms rounding + -shortest)", regression: test_normalize_keeps_last_frame_of_silent_scene}
+  NEW-A4-04: {state: found-on-holdout+repaired, note: "mouth ROI fixed-size under camera zoom; dr_lee host id dr-lee", regression: test_mouth_follows_through_camera_zoom, test_probe_host_ids_*}
+  AC-10/15/20: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: A4 (independent audiovisual acceptance: AC-07/08/09/13/16) on new branch campaign-a/a4-av-acceptance from main (51703187). Start: reproduce AC-08 (unrelated audio passes RMS check), AC-13 (SRT end times unchecked), AC-16 (duration derived from rendered parts), AC-09 (silent film fails), AC-07 (cues pass without rendered mouth).
+next_action: A4 PR open -> inspect CI on candidate SHA (unit + real E2E both OS, incl. test_a4_positive_fixtures_and_negative_controls); record CI in evidence; set G4 PASS only if green; owner decides merge. Then A5 (Rhubarb, phoneme-aware lip sync) from main after merge.
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A3 are merge commits on main; revert merge commits individually (#3, then #2, then #1) if needed. No user files or forks modified."
 ```
