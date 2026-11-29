@@ -8,6 +8,7 @@ Opt-in because it needs the full installation:
     $env:AETHER_INTEGRATION = '1'; python -m pytest tests/test_integration.py -q
 CI release/integration jobs also set AETHER_REQUIRE_E2E=1: then a missing prerequisite FAILS instead of skipping.
 """
+import json
 import os
 import shutil
 from pathlib import Path
@@ -82,3 +83,4 @@ def test_hello_cold_then_warm(isolated):
         Path(dest).mkdir(parents=True, exist_ok=True)
         for name in ("manifest.json", "verify.json", "film.srt"):
             shutil.copy(out / name, Path(dest) / name)
+        (Path(dest) / "manifest-cold.json").write_text(json.dumps(cold, indent=2), encoding="utf-8")
