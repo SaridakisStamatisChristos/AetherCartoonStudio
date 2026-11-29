@@ -103,6 +103,31 @@ they can be verified (Campaign A4).
 accepts anything, records the actual fingerprints in `manifest.json` and marks the film
 `release_qualified: false`. User files and forks are never modified.
 
+## Concurrency, publication and recovery (Campaign A3)
+
+- **Locks.** Every stage (speech, compile, render, normalize, film) takes a per-key OS lock
+  (`msvcrt.locking` / `fcntl.flock`) and re-checks the cache once it holds the lock, so concurrent jobs
+  build a shared object once. The OS releases the lock of a crashed holder, so stale locks never need to be
+  deleted. Waits are bounded (`AETHER_LOCK_WAIT`) and name the holder. A job holds at most one stage lock
+  at a time, plus the lock of its own output folder. Locking is guaranteed on local filesystems only.
+- **Compositions** are content-addressed (`build/compositions/<key>`), so different inputs never share a
+  folder. Rendering uses a disposable copy.
+- **Publication.** A film is built in `outputs/<film>/.candidates/<id>/` under the output lock and verified.
+  Then the folder is renamed into `generations/<id>/`, and `CURRENT.json` is atomically replaced (temporary
+  file + `os.replace`). That pointer write is the commit point; there is no claim of a multi-file atomic
+  rename. Previous generations stay intact. A failed verification or exception goes to `failed/<id>/`
+  with `error.txt`, and `--no-verify` output goes to `unverified/<id>/`; neither ever moves the pointer.
+  A crashed job's candidate stays in `.candidates/` for inspection. A generation contains only the sidecars
+  that this production made, so a stale `film.srt` or `film.jpg` cannot survive.
+- **Portability.** Manifest paths are relative to the generation. Each generation carries its library and
+  screenplay snapshots and per-scene evidence (`scenes/<id>/index.html`, cues, timings), so
+  `aether verify` works on a copy anywhere. CLI verification is read-only.
+- **Supervision.** Child processes run in their own process group with per-stage timeouts (`TIMEOUTS` ×
+  `AETHER_TIMEOUT_SCALE`). On a timeout or interruption the whole tree is killed (`taskkill /T` or
+  `killpg`). Output streams to disk; only a bounded tail is kept in memory.
+- **Resume.** Rerunning the same command reuses every validated stage, so an interrupted job continues
+  from the first missing object.
+
 ## Offline mode
 
 After `install.ps1` has run once online, `--offline`:

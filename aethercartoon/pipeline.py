@@ -1,16 +1,20 @@
-"""The production pipeline: screenplay -> speech -> compile -> render -> normalize -> assemble -> verify.
+"""The production pipeline: screenplay -> speech -> compile -> render -> normalize -> assemble -> verify -> publish.
 
-Every stage is keyed by the full SHA-256 of its effective inputs (A2): the stage version, the upstream key,
-the bytes of every referenced asset, the content fingerprint of character-skill-build, the tool identities
-(browser, Rhubarb, HyperFrames + Node, FFmpeg) and the TTS runtime. Objects are validated before they are
-published (full decode + expected streams) and re-validated on every hit (digest + metadata); corrupt or
-inconsistent entries are quarantined and only their stage and descendants are rebuilt.
+Keys (A2): full SHA-256 of each stage's effective inputs (stage version, upstream key, referenced asset bytes,
+character-skill-build content fingerprint, browser/Rhubarb/HyperFrames/Node/FFmpeg identities, TTS runtime).
+Objects are validated before publication and re-validated on every hit; corrupt entries are quarantined.
 
-  speech     cache/speech/<key>.wav     (tts.SpeechEngine)
-  compile    build/<film>/<scene>/composition   + .aether-compile.json (key + SHA-256 of every file)
-  render     cache/renders/<key>.mp4
-  normalize  cache/parts/<key>.mp4
-  film       outputs/<film>/film.mp4 (+ .srt, .jpg, manifest.json, verify.json)
+Concurrency and publication (A3):
+  * every stage takes a per-key process lock (locking.FileLock) and re-checks the cache under it, so two jobs
+    needing the same object build it once; a job holds at most one stage lock at a time;
+  * compositions are content-addressed (build/compositions/<key>), never shared by different inputs;
+  * a film is built in a private candidate folder under the per-output lock, verified, and only then published
+    as an immutable generation by an atomic CURRENT.json pointer (publish.py); failures go to failed/;
+  * every child process is supervised (timeouts, process-tree cleanup on timeout/interrupt).
+
+  speech     cache/speech/<key>.wav            compile    build/compositions/<key>/ (+ per-file digests)
+  render     cache/renders/<key>.mp4           normalize  cache/parts/<key>.mp4
+  film       cache/films/<key>.mp4  -> copied into outputs/<film>/generations/<id>/film.mp4
 
 `force=True` reads no cache at any stage (speech included); it still publishes validated results.
 """
@@ -22,19 +26,22 @@ import re
 import shutil
 import sys
 import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, assets
+from . import __version__, assets, publish
 from .cache import CacheStore, media_meta_unchanged, validate_media
 from .config import AetherError, Settings
+from .locking import FileLock
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
 from .util import ffprobe, read_json, run, sha256_file, srt_stamp, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 2, "render": 2, "normalize": 2, "film": 2}
+STAGE_VERSION = {"compile": 3, "render": 3, "normalize": 3, "film": 3}
 STAMP = ".aether-compile.json"
+TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
 
 
 def log(msg: str) -> None:
@@ -62,16 +69,22 @@ class SceneResult:
 
 
 class Producer:
-    def __init__(self, settings: Settings, *, force: bool = False, dry_run: bool = False, mode: str = "strict"):
+    def __init__(self, settings: Settings, *, force: bool = False, dry_run: bool = False, mode: str = "strict", verify: bool = True):
         self.s = settings
         self.force = force
         self.dry_run = dry_run
         self.mode = mode
+        self.verify = verify
         self.speech = SpeechEngine(settings, force=force)
         self.renders = CacheStore(settings.cache_dir, "renders", ".mp4")
         self.parts = CacheStore(settings.cache_dir, "parts", ".mp4")
+        self.films = CacheStore(settings.cache_dir, "films", ".mp4")
         self.env = settings.env()
         self.prov: Provenance | None = None
+        self.locks = settings.cache_dir / "locks"
+
+    def _lock(self, stage: str, key: str) -> FileLock:
+        return FileLock(self.locks / f"{stage}-{key}.lock", what=f"{stage} {key[:10]}")
 
     # ------------------------------------------------------------------------------------------ #
     def produce(self, plan: FilmPlan, out_dir: Path | None = None) -> dict:
@@ -82,33 +95,54 @@ class Producer:
         for p in self.prov.problems:
             log(f"  ! dev mode: {p}")
         out_dir = Path(out_dir or self.s.output_dir / plan.id)
-        build_root = self.s.build_dir / plan.id
         self.preflight(plan)
-        logs = out_dir / "logs"
         log(f"film {plan.id!r}: {len(plan.scenes)} scene(s) -> {out_dir}  [{plan.width}x{plan.height} @ {plan.fps} fps, quality {plan.quality}"
             f"{', OFFLINE' if self.s.offline else ''}{', DEV (not release-qualified)' if not self.prov.release_qualified else ''}]")
-
-        results = []
-        for sc in plan.scenes:
-            log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
-            speech = self._speech(sc)
-            comp_dir, timings, ckey, c_reused, snap = self._compile(sc, plan, build_root / sc.id, char_root, speech, logs)
-            if self.dry_run:
-                results.append(SceneResult(sc.id, comp_dir, timings, ckey, "", "", Path(), timings.get("duration", 0), speech, {"compile": c_reused}, snap))
-                continue
-            rkey, raw, r_reused = self._render(comp_dir, ckey, plan, bool(sc.lines), logs)
-            pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
-            dur = ffprobe(part)["duration"]
-            results.append(SceneResult(sc.id, comp_dir, timings, ckey, rkey, pkey, part, dur, speech,
-                                       {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
         if self.dry_run:
-            log("dry run: speech and compositions are ready; nothing rendered")
-            return {"dry_run": True, "scenes": [r.id for r in results]}
+            logs = self.s.build_dir / "dry-run-logs" / plan.id
+            for sc in plan.scenes:
+                log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
+                self._compile(sc, plan, char_root, self._speech(sc), logs)
+            log("dry run: speech and compositions are ready; nothing rendered or published")
+            return {"dry_run": True, "scenes": [sc.id for sc in plan.scenes]}
 
-        film = self._assemble(plan, results, out_dir, logs)
-        manifest = self._manifest(plan, results, film, time.perf_counter() - t0)
-        write_json(out_dir / "manifest.json", manifest)
-        log(f"film -> {film['path']}  ({film['duration']:.1f} s, {time.perf_counter() - t0:.0f} s wall)")
+        with publish.output_lock(out_dir, self.locks):
+            gid, cand = publish.new_candidate(out_dir)
+            logs = cand / "logs"
+            try:
+                results = []
+                for sc in plan.scenes:
+                    log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
+                    speech = self._speech(sc)
+                    comp, timings, ckey, c_reused, snap = self._compile(sc, plan, char_root, speech, logs)
+                    rkey, raw, r_reused = self._render(comp, ckey, plan, bool(sc.lines), logs)
+                    pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
+                    results.append(SceneResult(sc.id, comp, timings, ckey, rkey, pkey, part, ffprobe(part)["duration"], speech,
+                                               {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
+                    publish.copy_scene_evidence(comp, cand / "scenes" / sc.id)
+                film = self._assemble(plan, results, cand, logs)
+                write_json(cand / "library.json", {"characters": plan.library})
+                if plan.source:
+                    shutil.copy2(plan.source, cand / "screenplay.json")
+                manifest = self._manifest(plan, results, film, gid, time.perf_counter() - t0)
+                write_json(cand / "manifest.json", manifest)
+            except BaseException as exc:
+                (cand / "error.txt").write_text("".join(traceback.format_exception(exc))[-20000:], encoding="utf-8")
+                publish.settle(out_dir, gid, cand, "failed")
+                raise
+
+            report = None
+            if self.verify:
+                from .verify import summary, verify_film
+
+                report = verify_film(cand, plan.library)
+                log("verification:\n" + summary(report))
+            state = "unverified" if report is None else ("verified" if report["pass"] else "failed")
+            dest = publish.settle(out_dir, gid, cand, state, film["sha256"])
+        manifest["published"] = {"state": state, "generation": dest.relative_to(out_dir).as_posix(), "dir": str(dest)}
+        manifest["verification"] = report
+        log(f"{'published' if state == 'verified' else state.upper() + ' (not published)'}: {dest / 'film.mp4'}  "
+            f"({film['duration']:.1f} s, {time.perf_counter() - t0:.0f} s wall)")
         return manifest
 
     def preflight(self, plan: FilmPlan) -> None:
@@ -132,7 +166,7 @@ class Producer:
             log(f"    speech {'cached' if clip.cached else 'new   '} {line.who:<9} {clip.voice:<10} {clip.duration:5.2f}s  {line.text[:60]}")
         return clips
 
-    def _compile(self, sc: ScenePlan, plan: FilmPlan, work: Path, char_root: Path, speech: list, logs: Path):
+    def _compile(self, sc: ScenePlan, plan: FilmPlan, char_root: Path, speech: list, logs: Path):
         upstream = copy.deepcopy(sc.upstream)
         turns = [t for e in upstream["script"] for t in (e["together"] if "together" in e else [e])]
         spoken = [t for t in turns if "say" in t and "audio" not in t]
@@ -145,44 +179,43 @@ class Producer:
         key = stable_hash({"v": STAGE_VERSION["compile"], "engine": __version__, "scene": upstream,
                            "assets": [[a.field, a.sha256] for a in snap], "speech": [c["sha256"] for c in speech],
                            "deps": self.prov.compile_inputs()})
-        comp = work / "composition"
+        comp = self.s.build_dir / "compositions" / key          # content-addressed: different inputs never share it
         if not self.force and self._composition_valid(comp, key):
             log(f"    compile cached ({key[:10]})")
             return comp, read_json(comp / "timings.json"), key, True, self._asset_records(snap)
-
-        work.mkdir(parents=True, exist_ok=True)
-        src, tmp_comp = _unique(work / "src", ""), _unique(comp, "")
-        t = time.perf_counter()
-        try:
-            (src / "voice").mkdir(parents=True)
-            for clip in speech:
-                shutil.copyfile(self.speech.store.path(clip["key"]), src / clip["file"])
-                if sha256_file(src / clip["file"]) != clip["sha256"]:
-                    raise AetherError(f"speech object changed while staging: {clip['file']}")
-            assets.write(snap, src)
-            write_json(src / "scene.json", upstream)
-            proc = run([sys.executable, char_root / "tools" / "scene.py", src / "scene.json", "--force", "-o", tmp_comp],
-                       cwd=char_root, env=self.env, log=logs / f"{sc.id}.compile.log", what=f"scene.py ({sc.id})")
-            for line in proc.stdout.splitlines():
-                if line.startswith("  !"):
-                    log(f"    upstream note:{line[1:]}")
-            if self.s.offline:
-                self._audit_offline(tmp_comp)
-            files = {f.relative_to(tmp_comp).as_posix(): sha256_file(f) for f in sorted(tmp_comp.rglob("*")) if f.is_file()}
-            if "index.html" not in files or "timings.json" not in files:
-                raise AetherError(f"scene.py ({sc.id}) produced no index.html/timings.json")
-            write_json(tmp_comp / STAMP, {"key": key, "files": files})
-            if comp.exists():
-                shutil.rmtree(comp)                      # engine-owned build folder (never a user file)
-            os.replace(tmp_comp, comp)
-            final_src = work / "src"
-            if final_src.exists():
-                shutil.rmtree(final_src)
-            os.replace(src, final_src)
-        finally:
-            for d in (src, tmp_comp):
-                if d.exists():
-                    shutil.rmtree(d, ignore_errors=True)
+        with self._lock("compile", key):
+            if not self.force and self._composition_valid(comp, key):
+                log(f"    compile cached ({key[:10]}, built by another job)")
+                return comp, read_json(comp / "timings.json"), key, True, self._asset_records(snap)
+            comp.parent.mkdir(parents=True, exist_ok=True)
+            src, tmp_comp = _unique(comp, ".src"), _unique(comp, ".out")
+            t = time.perf_counter()
+            try:
+                (src / "voice").mkdir(parents=True)
+                for clip in speech:
+                    shutil.copyfile(self.speech.store.path(clip["key"]), src / clip["file"])
+                    if sha256_file(src / clip["file"]) != clip["sha256"]:
+                        raise AetherError(f"speech object changed while staging: {clip['file']}")
+                assets.write(snap, src)
+                write_json(src / "scene.json", upstream)
+                proc = run([sys.executable, char_root / "tools" / "scene.py", src / "scene.json", "--force", "-o", tmp_comp],
+                           cwd=char_root, env=self.env, log=logs / f"{sc.id}.compile.log", what=f"scene.py ({sc.id})", timeout=TIMEOUTS["compile"])
+                for line in proc.stdout.splitlines():
+                    if line.startswith("  !"):
+                        log(f"    upstream note:{line[1:]}")
+                if self.s.offline:
+                    self._audit_offline(tmp_comp)
+                files = {f.relative_to(tmp_comp).as_posix(): sha256_file(f) for f in sorted(tmp_comp.rglob("*")) if f.is_file()}
+                if "index.html" not in files or "timings.json" not in files:
+                    raise AetherError(f"scene.py ({sc.id}) produced no index.html/timings.json")
+                write_json(tmp_comp / STAMP, {"key": key, "files": files})
+                if comp.exists():
+                    shutil.rmtree(comp)                  # invalid object for this key (we hold its lock)
+                os.replace(tmp_comp, comp)
+            finally:
+                for d in (src, tmp_comp):
+                    if d.exists():
+                        shutil.rmtree(d, ignore_errors=True)
         timings = read_json(comp / "timings.json")
         log(f"    compile done {time.perf_counter() - t:.1f}s -> {timings.get('duration')} s, {len(timings.get('lines', []))} line(s)")
         return comp, timings, key, False, self._asset_records(snap)
@@ -211,74 +244,121 @@ class Producer:
         if ext:
             raise AetherError(f"offline mode: {comp / 'index.html'} references network assets: {ext[:5]}")
 
+    def _cached(self, store: CacheStore, key: str) -> bool:
+        return not self.force and store.lookup(key, media_meta_unchanged) is not None
+
     def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path):
         key = stable_hash({"v": STAGE_VERSION["render"], "compile": ckey, "fps": plan.fps, "quality": plan.quality,
                            "canvas": list(plan.canvas), "deps": self.prov.render_inputs()})
-        if not self.force and self.renders.lookup(key, media_meta_unchanged):
+        if self._cached(self.renders, key):
             log(f"    render cached ({key[:10]})")
             return key, self.renders.path(key), True
-        self.renders.dir.mkdir(parents=True, exist_ok=True)
-        tmp = _unique(self.renders.path(key), ".partial.mp4")
-        # The renderer writes its own work files into the project folder; render a disposable copy so the
-        # compiled composition stays byte-identical to its stamp (otherwise every warm run would recompile).
-        stage = _unique(comp, ".render")
-        t = time.perf_counter()
-        log(f"    render  HyperFrames {self.s.hyperframes_version} ...")
-        try:
-            shutil.copytree(comp, stage, ignore=shutil.ignore_patterns(STAMP))
-            run([self.s.npx(), "--yes", f"hyperframes@{self.s.hyperframes_version}", "render", "--fps", str(plan.fps), "--quality", plan.quality,
-                 "-o", tmp, "."], cwd=stage, env=self.env, log=logs / f"{comp.parent.name}.render.log",
-                what=f"HyperFrames render ({comp.parent.name})", tail=1200)
-            meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
-            self.renders.publish(key, tmp, meta, {"compile": ckey})
-        finally:
-            if tmp.exists():
-                tmp.unlink()
-            shutil.rmtree(stage, ignore_errors=True)
+        with self._lock("render", key):
+            if self._cached(self.renders, key):
+                log(f"    render cached ({key[:10]}, built by another job)")
+                return key, self.renders.path(key), True
+            self.renders.dir.mkdir(parents=True, exist_ok=True)
+            tmp = _unique(self.renders.path(key), ".partial.mp4")
+            # The renderer writes its own work files into the project folder: render a disposable copy so the
+            # compiled composition stays byte-identical to its stamp.
+            stage = _unique(comp, ".render")
+            t = time.perf_counter()
+            log(f"    render  HyperFrames {self.s.hyperframes_version} ...")
+            try:
+                shutil.copytree(comp, stage, ignore=shutil.ignore_patterns(STAMP))
+                run([self.s.npx(), "--yes", f"hyperframes@{self.s.hyperframes_version}", "render", "--fps", str(plan.fps), "--quality", plan.quality,
+                     "-o", tmp, "."], cwd=stage, env=self.env, log=logs / f"{comp.name[:12]}.render.log",
+                    what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"])
+                meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
+                self.renders.publish(key, tmp, meta, {"compile": ckey})
+            finally:
+                if tmp.exists():
+                    tmp.unlink()
+                shutil.rmtree(stage, ignore_errors=True)
         log(f"    render  done {time.perf_counter() - t:.0f}s")
         return key, self.renders.path(key), False
 
     def _normalize(self, raw: Path, rkey: str, plan: FilmPlan, logs: Path):
         key = stable_hash({"v": STAGE_VERSION["normalize"], "render": rkey, "w": plan.width, "h": plan.height, "fps": plan.fps,
                            "ffmpeg": self.prov.ffmpeg_inputs()})
-        if not self.force and self.parts.lookup(key, media_meta_unchanged):
+        if self._cached(self.parts, key):
             return key, self.parts.path(key), True
-        self.parts.dir.mkdir(parents=True, exist_ok=True)
-        info = ffprobe(raw)
-        tmp = _unique(self.parts.path(key), ".partial.mp4")
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", raw]
-        if not info["audio"]:
-            cmd += ["-f", "lavfi", "-t", f"{info['duration']:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
-        vf = f"scale={plan.width}:{plan.height}:flags=lanczos,fps={plan.fps},format=yuv420p"
-        cmd += ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-                "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", tmp]
-        try:
-            run(cmd, env=self.env, log=logs / "ffmpeg.log", what="FFmpeg normalize")
-            meta = validate_media(tmp, need_audio=True, width=plan.width, height=plan.height, fps=plan.fps)
-            self.parts.publish(key, tmp, meta, {"render": rkey})
-        finally:
-            if tmp.exists():
-                tmp.unlink()
+        with self._lock("normalize", key):
+            if self._cached(self.parts, key):
+                return key, self.parts.path(key), True
+            self.parts.dir.mkdir(parents=True, exist_ok=True)
+            info = ffprobe(raw)
+            tmp = _unique(self.parts.path(key), ".partial.mp4")
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", raw]
+            if not info["audio"]:
+                cmd += ["-f", "lavfi", "-t", f"{info['duration']:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+            vf = f"scale={plan.width}:{plan.height}:flags=lanczos,fps={plan.fps},format=yuv420p"
+            cmd += ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", tmp]
+            try:
+                run(cmd, env=self.env, log=logs / "ffmpeg.log", what="FFmpeg normalize", timeout=TIMEOUTS["ffmpeg"])
+                meta = validate_media(tmp, need_audio=True, width=plan.width, height=plan.height, fps=plan.fps)
+                self.parts.publish(key, tmp, meta, {"render": rkey})
+            finally:
+                if tmp.exists():
+                    tmp.unlink()
         return key, self.parts.path(key), False
 
     # ------------------------------------------------------------------------------------------ #
-    def _assemble(self, plan: FilmPlan, results: list[SceneResult], out_dir: Path, logs: Path) -> dict:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        film = out_dir / "film.mp4"
+    def _assemble(self, plan: FilmPlan, results: list[SceneResult], cand: Path, logs: Path) -> dict:
+        film = cand / "film.mp4"
         blend = plan.transition_duration if plan.transition else 0.0
         if blend and len(results) > 1 and blend * 2 >= min(r.duration for r in results):
             raise AetherError(f"transition {blend}s is too long for the shortest scene")
         key = stable_hash({"v": STAGE_VERSION["film"], "parts": [r.part_key for r in results], "t": plan.transition, "d": blend,
-                           "fps": plan.fps, "ffmpeg": self.prov.ffmpeg_inputs()})
-        stamp = out_dir / ".aether-film.json"
-        if not self.force and self._film_valid(film, stamp, key):
-            log("film    cached")
+                           "fps": plan.fps, "w": plan.width, "h": plan.height, "ffmpeg": self.prov.ffmpeg_inputs()})
+        reused = self._cached(self.films, key)
+        if not reused:
+            with self._lock("film", key):
+                reused = self._cached(self.films, key)
+                if not reused:
+                    self._assemble_into_store(plan, results, key, blend, logs)
+        log(f"film    {'cached' if reused else 'assembled'} ({key[:10]})")
+        rec = self.films.lookup(key, media_meta_unchanged)
+        if rec is None:
+            raise AetherError(f"film object {key[:10]} failed validation after assembly")
+        shutil.copyfile(self.films.path(key), film)
+        if sha256_file(film) != rec["sha256"]:
+            raise AetherError("film object changed while copying into the candidate")
+
+        entries, offsets, start = [], [], 0.0
+        for r in results:
+            offsets.append(round(start, 3))
+            for ln in r.timings.get("lines", []):
+                entries.append((start + float(ln["start"]), start + float(ln["end"]), str(ln["text"]), r.id))
+            start += r.duration - blend
+        srt = None
+        if plan.subtitles:
+            srt = cand / "film.srt"
+            with open(srt, "w", encoding="utf-8") as fh:
+                for n, (b, e, text, _) in enumerate(entries, 1):
+                    fh.write(f"{n}\n{srt_stamp(b)} --> {srt_stamp(e)}\n{text}\n\n")
+        poster = None
+        info = ffprobe(film)
+        if plan.poster is not None and plan.poster >= info["duration"]:
+            raise AetherError(f"poster: {plan.poster:g} s is not inside the {info['duration']:.2f} s film")
+        if plan.poster is not None:
+            poster = cand / "film.jpg"
+            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{plan.poster:g}", "-i", film, "-frames:v", "1", "-q:v", "2", poster],
+                log=logs / "ffmpeg.log", what="poster", timeout=TIMEOUTS["ffmpeg"])
+        return {"path": "film.mp4", "srt": srt and "film.srt", "poster": poster and "film.jpg", "duration": info["duration"], "probe": info,
+                "sha256": sha256_file(film), "film_key": key, "reused": reused, "scene_offsets": offsets,
+                "lines": [{"start": round(b, 3), "end": round(e, 3), "text": t, "scene": s} for b, e, t, s in entries],
+                "expected_duration": round(sum(r.duration for r in results) - blend * (len(results) - 1), 3)}
+
+    def _assemble_into_store(self, plan: FilmPlan, results, key: str, blend: float, logs: Path) -> None:
+        self.films.dir.mkdir(parents=True, exist_ok=True)
+        tmp = _unique(self.films.path(key), ".partial.mp4")
+        inputs = sum((["-i", r.part] for r in results), [])
+        if len(results) == 1:
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", results[0].part, "-c", "copy", "-movflags", "+faststart", "-f", "mp4", tmp]
         else:
-            tmp = _unique(film, ".partial.mp4")
-            inputs = sum((["-i", r.part] for r in results), [])
-            if len(results) == 1:
-                cmd = ["ffmpeg", "-y", "-v", "error", "-i", results[0].part, "-c", "copy", "-movflags", "+faststart", "-f", "mp4", tmp]
-            elif plan.transition:
+            if plan.transition:
                 chain, v, a, offset = [], "[0:v]", "[0:a]", 0.0
                 for i in range(1, len(results)):
                     offset += results[i - 1].duration - blend
@@ -289,76 +369,40 @@ class Producer:
             else:
                 chain = "".join(f"[{i}:v][{i}:a]" for i in range(len(results))) + f"concat=n={len(results)}:v=1:a=1[v][a]"
                 cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", chain, "-map", "[v]", "-map", "[a]"]
-            if len(results) > 1:
-                cmd += ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(plan.fps), "-c:a", "aac", "-b:a", "192k",
-                        "-movflags", "+faststart", "-f", "mp4", tmp]
-            log("film    assembling with FFmpeg ...")
-            try:
-                run(cmd, env=self.env, log=logs / "ffmpeg.log", what="FFmpeg assemble")
-                validate_media(tmp, need_audio=True, width=plan.width, height=plan.height, fps=plan.fps)
-                if stamp.exists():
-                    stamp.unlink()                       # never leave a stamp describing other bytes
-                os.replace(tmp, film)
-                write_json(stamp, {"key": key, "sha256": sha256_file(film)})
-            finally:
-                if tmp.exists():
-                    tmp.unlink()
-
-        # Subtitles + scene offsets in film time.
-        entries, offsets, start = [], [], 0.0
-        for r in results:
-            offsets.append(round(start, 3))
-            for ln in r.timings.get("lines", []):
-                entries.append((start + float(ln["start"]), start + float(ln["end"]), str(ln["text"]), r.id))
-            start += r.duration - blend
-        srt = None
-        if plan.subtitles:
-            srt = out_dir / "film.srt"
-            with open(srt, "w", encoding="utf-8") as fh:
-                for n, (b, e, text, _) in enumerate(entries, 1):
-                    fh.write(f"{n}\n{srt_stamp(b)} --> {srt_stamp(e)}\n{text}\n\n")
-        poster = None
-        film_duration = ffprobe(film)["duration"]
-        if plan.poster is not None and plan.poster >= film_duration:
-            raise AetherError(f"poster: {plan.poster:g} s is not inside the {film_duration:.2f} s film")
-        if plan.poster is not None:
-            poster = out_dir / "film.jpg"
-            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{plan.poster:g}", "-i", film, "-frames:v", "1", "-q:v", "2", poster],
-                log=logs / "ffmpeg.log", what="poster")
-        info = ffprobe(film)
-        return {"path": str(film), "srt": srt and str(srt), "poster": poster and str(poster), "duration": info["duration"], "probe": info,
-                "sha256": sha256_file(film), "scene_offsets": offsets,
-                "lines": [{"start": round(b, 3), "end": round(e, 3), "text": t, "scene": s} for b, e, t, s in entries],
-                "expected_duration": round(sum(r.duration for r in results) - blend * (len(results) - 1), 3)}
-
-    @staticmethod
-    def _film_valid(film: Path, stamp: Path, key: str) -> bool:
+            cmd += ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(plan.fps), "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart", "-f", "mp4", tmp]
+        log("film    assembling with FFmpeg ...")
         try:
-            rec = read_json(stamp)
-        except (OSError, ValueError):
-            return False
-        return isinstance(rec, dict) and rec.get("key") == key and film.is_file() and sha256_file(film) == rec.get("sha256")
+            run(cmd, env=self.env, log=logs / "ffmpeg.log", what="FFmpeg assemble", timeout=TIMEOUTS["ffmpeg"])
+            meta = validate_media(tmp, need_audio=True, width=plan.width, height=plan.height, fps=plan.fps)
+            self.films.publish(key, tmp, meta, {"parts": [r.part_key for r in results]})
+        finally:
+            if tmp.exists():
+                tmp.unlink()
 
-    def _manifest(self, plan: FilmPlan, results, film: dict, wall: float) -> dict:
+    def _manifest(self, plan: FilmPlan, results, film: dict, gid: str, wall: float) -> dict:
+        """Portable (AC-17): paths are relative to the generation folder; caches are referenced by key."""
         cast = {}
         for sc in plan.scenes:
             for name, c in sc.cast.items():
                 cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})["scenes"].append(sc.id)
         return {
+            "schema": 2,
             "engine": __version__,
+            "generation": gid,
             "film": {"id": plan.id, "title": plan.title, "width": plan.width, "height": plan.height, "fps": plan.fps, "quality": plan.quality,
                      "canvas": list(plan.canvas), "transition": plan.transition, "transition_duration": plan.transition_duration,
-                     "screenplay": str(plan.source) if plan.source else None},
+                     "screenplay": "screenplay.json" if plan.source else None, "library": "library.json"},
             "output": film,
             "cast": cast,
-            "scenes": [{"id": r.id, "composition": str(r.composition), "part": str(r.part), "duration": r.duration, "compile_key": r.compile_key,
+            "scenes": [{"id": r.id, "evidence": f"scenes/{r.id}", "duration": r.duration, "compile_key": r.compile_key,
                         "render_key": r.render_key, "part_key": r.part_key, "reused": r.reused, "speech": r.speech, "assets": r.assets,
                         "timings": {"duration": r.timings.get("duration"), "lines": r.timings.get("lines", [])}} for r in results],
             "versions": {"hyperframes_cli": self.s.hyperframes_version, "character_skill_build": self.prov.csb["commit"],
                          "kokoro_model": self.speech.model_id() if results else None, "python": sys.version.split()[0]},
             "provenance": {**self.prov.record(), "tts": self.speech.identity()},
             "release_qualified": self.prov.release_qualified,
-            "cache_events": self.speech.store.events + self.renders.events + self.parts.events,
+            "cache_events": self.speech.store.events + self.renders.events + self.parts.events + self.films.events,
             "speech_stats": self.speech.stats,
             "offline": self.s.offline,
             "wall_seconds": round(wall, 1),

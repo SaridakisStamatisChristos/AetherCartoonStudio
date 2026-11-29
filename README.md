@@ -23,8 +23,11 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1        # one-time, ~400 M
 .\aether.ps1 produce examples\films\a-day-out.screenplay.json
 ```
 
-The film lands in `outputs\a-day-out\`: `film.mp4`, `film.srt`, `film.jpg`, `manifest.json`,
-`verify.json` and `continuity.png`.
+The film is published as an immutable *generation*: `outputs-day-out\CURRENT.json` points to
+`generations\<id>\`, which holds `film.mp4`, `film.srt`, `film.jpg`, `manifest.json`, `verify.json`,
+`continuity.png` and the cast and screenplay snapshots. A film is published only after verification passes.
+Failed or `--no-verify` results go to `failed\` or `unverified\` and never replace the published film.
+`.ether.ps1 status outputs-day-out` shows what is current.
 
 **Prerequisites** (the installer checks them): Node.js 22+, Python 3.11, Git for Windows, Google
 Chrome and winget. The installer adds FFmpeg with winget if it is missing. Expect about 1 minute of
@@ -70,7 +73,7 @@ space. Details: [docs/ARCHITECTURE.md#caching-and-resumability](docs/ARCHITECTUR
 
 ## Verification
 
-`produce` ends with automatic checks, written to `outputs/<film>/verify.json`:
+`produce` ends with automatic checks, written to the generation's `verify.json`:
 decode · format (size, fps, audio) · duration (scenes − transitions) · speech energy in every subtitle
 window · silence between lines · SRT ↔ script · lip-sync cues per line (open while speaking, closed
 at the end) · animation present in every scene · cast continuity (same rig and voice in every scene,

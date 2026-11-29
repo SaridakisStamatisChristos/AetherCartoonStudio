@@ -36,16 +36,18 @@ def _settings(a) -> Settings:
 def cmd_produce(a) -> int:
     from . import screenplay
     from .pipeline import Producer
-    from .verify import summary, verify_film
 
     s = _settings(a)
     plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality})
-    manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict").produce(plan, Path(a.out) if a.out else None)
-    if a.dry_run or a.no_verify:
+    # Verification runs inside produce, on the private candidate, BEFORE anything is published (A3 / INV-04).
+    manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict",
+                        verify=not a.no_verify).produce(plan, Path(a.out) if a.out else None)
+    if a.dry_run:
         return 0
-    report = verify_film(Path(manifest["output"]["path"]).parent, plan.library)
-    print("verification:\n" + summary(report))
-    return 0 if report["pass"] else 2
+    state = manifest["published"]["state"]
+    if state == "unverified":
+        print("note: --no-verify result kept under unverified/ and NOT published (CURRENT.json unchanged)")
+    return {"verified": 0, "unverified": 0, "failed": 2}[state]
 
 
 def cmd_batch(a) -> int:
@@ -80,11 +82,23 @@ def cmd_batch(a) -> int:
     return 0 if all(r["exit"] == 0 for r in results) else 1
 
 
+def cmd_status(a) -> int:
+    from .publish import POINTER
+
+    root = Path(a.out_dir)
+    pointer = root / POINTER
+    print(f"current: {json.loads(pointer.read_text(encoding='utf-8'))['generation'] if pointer.is_file() else '(nothing published)'}")
+    for sub in ("generations", "failed", "unverified", ".candidates"):
+        items = sorted(p.name for p in (root / sub).glob("*")) if (root / sub).is_dir() else []
+        print(f"{sub + ':':<13} {len(items)}" + (f"  latest {items[-1]}" if items else ""))
+    return 0
+
+
 def cmd_verify(a) -> int:
     from .screenplay import load_library
     from .verify import summary, verify_film
 
-    report = verify_film(Path(a.out_dir), load_library(_settings(a)))
+    report = verify_film(Path(a.out_dir), load_library(_settings(a)), write=False)
     print(summary(report) if not a.json else json.dumps(report, indent=2))
     return 0 if report["pass"] else 2
 
@@ -196,6 +210,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="+")
     render_opts(p)
     p.set_defaults(fn=cmd_batch)
+
+    p = sub.add_parser("status", help="show the published generation and kept candidates of a film folder")
+    p.add_argument("out_dir")
+    p.set_defaults(fn=cmd_status)
 
     p = sub.add_parser("verify", help="acceptance checks on a produced film")
     p.add_argument("out_dir")

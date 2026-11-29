@@ -56,20 +56,72 @@ def link_or_copy(src: os.PathLike | str, dst: os.PathLike | str) -> None:
         shutil.copy2(src, dst)
 
 
-def run(cmd, *, cwd=None, env=None, log: Path | None = None, what: str = "", tail: int = 1500) -> subprocess.CompletedProcess:
-    """Run a command; keep the full output in `log`; raise AetherError with a bounded tail on failure."""
+TIMEOUT_SCALE = float(os.environ.get("AETHER_TIMEOUT_SCALE", "1"))
+OUTPUT_CAP = 1 << 20      # bytes of child output kept in memory (the rest stays in the log file)
+
+
+class StageTimeout(AetherError):
+    pass
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Terminate a child and all of its descendants (never unrelated processes)."""
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        import signal
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)       # child was started in its own session/process group
+        except ProcessLookupError:
+            pass
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def run(cmd, *, cwd=None, env=None, log: Path | None = None, what: str = "", tail: int = 1500,
+        timeout: float | None = None) -> subprocess.CompletedProcess:
+    """Run a supervised command (A3 / AC-14): output streams to a file (bounded memory), an optional timeout
+    (scaled by AETHER_TIMEOUT_SCALE) and any interruption kill the whole child process tree. Raises AetherError
+    with a bounded tail on failure."""
+    import tempfile
+
     started = time.perf_counter()
-    proc = subprocess.run([str(c) for c in cmd], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    elapsed = time.perf_counter() - started
-    if log:
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with open(log, "a", encoding="utf-8") as fh:
-            fh.write(f"$ {' '.join(map(str, cmd))}\n# cwd={cwd} exit={proc.returncode} {elapsed:.1f}s\n{proc.stdout}\n{proc.stderr}\n")
-    if proc.returncode != 0:
-        out = (proc.stdout + "\n" + proc.stderr).strip()
-        raise AetherError(f"{what or cmd[0]} failed (exit {proc.returncode}){f'; full log: {log}' if log else ''}\n{out[-tail:]}")
-    proc.elapsed = elapsed  # type: ignore[attr-defined]
-    return proc
+    args = [str(c) for c in cmd]
+    kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    with tempfile.TemporaryFile() as out:
+        proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
+        limit = None if timeout is None else timeout * TIMEOUT_SCALE
+        try:
+            code = proc.wait(timeout=limit)
+            timed_out = False
+        except subprocess.TimeoutExpired:
+            kill_tree(proc)
+            code, timed_out = proc.returncode, True
+        except BaseException:
+            kill_tree(proc)                           # Ctrl+C / errors: never leave renderers or browsers behind
+            raise
+        size = out.seek(0, 2)
+        out.seek(max(0, size - OUTPUT_CAP))
+        text = out.read().decode("utf-8", errors="replace")
+        if log:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "ab") as fh:
+                header = f"$ {' '.join(args)}\n# cwd={cwd} exit={code} {time.perf_counter() - started:.1f}s{' TIMEOUT' if timed_out else ''}\n"
+                fh.write(header.encode("utf-8"))
+                out.seek(0)
+                shutil.copyfileobj(out, fh)
+                fh.write(b"\n")
+    where = f"; full log: {log}" if log else ""
+    if timed_out:
+        raise StageTimeout(f"{what or args[0]} exceeded its {limit:.0f} s limit and was stopped (process tree killed){where}\n{text.strip()[-tail:]}")
+    if code != 0:
+        raise AetherError(f"{what or args[0]} failed (exit {code}){where}\n{text.strip()[-tail:]}")
+    return subprocess.CompletedProcess(args, code, stdout=text, stderr="")
 
 
 def ffprobe(path: os.PathLike | str) -> dict:
