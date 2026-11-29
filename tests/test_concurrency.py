@@ -145,3 +145,22 @@ def test_resolve_rejects_dangling_pointer(tmp_path):
     (out / "CURRENT.json").write_text(json.dumps({"generation": "generations/nope"}))
     with pytest.raises(AetherError, match="no manifest.json"):
         publish.resolve(out)
+
+
+@pytest.mark.parametrize("state,flags,code", [("verified", [], 0), ("failed", [], 2), ("unverified", ["--no-verify"], 0)])
+def test_cli_produce_verifies_inside_pipeline_and_maps_exit_codes(monkeypatch, capsys, state, flags, code):
+    import aethercartoon.pipeline as P
+    from aethercartoon import cli
+
+    seen = {}
+
+    class FakeProducer:
+        def __init__(self, s, **kw):
+            seen.update(kw)
+
+        def produce(self, plan, out):
+            return {"published": {"state": state, "generation": "x", "dir": "x"}}
+
+    monkeypatch.setattr(P, "Producer", FakeProducer)
+    assert cli.main(["produce", str(ROOT / "examples/films/hello.screenplay.json"), *flags]) == code
+    assert seen["verify"] is (not flags)

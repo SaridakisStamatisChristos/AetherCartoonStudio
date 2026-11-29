@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a2-cache-integrity   # stacked on campaign-a/a1-ci-baseline (PR #1)
-head: c52b01da4ee7b370c6d097fac739346c2cf8c55f   # A2 tested candidate (CI 46295370951 green)
-parent: 5f6ea34461df4014cc6c3ec1a9c134f2315bd86a   # A1 candidate, CI run 46293837125 green
+branch: campaign-a/a3-concurrency   # stacked: a1 (PR #1) <- a2 (PR #2) <- a3
+head: <A3 candidate pending CI; see git log>
+parent: 6d2c9d04c5812d19e5446403417a357bc5acb2a0   # A2 branch head (code tested at c52b01d)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: none   # A1 gate passed; acceptance = owner merge of PR
-active_milestone: A2
+active_milestone: A3
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -33,11 +33,18 @@ findings:
   AC-06: {state: reproduced+repaired, regression: test_force_bypasses_speech_cache, E2E force step}
   AC-11: {state: partially repaired (TTS + tool identities in keys; strict pin policy); remaining: npm transitive lock for HyperFrames -> A6}
   AC-12: {state: path confinement added in A2 (assets.resolve)}
-  AC-03: {state: static, note: "shared build/ reused across isolated-cache run (observed A1); owner A3"}
+  G3:
+    status: UNVERIFIED          # local: 142 unit + 3 real E2E pass (fault matrix incl. concurrency/kill/resume); CI pending
+    evidence: docs/campaign-a/evidence/A3-concurrency-20261129.md
+  AC-03: {state: reproduced+repaired, regression: tests/test_concurrency.py, E2E concurrency step}
+  AC-14: {state: partially repaired (bounded subprocess output); verifier full-PCM decode remains -> A7}
+  AC-17: {state: reproduced+repaired, regression: E2E portability step}
+  AC-18: {state: reproduced+repaired, regression: E2E sidecars step + verify 'sidecars' check}
+  INV-04-publish-before-verify: {state: reproduced+repaired, regression: E2E failed-verification step, test_publication_pointer_*}
   NEW-A2-01: {state: reproduced+repaired, note: "renderer writes work files into composition folder; render now uses disposable copy"}
-  AC-07/08/09/10/13/14/15/16/17/18/20: {state: static, owner: per CAMPAIGN-A table}
+  AC-07/08/09/10/13/15/16/20: {state: static, owner: per CAMPAIGN-A table}
 operations: []
-next_action: A3 (concurrency, transactional publication, recovery) on branch campaign-a/a3-concurrency stacked on A2: per-key process locks, unique job workspaces (build dir per job), generation-directory publication with committed pointer, relative manifest paths (AC-17), stale sidecar removal (AC-18), subprocess timeouts + process-tree cleanup, fault matrix tests
+next_action: confirm A3 CI on the pushed candidate, open the A3 PR (base campaign-a/a2-cache-integrity), then A4 (independent audiovisual acceptance: AC-07/08/09/13/16)
 blockers: []
 rollback: "main is untouched (6175e18). Drop branch campaign-a/a1-ci-baseline to roll back; no user files or forks modified."
 ```

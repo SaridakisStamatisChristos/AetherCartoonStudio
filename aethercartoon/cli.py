@@ -36,16 +36,18 @@ def _settings(a) -> Settings:
 def cmd_produce(a) -> int:
     from . import screenplay
     from .pipeline import Producer
-    from .verify import summary, verify_film
 
     s = _settings(a)
     plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality})
-    manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict").produce(plan, Path(a.out) if a.out else None)
-    if a.dry_run or a.no_verify:
+    # Verification runs inside produce, on the private candidate, BEFORE anything is published (A3 / INV-04).
+    manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict",
+                        verify=not a.no_verify).produce(plan, Path(a.out) if a.out else None)
+    if a.dry_run:
         return 0
-    report = verify_film(Path(manifest["output"]["path"]).parent, plan.library)
-    print("verification:\n" + summary(report))
-    return 0 if report["pass"] else 2
+    state = manifest["published"]["state"]
+    if state == "unverified":
+        print("note: --no-verify result kept under unverified/ and NOT published (CURRENT.json unchanged)")
+    return {"verified": 0, "unverified": 0, "failed": 2}[state]
 
 
 def cmd_batch(a) -> int:
