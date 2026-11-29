@@ -1,20 +1,7 @@
-"""Screenplay JSON -> validated film plan -> one character-skill-build scene.json per scene.
+"""Screenplay JSON -> strictly validated film plan -> one character-skill-build scene.json per scene.
 
-Screenplay (see docs/SCREENPLAY.md):
-
-  {
-    "title": "A Day Out", "id": "a-day-out",
-    "output":  { "width": 1920, "height": 1080, "fps": 30, "quality": "looks" },
-    "canvas":  { "width": 1920, "height": 1080 },
-    "transition": { "kind": "fade", "duration": 0.8 },
-    "subtitles": true, "poster": 2.0,
-    "intro": { "title": "A Day Out", "text": "..." }, "outro": { ... },
-    "scenes": [
-      { "id": "cafe", "background": {...}, "props": [...], "camera": true, "captions": true,
-        "characters": [ { "name": "mia", "x": 640, "enter": "left", "faces": "rosa" } ],
-        "script": [ { "who": "rosa", "say": "Good morning!", "do": ["wave"] }, ... ] }
-    ]
-  }
+Format reference: docs/SCREENPLAY.md. Validation is strict (A1 / AC-12): no duplicate JSON keys, no
+NaN/Infinity, no bool<->number or string<->number/bool coercion, every error names its field path.
 
 Characters are referenced by library name; rig, height, species and voice come from the library
 (continuity). "voice" is never passed to the upstream compiler (its adapter is Vietnamese TTS);
@@ -27,21 +14,30 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import schema as S
 from .config import AetherError, Settings
-from .util import read_json
 
 FILM_KEYS = {"title", "id", "output", "canvas", "transition", "subtitles", "poster", "intro", "outro", "scenes", "library", "seed", "_about", "description"}
 OUTPUT_KEYS = {"width", "height", "fps", "quality"}
+CANVAS_KEYS = {"width", "height"}
+TRANSITION_KEYS = {"kind", "duration"}
+CARD_KEYS = {"title", "text", "cta", "logo", "dur", "color"}
 QUALITIES = ("draft", "looks", "standard", "high", "delivery")
 TRANSITIONS = {"fade": "fade", "cut": None, "slide": "slideleft", "wipe": "wipeleft", "dissolve": "dissolve", "fadeblack": "fadeblack"}
 # Scene keys passed through to tools/scene.py (its TOP_KEYS minus what the engine manages).
 SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook"}
 SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
+# Upstream turn keys (character-skill-build tools/scenelib/schema.py TURN_KEYS) plus "together".
+TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
 # Per-scene placement keys a screenplay may set on a library character (upstream CHARACTER_KEYS minus identity).
 PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub"}
 IDENTITY_KEYS = {"id", "rig", "species", "height", "voice"}
 LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears"}
+LANGS = ("en-us", "en-gb")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")        # no '-': speech files are named <who>-<key>.wav
+VOICE_RE = re.compile(r"^[a-z]{2}_[a-z0-9]+$")
+MAX_SCENES, MAX_TURNS, MAX_CHARS = 200, 500, 24
 
 
 @dataclass
@@ -82,125 +78,204 @@ class FilmPlan:
     source: Path | None = None
 
 
+# ---------------------------------------------------------------------------------------------- #
+def validate_library(data, where: str) -> dict:
+    S.obj(data, where, allowed={"characters", "_about"}, required={"characters"})
+    chars = S.obj(data["characters"], f"{where}.characters")
+    if not chars:
+        S.fail(f"{where}.characters", "is empty")
+    for name, c in chars.items():
+        p = f"{where}.characters.{name}"
+        if not NAME_RE.match(name):
+            S.fail(p, "names are lowercase letters, digits and '_' (max 32), starting with a letter")
+        S.obj(c, p, allowed=LIBRARY_KEYS)
+        narrator = S.get(c, "narrator", p, S.boolean, False)
+        S.get(c, "rig", p, S.string, min_len=1, max_len=64)
+        S.get(c, "species", p, S.string, min_len=1, max_len=64)
+        S.get(c, "description", p, S.string, max_len=S.MAX_TEXT)
+        S.get(c, "height", p, S.number, lo=0, hi=4000, lo_open=True)
+        voice = S.get(c, "voice", p, S.string, min_len=1, max_len=64)
+        if voice is not None and not VOICE_RE.match(voice):
+            S.fail(f"{p}.voice", f"{voice!r} is not a Kokoro voice id (e.g. af_heart)")
+        S.get(c, "speed", p, S.number, lo=0.5, hi=2.0)
+        lang = S.get(c, "lang", p, S.string)
+        if lang is not None and lang not in LANGS:
+            S.fail(f"{p}.lang", f"must be one of {LANGS}")
+        if "wears" in c and not isinstance(c["wears"], str):
+            for i, w in enumerate(S.arr(c["wears"], f"{p}.wears", min_len=1)):
+                S.string(w, f"{p}.wears[{i}]", min_len=1)
+        if narrator:
+            if not voice:
+                S.fail(p, "a narrator needs a voice")
+        elif not (c.get("rig") or c.get("species")):
+            S.fail(p, "needs a 'rig' or a 'species' (or narrator: true)")
+        elif "height" not in c:
+            S.fail(p, "needs a 'height'")
+    return chars
+
+
 def load_library(settings: Settings, path: str | Path | None = None) -> dict:
     p = Path(path) if path else settings.library_dir / "characters.json"
     if not p.is_file():
         raise AetherError(f"character library not found: {p}")
-    chars = read_json(p).get("characters", {})
-    for name, c in chars.items():
-        unknown = set(c) - LIBRARY_KEYS
-        if unknown:
-            raise AetherError(f"library {p.name}: character {name!r} has unknown keys {sorted(unknown)}")
-        if not c.get("narrator") and not (c.get("rig") or c.get("species")):
-            raise AetherError(f"library: character {name!r} needs a 'rig' or a 'species'")
-    return chars
-
-
-def _err(where: str, msg: str):
-    raise AetherError(f"screenplay {where}: {msg}")
+    return validate_library(S.load_file(p, f"library {p.name}"), f"library {p.name}")
 
 
 def _turns(script):
     for entry in script:
-        if isinstance(entry, dict) and "together" in entry:
-            yield from _turns(entry["together"])
-        elif isinstance(entry, dict):
+        if "together" in entry:
+            yield from entry["together"]
+        else:
             yield entry
 
 
-def parse(data: dict, settings: Settings, *, source: Path | None = None, overrides: dict | None = None) -> FilmPlan:
-    overrides = overrides or {}
-    unknown = set(data) - FILM_KEYS
-    if unknown:
-        _err("", f"unknown keys {sorted(unknown)}")
-    film_id = data.get("id") or (source.stem.replace(".screenplay", "") if source else "film")
-    film_id = re.sub(r"[^a-z0-9-]+", "-", film_id.lower()).strip("-")
-    if not ID_RE.match(film_id):
-        _err("id", f"{film_id!r} must be lowercase letters, digits and '-'")
-    lib_path = data.get("library")
+def _check_turn(t, p: str, nested: bool) -> None:
+    S.obj(t, p)
+    if "together" in t:
+        if nested:
+            S.fail(p, '"together" cannot be nested')
+        S.obj(t, p, allowed={"together"})
+        for i, sub in enumerate(S.arr(t["together"], f"{p}.together", min_len=1, max_len=MAX_CHARS)):
+            _check_turn(sub, f"{p}.together[{i}]", True)
+        return
+    S.obj(t, p, allowed=TURN_KEYS, required={"who"})
+    S.string(t["who"], f"{p}.who", min_len=1, max_len=64)
+    if "voice" in t:
+        S.fail(f"{p}.voice", "voices are set by the library, not per line")
+    if "say" in t:
+        S.string(t["say"], f"{p}.say", min_len=1, max_len=S.MAX_TEXT, strip=True)
+    if "do" in t:
+        S.arr(t["do"], f"{p}.do", max_len=32)
+    S.get(t, "dur", p, S.number, lo=0, hi=600, lo_open=True)
+    S.get(t, "mood", p, S.string, min_len=1, max_len=64)
+    S.get(t, "audio", p, S.string, min_len=1, max_len=512)
+    if "shot" in t and not isinstance(t["shot"], (str, list)):
+        S.fail(f"{p}.shot", f"must be a string or an array, got {S.typename(t['shot'])}")
+
+
+def _int_dim(v, path, hi):
+    return S.integer(v, path, lo=128, hi=hi)
+
+
+def parse(data, settings: Settings, *, source: Path | None = None, overrides: dict | None = None) -> FilmPlan:
+    overrides = {k: v for k, v in (overrides or {}).items() if v is not None}
+    S.obj(data, "", allowed=FILM_KEYS, required={"scenes"})
+    S.get(data, "title", "", S.string, max_len=S.MAX_LABEL)
+    S.get(data, "description", "", S.string, max_len=S.MAX_TEXT)
+    S.get(data, "_about", "", S.string, max_len=S.MAX_TEXT)
+    if "id" in data:
+        film_id = S.string(data["id"], "id", min_len=1, max_len=63)
+        if not ID_RE.match(film_id):
+            S.fail("id", f"{film_id!r} must be lowercase letters, digits and '-' (it is used verbatim as the output folder)")
+    else:
+        stem = source.name.split(".")[0] if source else "film"
+        film_id = re.sub(r"[^a-z0-9-]+", "-", stem.lower()).strip("-")[:63] or "film"
+        if not ID_RE.match(film_id):
+            S.fail("id", f"cannot derive an id from {stem!r}; set \"id\"")
+
+    lib_path = S.get(data, "library", "", S.string, min_len=1, max_len=512)
     if lib_path and source:
         lib_path = (source.parent / lib_path).resolve()
     library = load_library(settings, lib_path)
 
-    out = dict(data.get("output", {}))
-    if set(out) - OUTPUT_KEYS:
-        _err("output", f"unknown keys {sorted(set(out) - OUTPUT_KEYS)}")
-    out.update({k: v for k, v in overrides.items() if v is not None and k in OUTPUT_KEYS})
-    width, height, fps = int(out.get("width", 1920)), int(out.get("height", 1080)), int(out.get("fps", 30))
-    quality = out.get("quality", "looks")
-    if not (128 <= width <= 7680 and 128 <= height <= 4320) or width % 2 or height % 2:
-        _err("output", f"resolution {width}x{height} must be even and between 128x128 and 7680x4320")
-    if not (1 <= fps <= 120):
-        _err("output", f"fps {fps} outside 1..120")
+    out = dict(S.get(data, "output", "", S.obj, {}, allowed=OUTPUT_KEYS))
+    for k in ("width", "height", "fps", "quality"):
+        if k in overrides:
+            out[k] = overrides[k]
+    width = _int_dim(out.get("width", 1920), "output.width", 7680)
+    height = _int_dim(out.get("height", 1080), "output.height", 4320)
+    if width % 2 or height % 2:
+        S.fail("output", f"resolution {width}x{height} must be even (H.264 4:2:0)")
+    fps = S.integer(out.get("fps", 30), "output.fps", lo=1, hi=120)
+    quality = S.string(out.get("quality", "looks"), "output.quality")
     if quality not in QUALITIES:
-        _err("output", f"quality must be one of {QUALITIES}")
-    canvas = data.get("canvas", {})
-    cw, ch = int(canvas.get("width", 1920)), int(canvas.get("height", 1080))
+        S.fail("output.quality", f"must be one of {QUALITIES}")
+    canvas = S.get(data, "canvas", "", S.obj, {}, allowed=CANVAS_KEYS)
+    cw = _int_dim(canvas.get("width", 1920), "canvas.width", 7680)
+    ch = _int_dim(canvas.get("height", 1080), "canvas.height", 4320)
     if abs(cw / ch - width / height) > 0.01:
-        _err("output", f"output {width}x{height} must keep the canvas aspect ratio {cw}x{ch}")
+        S.fail("output", f"{width}x{height} must keep the canvas aspect ratio {cw}x{ch}")
 
-    tr = data.get("transition", {"kind": "fade", "duration": 0.8})
-    kind = tr.get("kind", "fade")
+    tr = S.get(data, "transition", "", S.obj, {"kind": "fade", "duration": 0.8}, allowed=TRANSITION_KEYS)
+    kind = S.string(tr.get("kind", "fade"), "transition.kind")
     if kind not in TRANSITIONS:
-        _err("transition", f"kind must be one of {sorted(TRANSITIONS)}")
-    tdur = 0.0 if TRANSITIONS[kind] is None else float(tr.get("duration", 0.8))
-    if not (0 <= tdur <= 3):
-        _err("transition", "duration must be 0..3 s")
+        S.fail("transition.kind", f"must be one of {sorted(TRANSITIONS)}")
+    tdur = S.number(tr.get("duration", 0.8), "transition.duration", lo=0, hi=3)
+    if TRANSITIONS[kind] is None:
+        tdur = 0.0                                    # a cut has no overlap; a given duration is ignored
+    elif tdur == 0:
+        S.fail("transition.duration", f'a "{kind}" needs a duration > 0; use "kind": "cut" for no transition')
 
-    scenes_src = data.get("scenes")
-    if not isinstance(scenes_src, list) or not scenes_src:
-        _err("scenes", "needs at least one scene")
+    subtitles = S.get(data, "subtitles", "", S.boolean, True)
+    poster_v = data.get("poster", 1.0)
+    poster = None if poster_v is False else S.number(poster_v, "poster", lo=0, hi=86400)
+    seed = S.get(data, "seed", "", S.integer, None, lo=0, hi=2**31 - 1)
+    for card in ("intro", "outro"):
+        if card in data:
+            c = S.obj(data[card], card, allowed=CARD_KEYS)
+            for k in ("title", "text", "cta", "logo", "color"):
+                S.get(c, k, card, S.string, max_len=S.MAX_LABEL)
+            S.get(c, "dur", card, S.number, lo=0, hi=60, lo_open=True)
+
+    scenes_src = S.arr(data["scenes"], "scenes", min_len=1, max_len=MAX_SCENES)
     seen_ids, plans = set(), []
     for index, sc in enumerate(scenes_src):
-        plans.append(_scene(sc, index, len(scenes_src), library, data, (cw, ch), seen_ids))
+        plans.append(_scene(sc, index, len(scenes_src), library, data, seed, (cw, ch), seen_ids))
 
-    poster = data.get("poster", 1.0)
     return FilmPlan(
         id=film_id, title=data.get("title", film_id), width=width, height=height, canvas=(cw, ch), fps=fps,
         quality=quality, transition=TRANSITIONS[kind], transition_duration=tdur,
-        subtitles=bool(data.get("subtitles", True)), poster=None if poster is False else float(poster),
-        scenes=plans, library=library, source=source,
+        subtitles=subtitles, poster=poster, scenes=plans, library=library, source=source,
     )
 
 
-def _scene(sc: dict, index: int, count: int, library: dict, film: dict, canvas, seen_ids) -> ScenePlan:
-    where = f"scenes[{index}]"
-    if not isinstance(sc, dict):
-        _err(where, "must be an object")
-    unknown = set(sc) - SCENE_KEYS
-    if unknown:
-        _err(where, f"unknown keys {sorted(unknown)} (allowed: {sorted(SCENE_KEYS)})")
-    sid = sc.get("id") or f"scene{index + 1}"
-    if not ID_RE.match(sid) or sid in seen_ids:
-        _err(where, f"id {sid!r} must be unique, lowercase letters, digits and '-'")
+def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, seen_ids) -> ScenePlan:
+    p = f"scenes[{index}]"
+    S.obj(sc, p, allowed=SCENE_KEYS, required={"characters", "script"})
+    sid = S.get(sc, "id", p, S.string, f"scene{index + 1}", min_len=1, max_len=63)
+    if not ID_RE.match(sid):
+        S.fail(f"{p}.id", f"{sid!r} must be lowercase letters, digits and '-'")
+    if sid in seen_ids:
+        S.fail(f"{p}.id", f"duplicate scene id {sid!r}")
     seen_ids.add(sid)
-    where = f"scene {sid!r}"
+    for k in SCENE_PASSTHROUGH:
+        if k in sc and sc[k] is None:
+            S.fail(f"{p}.{k}", "must not be null")
+    S.get(sc, "seed", p, S.integer, lo=0, hi=2**31 - 1)
+    S.get(sc, "captions", p, S.boolean)
+    S.get(sc, "background", p, S.obj)
+    if "props" in sc:
+        for i, prop in enumerate(S.arr(sc["props"], f"{p}.props", max_len=64)):
+            S.obj(prop, f"{p}.props[{i}]")
+    if "camera" in sc and not isinstance(sc["camera"], (bool, dict, str)):
+        S.fail(f"{p}.camera", f"must be true/false, an object or \"auto\", got {S.typename(sc['camera'])}")
 
     up = {k: copy.deepcopy(v) for k, v in sc.items() if k in SCENE_PASSTHROUGH}
     up["id"] = sid
     up["width"], up["height"] = canvas
-    if "seed" not in up and "seed" in film:
-        up["seed"] = int(film["seed"]) + index
+    if "seed" not in up and seed is not None:
+        up["seed"] = seed + index
     if index == 0 and film.get("intro"):
         up["intro"] = copy.deepcopy(film["intro"])
     if index == count - 1 and film.get("outro"):
         up["outro"] = copy.deepcopy(film["outro"])
 
     cast, chars = {}, []
-    for n, placement in enumerate(sc.get("characters") or []):
+    for n, placement in enumerate(S.arr(sc["characters"], f"{p}.characters", min_len=1, max_len=MAX_CHARS)):
+        cp = f"{p}.characters[{n}]"
         if isinstance(placement, str):
             placement = {"name": placement}
-        name = placement.get("name")
-        if name not in library:
-            _err(where, f"characters[{n}]: {name!r} is not in the character library ({', '.join(sorted(library))})")
-        bad = set(placement) & IDENTITY_KEYS
+        S.obj(placement, cp, required={"name"})
+        name = S.string(placement["name"], f"{cp}.name", min_len=1, max_len=64)
+        bad = sorted(set(placement) & IDENTITY_KEYS)
         if bad:
-            _err(where, f"characters[{n}] ({name}): {sorted(bad)} come from the library (continuity); change library/characters.json instead")
-        unknown = set(placement) - PLACEMENT_KEYS
-        if unknown:
-            _err(where, f"characters[{n}] ({name}): unknown keys {sorted(unknown)}")
+            S.fail(cp, f"{bad} come from the library (continuity); change library/characters.json instead")
+        S.obj(placement, cp, allowed=PLACEMENT_KEYS)
+        if name not in library:
+            S.fail(f"{cp}.name", f"{name!r} is not in the character library ({', '.join(sorted(library))})")
         if name in cast:
-            _err(where, f"character {name!r} listed twice")
+            S.fail(f"{cp}.name", f"character {name!r} listed twice")
+        S.get(placement, "x", cp, S.number, lo=-10000, hi=20000)
         lib = library[name]
         entry = {"name": name}
         if lib.get("narrator"):
@@ -216,27 +291,23 @@ def _scene(sc: dict, index: int, count: int, library: dict, film: dict, canvas, 
             entry.update({k: copy.deepcopy(v) for k, v in placement.items() if k != "name"})
         chars.append(entry)
         cast[name] = {"rig": lib.get("rig") or lib.get("species") or "narrator", "voice": lib.get("voice")}
-    if not chars:
-        _err(where, "needs at least one character")
     up["characters"] = chars
 
-    script = copy.deepcopy(sc.get("script"))
-    if not isinstance(script, list) or not script:
-        _err(where, "needs a non-empty script")
+    script_src = S.arr(sc["script"], f"{p}.script", min_len=1, max_len=MAX_TURNS)
+    for n, turn in enumerate(script_src):
+        _check_turn(turn, f"{p}.script[{n}]", False)
+    script = copy.deepcopy(script_src)
     lines = []
     for n, turn in enumerate(_turns(script)):
-        who = turn.get("who")
+        who = turn["who"]
         if who not in cast:
-            _err(where, f"script turn {n}: 'who' = {who!r} is not in this scene's characters")
-        if "voice" in turn:
-            _err(where, f"script turn {n}: 'voice' is set by the library, not per line")
+            S.fail(f"{p}.script", f"turn {n}: 'who' = {who!r} is not in this scene's characters")
         if "say" in turn and "audio" not in turn:
             lib = library[who]
             if not lib.get("voice"):
-                _err(where, f"script turn {n}: {who!r} speaks but has no voice in the library")
-            if not str(turn["say"]).strip():
-                _err(where, f"script turn {n}: empty 'say'")
-            lines.append(Line(sid, who, str(turn["say"]).strip(), lib["voice"], float(lib.get("speed", 1.0)), lib.get("lang", "en-us"), turn))
+                S.fail(f"{p}.script", f"turn {n}: {who!r} speaks but has no voice in the library")
+            turn["say"] = turn["say"].strip()
+            lines.append(Line(sid, who, turn["say"], lib["voice"], float(lib.get("speed", 1.0)), lib.get("lang", "en-us"), turn))
     up["script"] = script
     return ScenePlan(sid, index, up, lines, cast)
 
@@ -245,8 +316,8 @@ def load(path: str | Path, settings: Settings, overrides: dict | None = None) ->
     p = Path(path).resolve()
     if not p.is_file():
         raise AetherError(f"screenplay not found: {p}")
+    data = S.load_file(p, f"screenplay {p.name}")
     try:
-        data = read_json(p)
-    except ValueError as exc:
-        raise AetherError(f"screenplay {p.name}: invalid JSON: {exc}") from exc
-    return parse(data, settings, source=p, overrides=overrides)
+        return parse(data, settings, source=p, overrides=overrides)
+    except S.SchemaError as exc:
+        raise S.SchemaError(f"screenplay {p.name}: {exc}") from None
