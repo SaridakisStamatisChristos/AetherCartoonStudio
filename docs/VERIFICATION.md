@@ -1,6 +1,6 @@
 # Verification
 
-## Current acceptance checks (Campaign A4)
+## Current acceptance checks (Campaign A4, cue backend record A5)
 
 `produce` and `aether verify` run these checks on every generation. Each check reports a **status**
 (PASS, FAIL, UNVERIFIED = could not be measured, NOT_APPLICABLE = nothing to check) with its scope and
@@ -30,7 +30,7 @@ scene frames = ⌈D·fps⌉, blend frames = transition·fps, film frames = ΣN�
 | audio_mix | residual film − gain·expected, 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
 | subtitles | strict SRT parse: count, numbering, order, text (line breaks significant), start **and** end, bounds | times within 1.5 ms | subtitles disabled (then `film.srt` must not exist) |
 | sidecars | `film.srt` / `film.jpg` exist exactly when this production made them | — | — |
-| cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
+| cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line; (A5, schema ≥ 4) every cue file's backend label = the manifest's selected backend, and the record agrees with the screenplay's requested backend, `phoneme_based`, the fallback reason and the Rhubarb identity | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
 | mouth | per visible spoken line: face-anchored mouth ROI from the DOM probe (follows camera pan/zoom), resampled to one size; v(t) = difference from the nearest closed-mouth frame (±2 px alignment) against the rig's mouth channel; the line's `speakCues` step must play this line's cues | r ≥ 0.8, open−closed contrast ≥ 5 grey levels, mouth channel moves (spread ≥ 0.15) | narrator; speaker not visible (UNVERIFIED if the ROI is < 10 px or < 8 frames are measurable) |
 | motion | per visible rig and scene: rendered body crops (3×3 blur, best shift ±6 px at 96 px height, so a pan over a frozen frame is compensated) on every 0.5 s sample pair where the DOM pose changes by ≥ 10 | largest change ≥ 2.4 and mean ≥ 1.9 grey levels | the rig's pose never changes by ≥ 10 (static shot) |
 | continuity | DOM rig identity per cast member and scene (host element → registered rig) and one runtime bundle digest across scenes; voices are bound by `timeline` | as in the library | — |
@@ -50,7 +50,10 @@ compared against that. Without Chrome the visual checks are UNVERIFIED, so the f
   rhythm, but it cannot tell apart two short utterances with similar envelopes. The binding check (sound
   file, text, length) is what ties cues to their line.
 - The mouth check measures that the rendered mouth region changes when and only when the rig's mouth opens.
-  It is not a phoneme-accuracy or perceptual lip-sync score (A5).
+  It is not a phoneme-accuracy or perceptual lip-sync score. A5 added a choice of backend (Rhubarb phonemes or
+  spectral, see [LIPSYNC.md](LIPSYNC.md)); the thresholds are unchanged from A4.
+- The cue backend label is written by the cue generator. The verifier checks that it is consistent with the
+  production record; it cannot prove from the cue file alone that Rhubarb really ran.
 - Caption legibility in pixels is not measured.
 - Music and sound effects are rejected by the screenplay layer, and the audio oracle models dialogue only.
 - The pinned rig runtime always idles (breathing, drift), so a fully static authored shot cannot be

@@ -33,5 +33,28 @@
       "bytes": 28214398
     }
   },
-  "tools": { "ffmpeg": "Gyan.FFmpeg (winget)", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" }
+  "tools": { "ffmpeg": "Gyan.FFmpeg (winget)", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" },
+  "rhubarb": {
+    "version": "1.14.0",
+    "source": "https://github.com/DanielSWolf/rhubarb-lip-sync",
+    "license": "MIT (bundled third-party: Boost BSL-1.0, CMU Sphinx / PocketSphinx BSD-2-style, Flite BSD-like, others MIT/BSD; LICENSE.md in the archive)",
+    "role": "Optional phoneme-based mouth cues via character-skill-build tools/cues.py --method rhubarb; never downloaded during production",
+    "pin_basis": "trust-on-first-use: upstream publishes no checksums (GitHub asset digest null); SHA-256 recorded 2026-11-30 from the official v1.14.0 release assets, byte size equal to the release API",
+    "platforms": {
+      "windows-x64": {
+        "url": "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Windows.zip",
+        "bytes": 87374842,
+        "zip_sha256": "62fa416a8d5e382a3828ee4bef358ce520d0b4cabdeaea75a7ac266d098d1fe3",
+        "archive_root": "Rhubarb-Lip-Sync-1.14.0-Windows",
+        "runtime_sha256": "eb1c2571ac21779a67e4026bdd30990cccf5183596d2378dd875fcc1e0b0db3b"
+      },
+      "linux-x64": {
+        "url": "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip",
+        "bytes": 87225003,
+        "zip_sha256": "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667",
+        "archive_root": "Rhubarb-Lip-Sync-1.14.0-Linux",
+        "runtime_sha256": "6342894b06b1b22dff147b71ef467e70887d81f26b1262b469fe98d30651bbb8"
+      }
+    }
+  }
 }

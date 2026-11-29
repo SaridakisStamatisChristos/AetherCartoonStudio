@@ -233,6 +233,25 @@ def cues_delayed(d, seconds=0.3):
     p.write_text(text[: m.start(1)] + json.dumps(cues) + ";\n", encoding="utf-8")
 
 
+def cue_backend_relabelled(d):
+    """A5: every cue file claims the other backend (spectral <-> rhubarb); the manifest's lipsync record is unchanged."""
+    for p in sorted(d.rglob("*.cues.js")):
+        text = p.read_text(encoding="utf-8")
+        m = re.search(r"=\s*(\{.*\})\s*;?\s*$", text, re.S)
+        cues = json.loads(m.group(1))
+        cues["metadata"]["method"] = "spectral" if cues["metadata"].get("method") == "rhubarb" else "rhubarb"
+        p.write_text(text[: m.start(1)] + json.dumps(cues) + ";\n", encoding="utf-8")
+
+
+def lipsync_record_claims_phonemes(d):
+    """A5: the manifest claims a phoneme-based backend for a film whose cues were made by another one (or vice versa)."""
+    mf = _mf(d)
+    ls = mf["lipsync"]
+    other = "spectral" if ls["selected"] == "rhubarb" else "rhubarb"
+    ls.update(selected=other, phoneme_based=other == "rhubarb", fallback=None if other == "rhubarb" else "relabelled")
+    (d / "manifest.json").write_text(json.dumps(mf), encoding="utf-8")
+
+
 def rig_changed(d):
     lib = json.loads((d / "library.json").read_text(encoding="utf-8"))
     name = next(n for n, c in lib["characters"].items() if c.get("rig") and n in _mf(d)["cast"])
@@ -294,6 +313,7 @@ MUTANTS = {
     "srt_invalid_stamp": srt_invalid_stamp, "srt_deleted": srt_deleted,
     "frozen_pan": frozen_pan, "frozen": frozen, "truncated": truncated, "wrong_fps": wrong_fps,
     "stale_cue_file": stale_cue_file, "cues_delayed": cues_delayed, "rig_changed": rig_changed, "wrong_actor": wrong_actor,
+    "cue_backend_relabelled": cue_backend_relabelled, "lipsync_record_claims_phonemes": lipsync_record_claims_phonemes,
 }
 EXPECT_FAIL = {
     "tone_gated": {"dialogue", "audio_mix"}, "tone_added": {"audio_mix"}, "muted": {"dialogue"}, "shifted": {"dialogue"},
@@ -303,6 +323,7 @@ EXPECT_FAIL = {
     "frozen_pan": {"mouth", "motion"}, "frozen": {"mouth", "motion"}, "truncated": {"frames", "duration"}, "wrong_fps": {"frames"},
     "disconnected_mouth": {"mouth"},
     "stale_cue_file": {"cues"}, "cues_delayed": {"cues"}, "rig_changed": {"continuity"}, "wrong_actor": {"timeline"},
+    "cue_backend_relabelled": {"cues"}, "lipsync_record_claims_phonemes": {"cues"},
 }
 
 

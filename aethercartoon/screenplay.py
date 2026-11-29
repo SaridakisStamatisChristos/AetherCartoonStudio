@@ -18,11 +18,12 @@ from . import schema as S
 from .config import AetherError, Settings
 
 FILM_KEYS = {"title", "id", "output", "canvas", "transition", "subtitles", "poster", "intro", "outro", "scenes", "library", "seed", "_about", "description"}
-OUTPUT_KEYS = {"width", "height", "fps", "quality"}
+OUTPUT_KEYS = {"width", "height", "fps", "quality", "lipsync"}
 CANVAS_KEYS = {"width", "height"}
 TRANSITION_KEYS = {"kind", "duration"}
 CARD_KEYS = {"title", "text", "cta", "logo", "dur", "color"}
 QUALITIES = ("draft", "looks", "standard", "high", "delivery")
+LIPSYNC_BACKENDS = ("auto", "rhubarb", "spectral", "amplitude")   # = lipsync.BACKENDS (first is the default)
 TRANSITIONS = {"fade": "fade", "cut": None, "slide": "slideleft", "wipe": "wipeleft", "dissolve": "dissolve", "fadeblack": "fadeblack"}
 # Scene keys passed through to tools/scene.py (its TOP_KEYS minus what the engine manages).
 SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook"}
@@ -77,6 +78,7 @@ class FilmPlan:
     library: dict
     source: Path | None = None
     overrides: dict = field(default_factory=dict)   # effective CLI overrides (recorded so verification re-derives the same plan)
+    lipsync: str = "auto"                           # requested mouth-cue backend (A5, lipsync.py); the selected one is in the manifest
 
 
 # ---------------------------------------------------------------------------------------------- #
@@ -183,7 +185,7 @@ def parse(data, settings: Settings | None, *, source: Path | None = None, overri
     library = validate_library({"characters": library}, "library snapshot") if library is not None else load_library(settings, lib_path)
 
     out = dict(S.get(data, "output", "", S.obj, {}, allowed=OUTPUT_KEYS))
-    for k in ("width", "height", "fps", "quality"):
+    for k in ("width", "height", "fps", "quality", "lipsync"):
         if k in overrides:
             out[k] = overrides[k]
     width = _int_dim(out.get("width", 1920), "output.width", 7680)
@@ -194,6 +196,9 @@ def parse(data, settings: Settings | None, *, source: Path | None = None, overri
     quality = S.string(out.get("quality", "looks"), "output.quality")
     if quality not in QUALITIES:
         S.fail("output.quality", f"must be one of {QUALITIES}")
+    lipsync = S.string(out.get("lipsync", LIPSYNC_BACKENDS[0]), "output.lipsync")
+    if lipsync not in LIPSYNC_BACKENDS:
+        S.fail("output.lipsync", f"must be one of {LIPSYNC_BACKENDS}")
     canvas = S.get(data, "canvas", "", S.obj, {}, allowed=CANVAS_KEYS)
     cw = _int_dim(canvas.get("width", 1920), "canvas.width", 7680)
     ch = _int_dim(canvas.get("height", 1080), "canvas.height", 4320)
@@ -229,7 +234,7 @@ def parse(data, settings: Settings | None, *, source: Path | None = None, overri
     return FilmPlan(
         id=film_id, title=data.get("title", film_id), width=width, height=height, canvas=(cw, ch), fps=fps,
         quality=quality, transition=TRANSITIONS[kind], transition_duration=tdur,
-        subtitles=subtitles, poster=poster, scenes=plans, library=library, source=source, overrides=overrides,
+        subtitles=subtitles, poster=poster, scenes=plans, library=library, source=source, overrides=overrides, lipsync=lipsync,
     )
 
 

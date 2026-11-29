@@ -26,6 +26,7 @@ Working examples are in `examples/films/`.
 | `output.width/height` | 1920×1080 | Final video size; must keep the canvas aspect ratio (FFmpeg scales with Lanczos) |
 | `output.fps` | 30 | Render and output frame rate (1–120) |
 | `output.quality` | `looks` | HyperFrames quality: `draft` (fast preview), `looks`, `standard`, `high`, `delivery` |
+| `output.lipsync` | `auto` | Mouth-cue backend: `auto` (pinned Rhubarb if installed, else `spectral`; recorded), `rhubarb` (fail if missing), `spectral`, `amplitude`. `--lipsync` overrides it. See [LIPSYNC.md](LIPSYNC.md) |
 | `canvas` | 1920×1080 | Composition size the rig is laid out on (character `x` positions use it); use 1080×1920 for vertical |
 | `transition.kind` | `fade` | `fade`, `dissolve`, `fadeblack`, `slide`, `wipe`, or `cut` (no overlap) |
 | `transition.duration` | 0.8 | Overlap in seconds (0–3; ignored for `cut`) |

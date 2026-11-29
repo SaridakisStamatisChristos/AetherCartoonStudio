@@ -115,28 +115,33 @@ def _voiced_mask(pcm, sr: int, hop: float = 0.01):
     return rms > thr
 
 
-def cue_audio_agreement(pcm, sr: int, mouth_cues: list, hop: float = 0.01) -> dict:
+def cue_audio_agreement(pcm, sr: int, mouth_cues: list, hop: float = 0.01, neutral: frozenset = frozenset()) -> dict:
     """Phi (Matthews) correlation of 'voiced' (10 ms RMS within 30 dB of the line's peak) and 'open shape', at lag 0,
     and the cue delay in +-0.5 s where it peaks (peak_lag_s > 0: the cues run late). A coarse envelope test: it rejects cues displaced in time or made from
-    unrelated audio of a different rhythm, but cannot tell two short utterances with similar envelopes apart."""
+    unrelated audio of a different rhythm, but cannot tell two short utterances with similar envelopes apart.
+    `neutral`: shapes that predict neither voiced nor unvoiced audio; frames under them are left out of the correlation."""
     import numpy as np
 
     voiced = _voiced_mask(pcm, sr, hop)
     starts = np.array([c["start"] for c in mouth_cues])
     ends = np.array([c["end"] for c in mouth_cues])
     is_open = np.array([c["value"] in OPEN for c in mouth_cues])
+    is_neutral = np.array([c["value"] in neutral for c in mouth_cues])
 
     def open_at(delay: float):
-        """Open-shape mask if the cues were `delay` seconds late relative to the audio (cue time = audio time + delay)."""
+        """(open-shape mask, counted-frame mask) if the cues were `delay` seconds late relative to the audio
+        (cue time = audio time + delay)."""
         t = (np.arange(voiced.size) + 0.5) * hop + delay
         k = np.searchsorted(starts, t, side="right") - 1
         ok = (k >= 0) & (t < ends[np.clip(k, 0, len(ends) - 1)])
-        return np.where(ok, is_open[np.clip(k, 0, len(is_open) - 1)], False)
+        kk = np.clip(k, 0, len(is_open) - 1)
+        return np.where(ok, is_open[kk], False), ~(ok & is_neutral[kk])
 
-    def phi(b):
-        a = voiced.astype(float)
-        b = b.astype(float)
-        return 0.0 if a.std() == 0 or b.std() == 0 else float(np.corrcoef(a, b)[0, 1])
+    def phi(m):
+        b, keep = m
+        a = voiced[keep].astype(float)
+        b = b[keep].astype(float)
+        return 0.0 if a.size < 2 or a.std() == 0 or b.std() == 0 else float(np.corrcoef(a, b)[0, 1])
 
     lags = np.round(np.arange(-0.5, 0.5001, 0.02), 2)
     scan = np.array([phi(open_at(s)) for s in lags])
@@ -147,10 +152,64 @@ def cue_audio_agreement(pcm, sr: int, mouth_cues: list, hop: float = 0.01) -> di
             "best_far_phi": round(float(far.max()), 3) if far.size else None}
 
 
+def _cue_items_ok(mc) -> bool:
+    return bool(mc) and all(isinstance(c, dict) and all(isinstance(c.get(k), (int, float)) and not isinstance(c.get(k), bool)
+                                                       and math.isfinite(c[k]) for k in ("start", "end")) and c.get("value") in SHAPES for c in mc)
+
+
+def cue_structure_problems(md: dict, mc: list, length: float | None) -> list[str]:
+    """A4 structural rules for one line's mouth cues (used by the cues check and by the A5 measurement)."""
+    if not _cue_items_ok(mc):
+        return ["empty cue list or a cue with a non-finite time / unknown shape"]
+    problems = []
+    if abs(mc[0]["start"]) > 1e-6:
+        problems.append(f"first cue starts at {mc[0]['start']}")
+    for a, b in zip(mc, mc[1:]):
+        if abs(a["end"] - b["start"]) > 1e-6:
+            problems.append(f"gap/overlap between cues at {a['end']}")
+            break
+    if any(c["end"] <= c["start"] for c in mc):
+        problems.append("a cue has end <= start")
+    if mc[-1]["value"] not in CLOSED:
+        problems.append(f"line ends on open shape {mc[-1]['value']!r}")
+    dur = md.get("duration")
+    if length is not None and (not isinstance(dur, (int, float)) or abs(dur - length) > CUE_LEN_TOL or abs(mc[-1]["end"] - length) > CUE_LEN_TOL):
+        problems.append(f"cue length {mc[-1]['end']} / metadata {dur} != WAV length {length:.3f}")
+    return problems
+
+
+def _lipsync_expectation(exp) -> tuple[str | None, list[str], dict | None]:
+    """(expected cue `method`, problems, backend summary) from the manifest's lipsync record (schema >= 4, A5).
+    Pre-A5 generations (schema 3) recorded no backend: the label is then not checked (reported as such)."""
+    from .screenplay import LIPSYNC_BACKENDS
+
+    if getattr(exp, "schema", 3) < 4:
+        return None, [], {"recorded": False, "note": "generation predates A5: backend not recorded, cue labels not checked"}
+    rec = exp.lipsync_record
+    if not isinstance(rec, dict) or rec.get("requested") not in LIPSYNC_BACKENDS or rec.get("selected") not in LIPSYNC_BACKENDS[1:]:
+        return None, ["manifest has no valid lipsync record (requested/selected backend)"], None
+    req, sel, problems = rec["requested"], rec["selected"], []
+    if req != exp.lipsync_requested:
+        problems.append(f"manifest says lipsync {req!r} was requested; the screenplay with recorded overrides gives {exp.lipsync_requested!r}")
+    if req != "auto" and sel != req:
+        problems.append(f"backend {req!r} was requested but {sel!r} was used")
+    if rec.get("phoneme_based") is not (sel == "rhubarb"):
+        problems.append(f"phoneme_based={rec.get('phoneme_based')!r} is wrong for backend {sel!r}")
+    if req == "auto" and sel != "rhubarb" and not rec.get("fallback"):
+        problems.append("auto fell back from Rhubarb without a recorded reason")
+    rh = rec.get("rhubarb") if isinstance(rec.get("rhubarb"), dict) else {}
+    if sel == "rhubarb" and not (rh.get("runtime_sha256") and rh.get("version")):
+        problems.append("Rhubarb was used but its version/runtime digest is not recorded")
+    return sel, problems, {"recorded": True, "requested": req, "selected": sel, "phoneme_based": sel == "rhubarb",
+                           "fallback": rec.get("fallback"), "rhubarb_version": rh.get("version"), "rhubarb_pinned": rh.get("pinned")}
+
+
 def _check_cues(exp, clips) -> dict:
     from .avvisual import read_cues
 
     lines, problems_all = [], []
+    want_method, backend_problems, backend = _lipsync_expectation(exp)
+    problems_all += backend_problems
     for sc in exp.scenes:
         expected_files = set()
         for ln in sc.lines:
@@ -175,24 +234,10 @@ def _check_cues(exp, clips) -> dict:
                 problems.append(f"cues were made from {md.get('soundFile')!r}, not {ln.clip_src!r}")
             if md.get("text") is not None and str(md["text"]).strip() != ln.text:
                 problems.append("cue text differs from the line")
-            ok_items = all(isinstance(c, dict) and all(isinstance(c.get(k), (int, float)) and not isinstance(c.get(k), bool)
-                                                         and math.isfinite(c[k]) for k in ("start", "end")) and c.get("value") in SHAPES for c in mc)
-            if not mc or not ok_items:
-                problems.append("empty cue list or a cue with a non-finite time / unknown shape")
-            else:
-                if abs(mc[0]["start"]) > 1e-6:
-                    problems.append(f"first cue starts at {mc[0]['start']}")
-                for a, b in zip(mc, mc[1:]):
-                    if abs(a["end"] - b["start"]) > 1e-6:
-                        problems.append(f"gap/overlap between cues at {a['end']}")
-                        break
-                if any(c["end"] <= c["start"] for c in mc):
-                    problems.append("a cue has end <= start")
-                if mc[-1]["value"] not in CLOSED:
-                    problems.append(f"line ends on open shape {mc[-1]['value']!r}")
-                dur = md.get("duration")
-                if length is not None and (not isinstance(dur, (int, float)) or abs(dur - length) > CUE_LEN_TOL or abs(mc[-1]["end"] - length) > CUE_LEN_TOL):
-                    problems.append(f"cue length {mc[-1]['end']} / metadata {dur} != WAV length {length:.3f}")
+            if want_method is not None and md.get("method") != want_method:
+                problems.append(f"cues are labelled {md.get('method')!r}, but this production used the {want_method!r} backend")
+            ok_items = _cue_items_ok(mc)
+            problems += cue_structure_problems(md, mc, length)
             agreement = None
             pcm = clips.get(ln.clip_src)
             if pcm is not None and mc and ok_items:
@@ -211,9 +256,11 @@ def _check_cues(exp, clips) -> dict:
             problems_all.append(f"{sc.id}: cue files not belonging to any line: {stray}")
     st = [x["status"] for x in lines]
     if not lines and not problems_all:
-        return _st("NOT_APPLICABLE", reason="no spoken lines", lines=[])
+        return _st("NOT_APPLICABLE", reason="no spoken lines", lines=[], backend=backend)
     status = "FAIL" if ("FAIL" in st or problems_all) else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
-    return _st(status, lines=lines, problems=problems_all, scope="structure + binding to the line's WAV/text + open shapes on voiced audio")
+    return _st(status, lines=lines, problems=problems_all, backend=backend,
+               scope="structure + binding to the line's WAV/text + open shapes on voiced audio + backend label vs the production record "
+                     "(not phoneme accuracy)")
 
 
 def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, write: bool = True) -> dict:

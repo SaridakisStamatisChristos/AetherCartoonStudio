@@ -323,3 +323,108 @@ def test_a4_positive_fixtures_and_negative_controls(isolated):
         for name, (gen, rep) in films.items():
             (Path(dest) / f"a4-{name}.verify.json").write_text(json.dumps(rep, indent=1, default=str), encoding="utf-8")
     assert not missed, {k: results[k] for k in missed}
+
+
+# ============================================================================================ A5 / G5
+A5 = ROOT / "tests" / "fixtures" / "a5"
+
+
+def _cue_methods(d: Path) -> set:
+    import re
+
+    out = set()
+    for f in d.rglob("*.cues.js"):
+        m = re.search(r"=\s*(\{.*\})\s*;?\s*$", f.read_text(encoding="utf-8"), re.S)
+        out.add(json.loads(m.group(1))["metadata"].get("method"))
+    return out
+
+
+def _cue_digests(gen: Path) -> dict:
+    return {f.name: sha256_file(f)[:16] for f in sorted(gen.rglob("*.cues.js"))}
+
+
+def test_a5_lipsync_backends(isolated):
+    """Real renders with the pinned Rhubarb: forced rhubarb / forced spectral on the same speech (a5-phonemes: male and
+    female voices, plosives, labiodentals, vowels, punctuation, non-ASCII, a pause, simultaneous speakers), auto on
+    a4-acceptance (narrator + simultaneous speech) and amplitude (compile only). Each selection is recorded and keyed;
+    Rhubarb films pass the unchanged A4 oracles (structure, cue/audio phi, rendered mouth); A4 and A5 negative controls
+    fail on a Rhubarb film; the Rhubarb build root is deep enough to exceed MAX_PATH on Windows (NEW-A5-01); a strict
+    rhubarb request without Rhubarb fails clearly and produces nothing."""
+    import a4_mutants as M
+    from aethercartoon import lipsync
+
+    s, tmp = isolated
+    ident = lipsync.identify(s)
+    if not (ident and ident["pinned"]):
+        (pytest.fail if REQUIRED else pytest.skip)(f"pinned Rhubarb not available ({ident and ident['problem']}); run: aether install-rhubarb")
+
+    # Deep build root: Rhubarb's input (build/compositions/.<64-hex key>.<pid>.<ns>.out/<who>-<24 hex>.wav) is >= 260 chars.
+    pad = max(1, 132 - len(str(tmp / "build")) - 1)
+    deep = Settings(cache_dir=s.cache_dir, build_dir=tmp / ("p" * pad) / "build", output_dir=s.output_dir)
+    assert len(str(deep.build_dir)) >= 125
+
+    runs = {}
+    for name, sp, backend, st in (("phonemes-rhubarb", A5 / "phonemes.screenplay.json", "rhubarb", deep),
+                                  ("phonemes-spectral", A5 / "phonemes.screenplay.json", "spectral", s),
+                                  ("acceptance-auto", A4 / "acceptance.screenplay.json", None, s)):
+        m = Producer(st).produce(screenplay.load(sp, st, {"lipsync": backend}), tmp / "out" / name)
+        assert m["published"]["state"] == "verified", (name, _statuses(m["verification"]))
+        runs[name] = (Path(m["published"]["dir"]), m)
+
+    rh, sp_, auto = (runs[k][1] for k in ("phonemes-rhubarb", "phonemes-spectral", "acceptance-auto"))
+    assert rh["lipsync"]["requested"] == rh["lipsync"]["selected"] == "rhubarb" and rh["lipsync"]["phoneme_based"]
+    assert rh["lipsync"]["rhubarb"]["pinned"] and rh["lipsync"]["rhubarb"]["version"] == "1.14.0"
+    assert sp_["lipsync"] == {**sp_["lipsync"], "requested": "spectral", "selected": "spectral", "phoneme_based": False, "fallback": None}
+    assert auto["lipsync"]["requested"] == "auto" and auto["lipsync"]["selected"] == "rhubarb" and auto["lipsync"]["fallback"] is None
+    assert _cue_methods(runs["phonemes-rhubarb"][0]) == {"rhubarb"} and _cue_methods(runs["phonemes-spectral"][0]) == {"spectral"}
+    assert _cue_methods(runs["acceptance-auto"][0]) == {"rhubarb"}
+    # Same speech (sample set), different backend -> different compile key; render and film keys follow.
+    speech = lambda m: [c["sha256"] for sc in m["scenes"] for c in sc["speech"]]  # noqa: E731
+    assert speech(rh) == speech(sp_) and rh["scenes"][0]["compile_key"] != sp_["scenes"][0]["compile_key"]
+    assert rh["output"]["sha256"] != sp_["output"]["sha256"]
+    for name, (gen, m) in runs.items():
+        c = m["verification"]["checks"]
+        assert c["cues"]["status"] == "PASS" and c["cues"]["backend"]["selected"] == m["lipsync"]["selected"], (name, c["cues"])
+        assert c["mouth"]["status"] == "PASS", (name, c["mouth"])
+    phon_mouth = runs["phonemes-rhubarb"][1]["verification"]["checks"]["mouth"]["lines"]
+    assert sum(x["status"] == "PASS" for x in phon_mouth) == 8, phon_mouth             # 8 visible spoken lines incl. both 'together'
+
+    # amplitude: compile only (dry run), forced, never Rhubarb even though it is installed
+    amp = Settings(cache_dir=s.cache_dir, build_dir=tmp / "build-amp", output_dir=s.output_dir)
+    Producer(amp, dry_run=True).produce(screenplay.load(HELLO, amp, {"lipsync": "amplitude"}))
+    assert _cue_methods(amp.build_dir / "compositions") == {"amplitude"}
+
+    # Negative controls on the Rhubarb film (A4 oracles + A5 backend record)
+    gen = runs["phonemes-rhubarb"][0]
+    names = ("cues_delayed", "stale_cue_file", "frozen", "frozen_pan", "swapped", "shifted", "tone_added", "srt_end_later",
+             "cue_backend_relabelled", "lipsync_record_claims_phonemes")
+    cases = [(n, ()) for n in names] + [("video_from", (M.disconnected_mouth_film(gen, tmp / "dm", s),))]
+    results, missed = {}, []
+    for n, args in cases:
+        label = "disconnected_mouth" if n == "video_from" else n
+        d = M.make(gen, tmp / "mut5" / label, n, *args)
+        rep = verify_film(d, sheet=False, write=False)
+        failed = {k for k, v in rep["checks"].items() if v["status"] == "FAIL"}
+        results[label] = {"status": rep["status"], "failed": sorted(failed), "expected": sorted(M.EXPECT_FAIL[label])}
+        if rep["status"] != "FAIL" or not M.EXPECT_FAIL[label] <= failed:
+            missed.append(label)
+
+    # Strict: Rhubarb requested on a machine without it -> clear error, nothing produced
+    env = {k: v for k, v in os.environ.items() if k != "RHUBARB"}
+    env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if not (Path(p) / lipsync.exe_name()).is_file())
+    env.update(AETHER_RHUBARB_DIR=str(tmp / "no-rhubarb"), AETHER_CACHE=str(s.cache_dir), AETHER_BUILD=str(tmp / "build-strict"), PYTHONUTF8="1")
+    p = subprocess.run([sys.executable, "-m", "aethercartoon", "produce", str(HELLO), "--lipsync", "rhubarb", "--out", str(tmp / "out" / "strict")],
+                       cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    assert p.returncode == 1 and "Rhubarb Lip Sync is not installed" in p.stderr and "install-rhubarb" in p.stderr, (p.returncode, p.stderr[-500:])
+    assert not (tmp / "out" / "strict").exists() and not (tmp / "build-strict" / "compositions").exists()
+
+    dest = os.environ.get("AETHER_E2E_ARTIFACTS")
+    if dest:
+        Path(dest).mkdir(parents=True, exist_ok=True)
+        summary = {name: {"lipsync": m["lipsync"], "compile_keys": [x["compile_key"] for x in m["scenes"]], "film_sha256": m["output"]["sha256"],
+                          "cue_sha256_16": _cue_digests(g), "statuses": _statuses(m["verification"]),
+                          "mouth": [(x["who"], x.get("r"), x.get("contrast"), x["status"]) for x in m["verification"]["checks"]["mouth"]["lines"]],
+                          "cue_phi": [(x["who"], (x.get("audio_agreement") or {}).get("phi")) for x in m["verification"]["checks"]["cues"]["lines"]]}
+                   for name, (g, m) in runs.items()}
+        (Path(dest) / "a5-lipsync.json").write_text(json.dumps({"runs": summary, "negatives": results}, indent=1, default=str), encoding="utf-8")
+    assert not missed, {k: results[k] for k in missed}

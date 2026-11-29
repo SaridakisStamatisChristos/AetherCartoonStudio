@@ -66,7 +66,8 @@ The engine writes a plain `scene.json` that `tools/scene.py` accepts unchanged:
   `faces`, `seated`, …). The upstream `voice` key is **never** set, because it selects the upstream
   Vietnamese TTS adapter.
 - every spoken turn gets `"audio": "voice/<who>-<hash>.wav"`, a Kokoro WAV next to the scene file;
-  `scene.py` then generates `*.cues.js` (spectral analysis; Rhubarb is used automatically if installed),
+  `scene.py --cues <backend>` then generates `*.cues.js` with the backend resolved by `lipsync.py` (A5: pinned Rhubarb
+  for `auto` when installed, else spectral; never upstream's own `auto`),
   places `<audio>` clips and times the conversation in headless Chrome, writing `timings.json`.
 - the engine reads `timings.json` (`duration`, `lines[{start,end,text}]`) for subtitles and verification.
 - intro/outro cards go only on the first/last scene (same rule as upstream `tools/film.py`).
@@ -81,7 +82,7 @@ and re-validated on every hit (byte digest plus recorded metadata). An inconsist
 | Stage | Key includes | Stored at |
 |---|---|---|
 | speech | text, voice, exact speed, lang, kokoro-onnx/onnxruntime/phonemizer/espeakng versions, model + voices SHA-256 | `cache/speech/<key>.wav` + record `.json` |
-| compile | upstream scene.json, **bytes of every referenced image**, speech digests, character-skill-build *content* fingerprint, browser digest, Rhubarb presence/digest | `build/<film>/<scene>/composition/.aether-compile.json` (key + SHA-256 of every file) |
+| compile | upstream scene.json, **bytes of every referenced image**, speech digests, character-skill-build *content* fingerprint, browser digest, selected lip-sync backend (+ Rhubarb runtime digest when used) | `build/<film>/<scene>/composition/.aether-compile.json` (key + SHA-256 of every file) |
 | render | compile key, fps, quality, canvas, HyperFrames CLI version, Node version | `cache/renders/<key>.mp4` + record |
 | normalize | render key, output size/fps, FFmpeg version + configuration | `cache/parts/<key>.mp4` + record |
 | film | part keys, transition, fps, FFmpeg identity | `outputs/<film>/film.mp4` + `.aether-film.json` (key + SHA-256) |

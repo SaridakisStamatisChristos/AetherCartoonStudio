@@ -1,0 +1,35 @@
+{
+  "id": "a5-phonemes",
+  "title": "A5 phoneme sample",
+  "description": "A5 lip-sync fixture: male and female voices, short and long lines, plosives (b p m), labiodentals (f v), rounded and open vowels, punctuation, non-ASCII text, a silent pause and simultaneous speakers.",
+  "output": { "width": 1280, "height": 720, "fps": 24, "quality": "draft" },
+  "transition": { "kind": "cut" },
+  "poster": 1.0,
+  "seed": 7,
+  "scenes": [
+    {
+      "id": "sounds",
+      "background": { "wall": "#34404a", "wallDark": "#171d22", "floor": "#262e35" },
+      "characters": [
+        { "name": "grandpa", "x": 480, "faces": "mia" },
+        { "name": "mia", "x": 960, "faces": "grandpa" },
+        { "name": "sam", "x": 1440, "faces": "mia" }
+      ],
+      "script": [
+        { "who": "grandpa", "say": "Bob picked a bunch of purple plums by the pond." },
+        { "who": "mia", "say": "Mm. Maybe." },
+        { "who": "sam", "say": "Oh wow, you were early! Who knew?" },
+        { "who": "mia", "say": "Five very fine violins." },
+        { "who": "grandpa", "do": ["nod"], "dur": 1.5 },
+        { "together": [
+          { "who": "mia", "say": "Yes!" },
+          { "who": "sam", "say": "No!" }
+        ] },
+        { "who": "grandpa", "say": "Café crème — s'il vous plaît… merci!" },
+        { "who": "sam", "say": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it." }
+      ],
+      "camera": false,
+      "captions": true
+    }
+  ]
+}

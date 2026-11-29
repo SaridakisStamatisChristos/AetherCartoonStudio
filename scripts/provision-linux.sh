@@ -3,6 +3,7 @@
 #     bash scripts/provision-linux.sh            # needs: python3.11, node 22, git, curl, sudo apt (for ffmpeg)
 # Steps (each checked; fails on the first error): FFmpeg, character-skill-build at the pinned commit,
 # .venv with pinned requirements, Kokoro model + voices verified by SHA-256, pinned HyperFrames CLI in the npm cache.
+# Optional: AETHER_RHUBARB=1 also provisions the pinned Rhubarb Lip Sync (aether install-rhubarb, checksum-verified).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHAR_ROOT="${AETHER_CHAR_ROOT:-$HOME/character-skill-build}"
@@ -38,4 +39,5 @@ for key in model voices; do
 done
 
 HYPERFRAMES_NO_TELEMETRY=1 npx --yes "hyperframes@$(lock "d['hyperframes_cli']")" --version
+if [ "${AETHER_RHUBARB:-0}" = "1" ]; then "$ROOT/.venv/bin/python" -m aethercartoon install-rhubarb; fi
 AETHER_CHAR_ROOT="$CHAR_ROOT" "$ROOT/.venv/bin/python" -m aethercartoon doctor

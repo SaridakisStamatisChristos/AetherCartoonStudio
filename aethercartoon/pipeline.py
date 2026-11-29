@@ -1,7 +1,8 @@
 """The production pipeline: screenplay -> speech -> compile -> render -> normalize -> assemble -> verify -> publish.
 
 Keys (A2): full SHA-256 of each stage's effective inputs (stage version, upstream key, referenced asset bytes,
-character-skill-build content fingerprint, browser/Rhubarb/HyperFrames/Node/FFmpeg identities, TTS runtime).
+character-skill-build content fingerprint, browser/HyperFrames/Node/FFmpeg identities, TTS runtime; A5: the selected
+mouth-cue backend, plus the Rhubarb runtime digest when Rhubarb is the one used).
 Objects are validated before publication and re-validated on every hit; corrupt entries are quarantined.
 
 Concurrency and publication (A3):
@@ -32,7 +33,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, assets, publish, srt
+from . import __version__, assets, lipsync, publish, srt
 from .cache import CacheStore, media_meta_unchanged, validate_media
 from .config import AetherError, Settings
 from .expect import scene_frames as _scene_frames
@@ -42,7 +43,7 @@ from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
 from .util import ffprobe, read_json, run, sha256_file, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 3, "render": 3, "normalize": 4, "film": 3}   # normalize 4: NEW-A4-03
+STAGE_VERSION = {"compile": 4, "render": 3, "normalize": 4, "film": 3}   # normalize 4: NEW-A4-03; compile 4: explicit --cues (A5)
 STAMP = ".aether-compile.json"
 TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
 
@@ -102,6 +103,7 @@ class Producer:
         self.films = CacheStore(settings.cache_dir, "films", ".mp4")
         self.env = settings.env()
         self.prov: Provenance | None = None
+        self.lipsync: lipsync.Selection | None = None
         self.locks = settings.cache_dir / "locks"
 
     def _lock(self, stage: str, key: str) -> FileLock:
@@ -113,12 +115,18 @@ class Producer:
         char_root = self.s.require_char_root()
         self.prov = Provenance(self.s, self.mode)
         self.prov.check()
+        self.lipsync = lipsync.select(plan.lipsync, lipsync.identify(self.s), self.mode)
+        if self.lipsync.dev_problem:
+            self.prov.problems.append(f"lipsync: {self.lipsync.dev_problem}")
         for p in self.prov.problems:
             log(f"  ! dev mode: {p}")
         out_dir = Path(out_dir or self.s.output_dir / plan.id)
         self.preflight(plan)
         log(f"film {plan.id!r}: {len(plan.scenes)} scene(s) -> {out_dir}  [{plan.width}x{plan.height} @ {plan.fps} fps, quality {plan.quality}"
             f"{', OFFLINE' if self.s.offline else ''}{', DEV (not release-qualified)' if not self.prov.release_qualified else ''}]")
+        ls = self.lipsync
+        log(f"lip sync: {ls.selected}{' (phoneme-based)' if ls.phoneme else ''}"
+            + (f" [requested {ls.requested}; fallback: {ls.fallback}]" if ls.fallback else f" [requested {ls.requested}]"))
         if self.dry_run:
             logs = self.s.build_dir / "dry-run-logs" / plan.id
             for sc in plan.scenes:
@@ -201,7 +209,7 @@ class Producer:
         snap = assets.snapshot(upstream, sc.index, base, [base, *self.s.asset_roots])
         key = stable_hash({"v": STAGE_VERSION["compile"], "engine": __version__, "scene": upstream,
                            "assets": [[a.field, a.sha256] for a in snap], "speech": [c["sha256"] for c in speech],
-                           "deps": self.prov.compile_inputs()})
+                           "deps": self.prov.compile_inputs(), "lipsync": self.lipsync.key()})
         comp = self.s.build_dir / "compositions" / key          # content-addressed: different inputs never share it
         if not self.force and self._composition_valid(comp, key):
             log(f"    compile cached ({key[:10]})")
@@ -221,8 +229,11 @@ class Producer:
                         raise AetherError(f"speech object changed while staging: {clip['file']}")
                 assets.write(snap, src)
                 write_json(src / "scene.json", upstream)
-                proc = run([sys.executable, char_root / "tools" / "scene.py", src / "scene.json", "--force", "-o", tmp_comp],
-                           cwd=char_root, env=self.env, log=logs / f"{sc.id}.compile.log", what=f"scene.py ({sc.id})", timeout=TIMEOUTS["compile"])
+                # The RESOLVED backend, never upstream "auto" (which switches when any rhubarb is on PATH); RHUBARB is the
+                # verified executable when Rhubarb was selected and is removed otherwise (lipsync.Selection.env).
+                proc = run([sys.executable, char_root / "tools" / "scene.py", src / "scene.json", "--force", "-o", tmp_comp,
+                            "--cues", self.lipsync.selected], cwd=char_root, env=self.lipsync.env(self.env),
+                           log=logs / f"{sc.id}.compile.log", what=f"scene.py ({sc.id})", timeout=TIMEOUTS["compile"])
                 for line in proc.stdout.splitlines():
                     if line.startswith("  !"):
                         log(f"    upstream note:{line[1:]}")
@@ -231,6 +242,7 @@ class Producer:
                 files = {f.relative_to(tmp_comp).as_posix(): sha256_file(f) for f in sorted(tmp_comp.rglob("*")) if f.is_file()}
                 if "index.html" not in files or "timings.json" not in files:
                     raise AetherError(f"scene.py ({sc.id}) produced no index.html/timings.json")
+                self._check_cue_backend(tmp_comp, sc.id)
                 write_json(tmp_comp / STAMP, {"key": key, "files": files})
                 if comp.exists():
                     shutil.rmtree(comp)                  # invalid object for this key (we hold its lock)
@@ -242,6 +254,17 @@ class Producer:
         timings = read_json(comp / "timings.json")
         log(f"    compile done {time.perf_counter() - t:.1f}s -> {timings.get('duration')} s, {len(timings.get('lines', []))} line(s)")
         return comp, timings, key, False, self._asset_records(snap)
+
+    def _check_cue_backend(self, comp: Path, scene_id: str) -> None:
+        """Every cue file must say it was made by the selected backend (never a silently different one)."""
+        from .avvisual import read_cues
+
+        for f in sorted(comp.glob("*.cues.js")):
+            cues = read_cues(f)
+            method = (cues or {}).get("metadata", {}).get("method") if isinstance(cues, dict) else None
+            if method != self.lipsync.selected:
+                raise AetherError(f"scene.py ({scene_id}): {f.name} was made by {method!r}, not the selected backend "
+                                  f"{self.lipsync.selected!r}; nothing was cached")
 
     @staticmethod
     def _asset_records(snap) -> list:
@@ -407,7 +430,7 @@ class Producer:
             for name, c in sc.cast.items():
                 cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})["scenes"].append(sc.id)
         return {
-            "schema": 3,
+            "schema": 4,
             "engine": __version__,
             "generation": gid,
             "film": {"id": plan.id, "title": plan.title, "width": plan.width, "height": plan.height, "fps": plan.fps, "quality": plan.quality,
@@ -415,6 +438,7 @@ class Producer:
                      "screenplay": "screenplay.json" if plan.source else None, "library": "library.json", "overrides": plan.overrides},
             "output": film,
             "cast": cast,
+            "lipsync": self.lipsync.record(),
             "scenes": [{"id": r.id, "evidence": f"scenes/{r.id}", "duration": r.duration, "authored_duration": r.timings.get("duration"),
                         "expected_frames": scene_frames(r.timings.get("duration"), plan.fps), "compile_key": r.compile_key,
                         "render_key": r.render_key, "part_key": r.part_key, "reused": r.reused, "speech": r.speech, "assets": r.assets,

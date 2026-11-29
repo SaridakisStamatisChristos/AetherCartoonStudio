@@ -101,12 +101,19 @@ jobs:
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
           ./install.ps1 -Dev
           if ($LASTEXITCODE) { exit 1 }
+      - name: Rhubarb Lip Sync (pinned; archive SHA-256 verified before extraction, runtime digest after)
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m aethercartoon install-rhubarb
+          "$PY" -m aethercartoon doctor --quick | grep -iE "rhubarb|lipsync"
       - name: Record toolchain
         shell: bash
         run: |
           mkdir -p reports-ci
           { echo "sha=$GITHUB_SHA"; ffmpeg -version | head -1; node --version; python --version
             git -C "$HOME/character-skill-build" rev-parse HEAD
+            (tools/rhubarb/*/rhubarb --version 2>/dev/null || tools/rhubarb/*/rhubarb.exe --version)
             sha256sum models/kokoro/* 2>/dev/null || certutil -hashfile models/kokoro/kokoro-v1.0.onnx SHA256; } | tee reports-ci/toolchain.txt
       - name: Real end-to-end (cold then warm, isolated roots)
         shell: bash
