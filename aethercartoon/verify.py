@@ -78,13 +78,15 @@ def _srt(path: Path):
     return out
 
 
-def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True) -> dict:
-    out_dir = Path(out_dir)
-    mf_path = out_dir / "manifest.json"
-    if not mf_path.is_file():
-        raise AetherError(f"no manifest.json in {out_dir} (produce the film first)")
-    mf = read_json(mf_path)
-    film = Path(mf["output"]["path"])
+def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, write: bool = True) -> dict:
+    """write=False: read-only re-verification (a published generation is never modified)."""
+    from .publish import resolve
+
+    out_dir = resolve(Path(out_dir))          # a published film folder (CURRENT.json) or one generation folder
+    mf = read_json(out_dir / "manifest.json")
+    if (out_dir / "library.json").is_file():  # verify against the exact cast this generation was produced with
+        library = read_json(out_dir / "library.json").get("characters", library)
+    film = out_dir / mf["output"]["path"]
     checks: dict[str, dict] = {}
 
     def check(name, ok, **info):
@@ -118,14 +120,18 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True) 
     check("silence", all(g["rms_dbfs"] < speech_floor - 10 for g in gaps), gaps=gaps, quietest_line_dbfs=speech_floor)
 
     if mf["output"].get("srt"):
-        srt = _srt(Path(mf["output"]["srt"]))
+        srt = _srt(out_dir / mf["output"]["srt"])
         ok = len(srt) == len(lines) and all(abs(s[0] - l["start"]) < 0.01 and s[2] == l["text"] for s, l in zip(srt, lines)) and all(s[0] < s[1] for s in srt) \
             and all(x[0] <= y[0] for x, y in zip(srt, srt[1:]))
         check("subtitles", ok, entries=len(srt), lines=len(lines))
 
+    stray = [n for n, k in (("film.srt", "srt"), ("film.jpg", "poster")) if not mf["output"].get(k) and (out_dir / n).exists()]
+    expected = [n for n, k in (("film.srt", "srt"), ("film.jpg", "poster")) if mf["output"].get(k) and not (out_dir / n).is_file()]
+    check("sidecars", not stray and not expected, stray=stray, missing=expected)
+
     lip = []
     for sc in mf["scenes"]:
-        comp = Path(sc["composition"])
+        comp = out_dir / sc["evidence"]
         for sp in sc["speech"]:
             cues = _cues(comp, Path(sp["file"]).name)
             if not cues:
@@ -163,21 +169,22 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True) 
             if voices and voices != {c["voice"]}:
                 entry["problems"].append(f"{sc['id']}: voices {sorted(voices)}")
             if c["rig"] not in ("narrator",):
-                html = (Path(sc["composition"]) / "index.html").read_text(encoding="utf-8")
+                html = (out_dir / sc["evidence"] / "index.html").read_text(encoding="utf-8")
                 if f'"{c["rig"]}"' not in html and f"'{c['rig']}'" not in html:
                     entry["problems"].append(f"{sc['id']}: rig {c['rig']!r} not in composition")
         ok &= not entry["problems"]
         cont[name] = entry
     check("continuity", ok, cast=cont, recurring=[n for n, c in cont.items() if len(c["scenes"]) > 1])
 
-    if sheet:
+    if sheet and write:
         times = [off + sc["duration"] * 0.5 for sc, off in zip(mf["scenes"], mf["output"]["scene_offsets"])]
         sel = "+".join(f"eq(n\\,{int(t * want['fps'])})" for t in times)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vf", f"select='{sel}',scale=640:-2,tile={len(times)}x1",
                         "-frames:v", "1", "-fps_mode", "passthrough", str(out_dir / "continuity.png")], capture_output=True)
 
     report = {"film": str(film), "pass": all(c["pass"] for c in checks.values()), "checks": checks}
-    write_json(out_dir / "verify.json", report)
+    if write:
+        write_json(out_dir / "verify.json", report)
     return report
 
 

@@ -92,8 +92,15 @@ class SpeechEngine:
                             "tts": self.identity()})
 
     def speak(self, text: str, voice: str, speed: float = 1.0, lang: str = "en-us") -> SpeechClip:
+        from .locking import FileLock
+
         text = validate_request(text, voice, speed, lang)
         key = self.key(text, voice, speed, lang)
+        # One writer per key across processes; re-check the cache after the lock is ours (A3).
+        with FileLock(self.store.root / "locks" / f"speech-{key}.lock", what=f"speech {key[:10]}"):
+            return self._speak_locked(text, voice, speed, lang, key)
+
+    def _speak_locked(self, text, voice, speed, lang, key) -> SpeechClip:
         if not self.force:
             rec = self.store.lookup(key, lambda p, meta: _wav_meta_problem(p, meta))
             if rec:

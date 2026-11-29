@@ -11,6 +11,9 @@ CI release/integration jobs also set AETHER_REQUIRE_E2E=1: then a missing prereq
 import json
 import os
 import shutil
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +21,7 @@ import pytest
 from aethercartoon import screenplay
 from aethercartoon.config import Settings
 from aethercartoon.pipeline import Producer
+from aethercartoon.util import sha256_file
 from aethercartoon.verify import verify_film
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,7 +64,11 @@ def test_hello_cold_then_warm(isolated):
     assert cold["speech_stats"]["synthesized"] == 2 and cold["speech_stats"]["reused"] == 0, "Kokoro did not synthesize"
     assert sc["reused"] == {"compile": False, "render": False, "normalize": False}, "cold run reused a stage"
     assert not any(sp["cached"] for sp in sc["speech"])
-    render_log = (out / "logs" / "hello.render.log").read_text(encoding="utf-8")
+    gen = Path(cold["published"]["dir"])
+    assert cold["published"]["state"] == "verified" and (out / "CURRENT.json").is_file()
+    render_logs = list((gen / "logs").glob("*.render.log"))
+    assert len(render_logs) == 1, "expected exactly one renderer invocation"
+    render_log = render_logs[0].read_text(encoding="utf-8")
     assert f"hyperframes@{s.hyperframes_version}" in render_log and " render " in render_log, "HyperFrames was not invoked"
     assert len(list((tmp / "cache" / "renders").glob("*.mp4"))) == 1
     assert len(list((tmp / "cache" / "speech").glob("*.wav"))) == 2
@@ -71,18 +79,19 @@ def test_hello_cold_then_warm(isolated):
     assert report["checks"]["format"]["width"] == 1280 and report["checks"]["format"]["fps"] == 24
     assert len(cold["output"]["lines"]) == 2
 
-    log_size = len(render_log)
     warm = Producer(s).produce(screenplay.load(HELLO, s), out)
     assert warm["speech_stats"]["synthesized"] == 0 and warm["speech_stats"]["reused"] == 2
     assert warm["scenes"][0]["reused"] == {"compile": True, "render": True, "normalize": True}
-    assert len((out / "logs" / "hello.render.log").read_text(encoding="utf-8")) == log_size, "warm run invoked the renderer"
+    warm_gen = Path(warm["published"]["dir"])
+    assert warm_gen != gen and not list((warm_gen / "logs").glob("*.render.log")), "warm run invoked the renderer"
+    assert gen.is_dir(), "the previous generation must survive"
     assert verify_film(out, screenplay.load(HELLO, s).library)["pass"]
 
     dest = os.environ.get("AETHER_E2E_ARTIFACTS")
     if dest:                                    # CI evidence: small reports only (no media)
         Path(dest).mkdir(parents=True, exist_ok=True)
         for name in ("manifest.json", "verify.json", "film.srt"):
-            shutil.copy(out / name, Path(dest) / name)
+            shutil.copy(warm_gen / name, Path(dest) / name)
         (Path(dest) / "manifest-cold.json").write_text(json.dumps(cold, indent=2), encoding="utf-8")
 
 
@@ -151,3 +160,102 @@ def test_selective_rebuild_corruption_recovery_and_force(isolated):
     assert all(not any(v.values()) for v in reused(forced).values())
     assert forced["speech_stats"]["synthesized"] == 4 and forced["speech_stats"]["reused"] == 0
     assert forced["release_qualified"] is True
+
+
+def _cli(s: Settings, *args, wait=True):
+    env = dict(os.environ, AETHER_CACHE=str(s.cache_dir), AETHER_BUILD=str(s.build_dir), PYTHONUTF8="1")
+    kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen([sys.executable, "-m", "aethercartoon", *map(str, args)], cwd=ROOT, env=env,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **kw)
+    if wait:
+        out, _ = p.communicate(timeout=1800)
+        return p.returncode, out
+    return p
+
+
+def _kill_tree(p):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+    else:
+        import signal
+        os.killpg(p.pid, signal.SIGKILL)
+    p.wait(timeout=60)
+
+
+def _processes_mentioning(text: str) -> list[str]:
+    if os.name == "nt":
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              f"Get-CimInstance Win32_Process | Where-Object {{ $_.ProcessId -ne $PID -and $_.CommandLine -like '*{text}*' }} | ForEach-Object {{ $_.ProcessId }}"],
+                             capture_output=True, text=True).stdout
+    else:
+        out = subprocess.run(["pgrep", "-f", text], capture_output=True, text=True).stdout
+    return [x for x in out.split() if x.strip() and x.strip() != str(os.getpid())]
+
+
+def _render_logs(out: Path) -> int:
+    return sum(len(list((g / "logs").glob("*.render.log"))) for g in (out / "generations").glob("*"))
+
+
+def test_concurrency_kill_resume_failed_verification_portability(isolated, monkeypatch):
+    """A3 / G3 on the real toolchain."""
+    s, tmp = isolated
+    sp = tmp / "hello.screenplay.json"
+    sp.write_text(HELLO.read_text(encoding="utf-8"), encoding="utf-8")
+    out1, out2 = tmp / "out" / "one", tmp / "out" / "two"
+
+    # 1. three concurrent jobs: two on the same output (serialized by the output lock), one on another output
+    #    (stage locks): the scene is rendered exactly once, every job succeeds, both outputs end coherent.
+    jobs = [_cli(s, "produce", sp, "--out", o, wait=False) for o in (out1, out1, out2)]
+    results = [p.communicate(timeout=1800) for p in jobs]
+    assert [p.returncode for p in jobs] == [0, 0, 0], [r[0][-800:] for r in results]
+    assert _render_logs(out1) + _render_logs(out2) == 1, "the shared scene was rendered more than once"
+    assert len(list((out1 / "generations").glob("*"))) == 2 and len(list((out2 / "generations").glob("*"))) == 1
+    for o in (out1, out2):
+        pointer = json.loads((o / "CURRENT.json").read_text(encoding="utf-8"))
+        gen = o / pointer["generation"]
+        assert sha256_file(gen / "film.mp4") == pointer["film_sha256"]
+        assert verify_film(o, write=False)["pass"]
+    assert not list((tmp / "cache").rglob("*.partial*")), "temporary files left behind"
+
+    # 2. kill a job mid-render (new fps -> new render key), then resume.
+    out3 = tmp / "out" / "three"
+    p = _cli(s, "produce", sp, "--fps", "12", "--out", out3, wait=False)
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline and not list((tmp / "build" / "compositions").glob("*.render")):
+        time.sleep(0.5)
+    assert list((tmp / "build" / "compositions").glob("*.render")), "render never started"
+    time.sleep(3)
+    _kill_tree(p)
+    time.sleep(2)
+    assert not _processes_mentioning(tmp.name), "orphan processes survived the killed job"
+    assert not (out3 / "CURRENT.json").exists() and list((out3 / ".candidates").glob("*")), "killed job must not publish"
+    recorded = {json.loads(r.read_text())["key"] for r in (tmp / "cache" / "renders").glob("*.json")}
+    code, log_text = _cli(s, "produce", sp, "--fps", "12", "--out", out3)
+    assert code == 0, log_text[-1500:]
+    assert "speech cached" in log_text and "speech new" not in log_text
+    assert len({json.loads(r.read_text())["key"] for r in (tmp / "cache" / "renders").glob("*.json")} - recorded) == 1
+    assert verify_film(out3, write=False)["pass"]
+
+    # 3. a verification failure never replaces the published film.
+    before = (out2 / "CURRENT.json").read_text(encoding="utf-8")
+    import aethercartoon.verify as V
+    monkeypatch.setattr(V, "verify_film", lambda *a, **k: {"pass": False, "film": "x", "checks": {"forced": {"pass": False}}})
+    failed = Producer(s).produce(screenplay.load(sp, s), out2)
+    monkeypatch.undo()
+    assert failed["published"]["state"] == "failed" and (out2 / "CURRENT.json").read_text(encoding="utf-8") == before
+    assert list((out2 / "failed").glob("*/film.mp4"))
+
+    # 4. portability: a generation copied to another root verifies there (relative paths, own library snapshot).
+    copy = tmp / "elsewhere" / "gen"
+    shutil.copytree(out2 / json.loads(before)["generation"], copy)
+    assert verify_film(copy, write=False)["pass"]
+    assert not any(str(tmp) in str(v) for v in json.loads((copy / "manifest.json").read_text())["output"].values() if isinstance(v, str))
+
+    # 5. optional sidecars switched off: the new generation has none (no stale film.srt / film.jpg).
+    d = json.loads(sp.read_text(encoding="utf-8"))
+    d["subtitles"], d["poster"] = False, False
+    sp.write_text(json.dumps(d), encoding="utf-8")
+    m = Producer(s).produce(screenplay.load(sp, s), out2)
+    gen = Path(m["published"]["dir"])
+    assert m["published"]["state"] == "verified" and not (gen / "film.srt").exists() and not (gen / "film.jpg").exists()
+    assert m["verification"]["checks"]["sidecars"]["pass"]
