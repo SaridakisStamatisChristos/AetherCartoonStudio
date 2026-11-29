@@ -98,3 +98,19 @@ silent `a96c99e807a5c83c`, acceptance `5b09b252ccec0df2`. Verification wall time
 - Generations from before A4 re-verify as UNVERIFIED (no source clips or runtime in them).
 - A machine without Chrome cannot publish verified films (the visual checks are UNVERIFIED). The production
   path needs Chrome anyway (compiler timing and the renderer).
+
+## 6. CI on the candidate (observed)
+
+Run **46311776308** (pull_request, PR #4) on **94b85b075b3fd0aea50ebc093b56b288d66dd3cf**: 4/4 jobs success.
+Counts below are read from the downloaded JUnit artifacts, not from job status alone.
+
+| Job | Tests | Failures | Skips | Notes |
+|---|---|---|---|---|
+| unit windows-2022 | 197 | 0 | 4 | opt-in E2E (allowed) |
+| unit ubuntu-24.04 | 197 | 0 | 8 | opt-in E2E + Windows-only shim tests (allowed) |
+| e2e windows-2022 | 4 | 0 | 0 | 815 s; a4 hello/acceptance/silent PASS; negatives 32/32 caught; mouth r min 0.98 |
+| e2e ubuntu-24.04 | 4 | 0 | 0 | 524 s; a4 hello/acceptance/silent PASS; negatives 32/32 caught; mouth r min 0.977 |
+
+These are fresh renders on two machines and codec builds that were never used for calibration. All positives
+passed and every negative control failed its intended checks on both. **G4: PASS** (tested revision 94b85b0;
+later commits on the branch are documentation-only).

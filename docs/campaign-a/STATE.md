@@ -45,8 +45,11 @@ findings:
   INV-04-publish-before-verify: {state: reproduced+repaired, regression: E2E failed-verification step, test_publication_pointer_*}
   NEW-A2-01: {state: reproduced+repaired, note: "renderer writes work files into composition folder; render now uses disposable copy"}
   G4:
-    status: PENDING_CI          # local: unit 193 passed / 4 opt-in skipped; real E2E + calibration below; CI on the candidate SHA not yet run
+    status: PASS                # CI 46311776308 on 94b85b0: unit 197 (0 fail) + real E2E 4/4 (0 skips) on windows-2022 and ubuntu-24.04; A4 negatives 32/32 both OS
+    tested_revision: 94b85b0
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/4 (base main; awaiting owner merge decision)
     evidence: docs/campaign-a/evidence/A4-av-acceptance-20261129.md
+    limitation: cue-lag and motion thresholds tuned with a-day-out in view (disclosed); mouth margin 0.837 vs 0.8; no ASR; phoneme accuracy -> A5
   AC-07: {state: reproduced+repaired (rendered-mouth check vs DOM probe), regression: test_av_acceptance mouth tests, E2E disconnected_mouth re-render; phoneme accuracy -> A5}
   AC-08: {state: reproduced+repaired (acoustic NCC + residual), regression: test_audio_counterexamples_fail, E2E tone/shift/swap/wrong-voice}
   AC-09: {state: reproduced+repaired (N/A scopes + expected silence), regression: test_dialogue_free_film_expects_silence, E2E a4-silent}
@@ -59,7 +62,7 @@ findings:
   AC-10/15/20: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: A4 PR open -> inspect CI on candidate SHA (unit + real E2E both OS, incl. test_a4_positive_fixtures_and_negative_controls); record CI in evidence; set G4 PASS only if green; owner decides merge. Then A5 (Rhubarb, phoneme-aware lip sync) from main after merge.
+next_action: Owner decides merge of PR #4 (G4 PASS on 94b85b0). After merge, A5 (optional Rhubarb, phoneme-aware lip sync; findings AC-07 remainder, AC-11 Rhubarb provenance) on a new branch from main. If not merged yet, A5 may branch from campaign-a/a4-av-acceptance with the dependency stated.
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A3 are merge commits on main; revert merge commits individually (#3, then #2, then #1) if needed. No user files or forks modified."
 ```
