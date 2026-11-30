@@ -74,6 +74,30 @@ if sys.platform == "win32":
                     "--no-pings", "--disable-features=OptimizationHints,MediaRouter,Translate,AutofillServerCommunication"]
     _OFFLINE_FLAGS = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=127.0.0.1;localhost;[::1]"]
 
+    # Rhubarb Lip Sync 1.14.0 for Windows is not long-path aware: an input path of >= 260 characters fails with "Could
+    # not open sound file" (an extended-length \\?\ prefix is rejected too). NEW-A5-01. tools/cues.py passes the WAV inside the
+    # compile output folder, which under deep build roots is longer than that. Such a file argument is replaced by a
+    # short temporary copy (removed when the calling process exits); Rhubarb's JSON does not carry the path onward
+    # (cues.py writes its own metadata). Shorter paths are passed unchanged.
+    _RHUBARB_LONG = 240
+    _rhubarb_tmp = []
+
+    def _rhubarb_short_args(args):
+        import atexit
+        import tempfile
+
+        out = list(args)
+        for i, arg in enumerate(out[1:], 1):
+            if not isinstance(arg, str) or len(arg) < _RHUBARB_LONG or arg.startswith("-") or not _os.path.isfile(arg):
+                continue
+            if not _rhubarb_tmp:
+                _rhubarb_tmp.append(tempfile.mkdtemp(prefix="aer-"))
+                atexit.register(_shutil.rmtree, _rhubarb_tmp[0], True)
+            short = _os.path.join(_rhubarb_tmp[0], f"{i}{_os.path.splitext(arg)[1]}")
+            _shutil.copyfile(arg, short)
+            out[i] = short
+        return out
+
     def _popen_init(self, args, *a, **kw):
         if not kw.get("shell") and isinstance(args, (list, tuple)) and args and isinstance(args[0], str):
             prog = args[0]
@@ -82,6 +106,8 @@ if sys.platform == "win32":
                 found = _shutil.which(prog, path=(env or _os.environ).get("PATH"))
                 if found:
                     args = [found, *args[1:]]
+            if _os.path.basename(args[0]).lower() == "rhubarb.exe":
+                args = _rhubarb_short_args(args)
             if _os.path.basename(args[0]).lower() in _BROWSERS:
                 extra = _QUIET_FLAGS + (_OFFLINE_FLAGS if _os.environ.get("AETHER_OFFLINE") == "1" else [])
                 args = [args[0], *extra, *args[1:]]

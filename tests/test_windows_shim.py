@@ -1,4 +1,5 @@
-"""The Windows compatibility shim: select() on pipes and PATHEXT resolution in subprocess."""
+"""The Windows compatibility shim: select() on pipes, PATHEXT resolution and Rhubarb short paths in subprocess."""
+import json
 import os
 import subprocess
 import sys
@@ -56,3 +57,22 @@ def test_offline_browser_gets_dead_proxy():
     env = dict(os.environ, PYTHONPATH=str(ROOT / "compat" / "win"), AETHER_OFFLINE="1")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
     assert out.stdout.strip() == "True", out.stderr
+
+
+# NEW-A5-01 (A5): Rhubarb.exe cannot open paths >= 260 characters
+def test_shim_gives_rhubarb_a_short_copy_of_long_paths(tmp_path):
+    deep = tmp_path / ("d" * 120) / ("e" * 120)
+    deep.mkdir(parents=True)
+    long_wav, short_wav = deep / "voice.wav", tmp_path / "s.wav"
+    long_wav.write_bytes(b"RIFF long")
+    short_wav.write_bytes(b"RIFF short")
+    assert len(str(long_wav)) >= 260
+    code = ("import json, sys, sitecustomize as s\n"
+            "a = s._rhubarb_short_args(['rhubarb.exe', '-f', 'json', sys.argv[1], sys.argv[2], 'C:/no/such/' + 'x' * 250])\n"
+            "print(json.dumps([a, open(a[3], 'rb').read().decode()]))\n")
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "compat" / "win"))
+    out = subprocess.run([sys.executable, "-c", code, str(long_wav), str(short_wav)], capture_output=True, text=True, env=env, timeout=60)
+    args, content = json.loads(out.stdout)
+    assert args[:3] == ["rhubarb.exe", "-f", "json"] and len(args[3]) < 200 and content == "RIFF long"
+    assert args[4] == str(short_wav) and args[5].startswith("C:/no/such/")            # short / non-file args unchanged
+    assert not Path(args[3]).exists()                                                  # removed when that process exited

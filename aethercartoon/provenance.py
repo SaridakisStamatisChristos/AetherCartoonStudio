@@ -3,8 +3,8 @@
 Cache keys and manifests use what will actually execute, not just a git HEAD:
   * character-skill-build: content SHA-256 over every file that affects a build (compiler, cue tools, browser
     runner, built rig bundle, vendored GSAP, configs), plus HEAD and the list of dirty/untracked relevant files.
-  * tools: FFmpeg version + configuration line, browser executable digest, Rhubarb presence + digest (the
-    compiler's "auto" cue backend switches to it when installed), Node version, HyperFrames CLI version.
+  * tools: FFmpeg version + configuration line, browser executable digest, Node version, HyperFrames CLI version.
+    The mouth-cue backend and the Rhubarb identity are resolved by lipsync.py (A5) and keyed by the pipeline.
   * TTS: kokoro-onnx / onnxruntime / phonemizer / espeakng-loader versions, model + voices SHA-256.
 
 Policy: "strict" (default) requires character-skill-build at the commit pinned in aether.lock.json with no
@@ -14,7 +14,6 @@ release_qualified: false. Keys are content-based in both modes, so dev builds ne
 from __future__ import annotations
 
 import hashlib
-import os
 import shutil
 import subprocess
 import sys
@@ -89,13 +88,6 @@ def browser_identity(settings: Settings) -> dict:
     return {"name": Path(chrome).name, "sha256": _file_digest(chrome)}
 
 
-def rhubarb_identity() -> dict | None:
-    exe = os.environ.get("RHUBARB") or shutil.which("rhubarb")
-    if not exe or not Path(exe).is_file():
-        return None
-    return {"path_name": Path(exe).name, "sha256": _file_digest(exe)}
-
-
 def node_version() -> str:
     exe = shutil.which("node")
     if not exe:
@@ -128,7 +120,6 @@ class Provenance:
         self.csb = csb_fingerprint(settings.require_char_root())
         self.ffmpeg = ffmpeg_identity()
         self.browser = browser_identity(settings)
-        self.rhubarb = rhubarb_identity()
         self.node = node_version()
         self.hyperframes = settings.hyperframes_version
 
@@ -151,7 +142,7 @@ class Provenance:
 
     # Inputs that change each stage's output:
     def compile_inputs(self) -> dict:
-        return {"csb": self.csb["content_sha256"], "browser": self.browser["sha256"], "rhubarb": self.rhubarb and self.rhubarb["sha256"]}
+        return {"csb": self.csb["content_sha256"], "browser": self.browser["sha256"]}
 
     def render_inputs(self) -> dict:
         return {"hyperframes": self.hyperframes, "node": self.node}
@@ -161,6 +152,6 @@ class Provenance:
 
     def record(self) -> dict:
         return {"mode": self.mode, "release_qualified": self.release_qualified, "problems": getattr(self, "problems", []),
-                "character_skill_build": self.csb, "ffmpeg": self.ffmpeg, "browser": self.browser, "rhubarb": self.rhubarb,
+                "character_skill_build": self.csb, "ffmpeg": self.ffmpeg, "browser": self.browser,
                 "node": self.node, "hyperframes_cli": self.hyperframes, "python": sys.version.split()[0],
                 "key": stable_hash([self.compile_inputs(), self.render_inputs(), self.ffmpeg_inputs()])}

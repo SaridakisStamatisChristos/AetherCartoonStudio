@@ -1,6 +1,6 @@
 # Verification
 
-## Current acceptance checks (Campaign A4)
+## Current acceptance checks (Campaign A4, cue backend record A5)
 
 `produce` and `aether verify` run these checks on every generation. Each check reports a **status**
 (PASS, FAIL, UNVERIFIED = could not be measured, NOT_APPLICABLE = nothing to check) with its scope and
@@ -27,12 +27,12 @@ scene frames = ⌈D·fps⌉, blend frames = transition·fps, film frames = ΣN�
 | duration | container and audio stream duration | within 1 frame; audio within 50 ms | — |
 | timeline | screenplay ↔ compiled schedule ↔ WAVs: count, text, speaker, library voice, speech-key binding, clip start/length, scene durations, no extra `<audio>` | no disagreement | — |
 | dialogue | per line: NCC of the film audio with the expected track (source clips mixed at the compiled schedule, linear crossfade over blends), lag search ±250 ms | NCC ≥ 0.90, offset ≤ 20 ms, audible (> −45 dBFS), gain within 3 dB of the film's dialogue gain | no spoken line |
-| audio_mix | residual film − gain·expected, 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
+| audio_mix | residual film − gain·expected on 0–5 kHz (both filtered identically; A5: the render chain attenuates 5–8 kHz by a content-dependent amount), 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
 | subtitles | strict SRT parse: count, numbering, order, text (line breaks significant), start **and** end, bounds | times within 1.5 ms | subtitles disabled (then `film.srt` must not exist) |
 | sidecars | `film.srt` / `film.jpg` exist exactly when this production made them | — | — |
-| cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
-| mouth | per visible spoken line: face-anchored mouth ROI from the DOM probe (follows camera pan/zoom), resampled to one size; v(t) = difference from the nearest closed-mouth frame (±2 px alignment) against the rig's mouth channel; the line's `speakCues` step must play this line's cues | r ≥ 0.8, open−closed contrast ≥ 5 grey levels, mouth channel moves (spread ≥ 0.15) | narrator; speaker not visible (UNVERIFIED if the ROI is < 10 px or < 8 frames are measurable) |
-| motion | per visible rig and scene: rendered body crops (3×3 blur, best shift ±6 px at 96 px height, so a pan over a frozen frame is compensated) on every 0.5 s sample pair where the DOM pose changes by ≥ 10 | largest change ≥ 2.4 and mean ≥ 1.9 grey levels | the rig's pose never changes by ≥ 10 (static shot) |
+| cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line; (A5, schema ≥ 4) every cue file's backend label = the manifest's selected backend, and the record agrees with the screenplay's requested backend, `phoneme_based`, the fallback reason and the Rhubarb identity | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
+| mouth | per visible spoken line: face-anchored mouth ROI from the DOM probe (follows camera pan/zoom), resampled to one size; v(t) = difference from the nearest closed-mouth frame at the same camera scale (face width within 10 %; frames of a fast push without one are left out; A5) (±2 px alignment) against the rig's mouth channel; the line's `speakCues` step must play this line's cues | r ≥ 0.8, open−closed contrast ≥ 5 grey levels, mouth channel moves (spread ≥ 0.15) | narrator; speaker not visible (UNVERIFIED if the ROI is < 10 px or < 8 frames are measurable) |
+| motion | per visible rig and scene: rendered body crops (3×3 blur, best shift ±6 px at 96 px height, so a pan over a frozen frame is compensated) on every 0.5 s sample pair where the DOM pose changes by ≥ 10 | largest change ≥ 2.1, and mean ≥ 1.9 grey levels or rank correlation of rendered with pose change ≥ 0.7 over ≥ 8 pairs (A5; A4 was peak ≥ 2.4 and mean ≥ 1.9) | the rig's pose never changes by ≥ 10 (static shot) |
 | continuity | DOM rig identity per cast member and scene (host element → registered rig) and one runtime bundle digest across scenes; voices are bound by `timeline` | as in the library | — |
 | captions | burned-in captions: DOM caption visible at each line's midpoint, with words from a line spoken then | — | no scene burns in captions |
 
@@ -50,8 +50,14 @@ compared against that. Without Chrome the visual checks are UNVERIFIED, so the f
   rhythm, but it cannot tell apart two short utterances with similar envelopes. The binding check (sound
   file, text, length) is what ties cues to their line.
 - The mouth check measures that the rendered mouth region changes when and only when the rig's mouth opens.
-  It is not a phoneme-accuracy or perceptual lip-sync score (A5).
+  It is not a phoneme-accuracy or perceptual lip-sync score. A5 added a choice of backend (Rhubarb phonemes or
+  spectral, see [LIPSYNC.md](LIPSYNC.md)). A5 changed three oracle details on labelled evidence (cue φ leaves closed-lip A out; mouth reference at the same camera scale; motion peak 2.1 with a rank-correlation alternative to the mean), disclosed in the A5 evidence.
+- The cue backend label is written by the cue generator. The verifier checks that it is consistent with the
+  production record; it cannot prove from the cue file alone that Rhubarb really ran.
 - Caption legibility in pixels is not measured.
+- `audio_mix` looks at 0–5 kHz. Audio added only above 5 kHz (a pure high whistle) is not detected by it.
+- Kokoro speech is not bit-identical between processes on the CPU (NEW-A5-06): films of the same screenplay differ
+  byte-wise between runs, and every check compares the film with the clips it was actually made from.
 - Music and sound effects are rejected by the screenplay layer, and the audio oracle models dialogue only.
 - The pinned rig runtime always idles (breathing, drift), so a fully static authored shot cannot be
   produced. The static-shot ⇒ N/A path is tested with synthetic probe data.

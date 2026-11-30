@@ -13,11 +13,14 @@
     5. Pinned HyperFrames CLI warmed into the npm cache (so --offline renders work later)
     6. aethercartoon doctor
   Optional: -WithHyperFramesSource also clones the HyperFrames fork and runs bun install / build (development only).
+  Optional: -Rhubarb provisions the pinned Rhubarb Lip Sync (phoneme mouth cues; aether install-rhubarb: archive
+            SHA-256 checked before extraction, runtime digest after). Production never downloads it.
 #>
 param(
   [string]$CharRoot = $(if ($env:AETHER_CHAR_ROOT) { $env:AETHER_CHAR_ROOT } else { Join-Path $HOME 'character-skill-build' }),
   [string]$HfRoot = $(Join-Path $HOME 'hyperframes'),
   [switch]$WithHyperFramesSource,
+  [switch]$Rhubarb,
   [switch]$Dev
 )
 $ErrorActionPreference = 'Stop'
@@ -98,6 +101,12 @@ if ($WithHyperFramesSource) {
   if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { winget install --id Oven-sh.Bun -e --accept-source-agreements --accept-package-agreements --silent; Refresh-Path }
   Push-Location $HfRoot
   try { bun install --frozen-lockfile; bun run build } finally { Pop-Location }
+}
+
+if ($Rhubarb) {
+  Say "Rhubarb Lip Sync $($lock.rhubarb.version) (pinned, checksum-verified)"
+  & $venvPy -m aethercartoon install-rhubarb
+  if ($LASTEXITCODE -ne 0) { throw 'install-rhubarb failed (see above)' }
 }
 
 Say 'Doctor'

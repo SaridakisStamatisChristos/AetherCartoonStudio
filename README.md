@@ -104,9 +104,10 @@ videos are never committed.
 ## Status and limits (v0.1)
 
 - English speech only (`en-us`, `en-gb`). Other languages need a separately verified model.
-- Lip-sync uses the compiler's spectral cue analysis, which is approximate and not phoneme-exact.
-  Installing [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on `PATH` makes the
-  compiler use phoneme-based cues automatically.
+- Lip sync: without extra tools the compiler's spectral cue analysis is used (approximate, not phoneme-exact).
+  `aether install-rhubarb` provisions the pinned [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync)
+  (checksum-verified, optional); `--lipsync auto|rhubarb|spectral|amplitude` selects the backend and the manifest
+  records which one was used. See [docs/LIPSYNC.md](docs/LIPSYNC.md).
 - Characters are limited to the rigs registered in character-skill-build.
 - The character-skill-build studio UI is Vietnamese. An English studio and GUI are future work;
   v0.1 is the CLI engine.

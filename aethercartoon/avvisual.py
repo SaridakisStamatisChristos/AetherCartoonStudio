@@ -38,11 +38,14 @@ MOUTH_CONTRAST_MIN = 5.0
 MOUTH_MIENG_SPREAD = 0.15
 MIN_ROI_PX = 10
 MOUTH_ALIGN_PX = 2
+MOUTH_SCALE_TOL = 0.10     # A5 / NEW-A5-03: a closed-mouth reference must be within 10 % of the frame's face width
 MIN_MOUTH_SAMPLES = 8
 MAX_MOUTH_SAMPLES = 36
 MOTION_STEP_S = 0.5
-MOTION_PEAK_MIN = 2.4       # calibrated (A4 evidence): positives >= 2.84, frozen/frozen-pan negatives <= 1.92
-MOTION_MEAN_MIN = 1.9       # positives >= 2.35, negatives <= 1.48
+MOTION_PEAK_MIN = 2.1       # A4: 2.4. A5 (NEW-A5-02, labelled 26 positive / 52 negative rigs): positives >= 2.27, negatives <= 1.92
+MOTION_MEAN_MIN = 1.9       # positives >= 2.35 in A4; A5: long talking scenes go down to 1.23 (many small-gesture pairs)
+MOTION_RHO_MIN = 0.7        # A5: ...so "mean >= 1.9 OR rank correlation of rendered with pose change >= 0.7" (positives that
+MOTION_RHO_PAIRS = 8        #     need it: 0.815-0.904); rho counts only with >= 8 sampled pairs
 POSE_EPS = 10.0       # summed |change| of the rig pose channels between two samples (idle drift: 3-8)
 IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is about the body
 ALIGN_PX = 6
@@ -308,19 +311,34 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
                 lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED",
                               "reason": f"only {len(usable)} measurable frame(s) (mouth out of frame or in a transition)", "problems": problems})
                 continue
-            m = [c["mieng"] for _, c in usable]
-            ts = [k for k, _ in usable]
+            m_all = [c["mieng"] for _, c in usable]
+            fw = [float(c["face"][2]) if c.get("face") else 0.0 for _, c in usable]
+            ts_all = [k for k, _ in usable]
             imgs = [crops[sc.offset_frames + k][index[("mouth", sc.id, ln.index, sc.offset_frames + k)]] for k, _ in usable]
             hh, ww = min(i.shape[0] for i in imgs), min(i.shape[1] for i in imgs)
             imgs = [_bilinear(i, hh, ww) for i in imgs]          # zoom-normalised: same face-relative region, one size
-            order = np.argsort(m)
-            closed = list(order[: max(2, len(m) // 4)])
-            # v(t): difference from the NEAREST-IN-TIME closed-mouth frame, after the best +-MOUTH_ALIGN_PX shift.
-            # Slow drift (head bob, camera pan, ROI rounding) is mostly removed; a mouth opening is not a translation.
-            v = []
+            closed = list(np.argsort(m_all)[: max(2, len(m_all) // 4)])
+            # v(t): difference from the NEAREST-IN-TIME closed-mouth frame AT A SIMILAR SCALE (face width within
+            # MOUTH_SCALE_TOL), after the best +-MOUTH_ALIGN_PX shift. Slow drift (head bob, camera pan, ROI rounding) is
+            # mostly removed; a mouth opening is not a translation. A frame of a fast camera push has no reference at its
+            # scale (resampling a 243 px face is not comparable with a 454 px one: NEW-A5-03) and is left out.
+            keep, v, unmatched = [], [], 0
             for i in range(len(imgs)):
-                j = min((c for c in closed if c != i), key=lambda c: abs(ts[c] - ts[i]))
+                refs = [c for c in closed if c != i and fw[i] > 0 and abs(fw[c] / fw[i] - 1) <= MOUTH_SCALE_TOL]
+                if not refs:
+                    unmatched += 1
+                    continue
+                j = min(refs, key=lambda c: abs(ts_all[c] - ts_all[i]))
+                keep.append(i)
                 v.append(aligned_mad(imgs[i], imgs[j], MOUTH_ALIGN_PX))
+            m = [m_all[i] for i in keep]
+            ts = [ts_all[i] for i in keep]
+            usable = [usable[i] for i in keep]
+            if len(m) < MIN_MOUTH_SAMPLES:
+                lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED", "problems": problems,
+                              "reason": f"only {len(m)} frame(s) have a closed-mouth reference at the same camera scale ({unmatched} left out)"})
+                continue
+            order = np.argsort(m)
             r = _pearson(m, v)
             third = max(2, len(m) // 3)
             contrast = float(np.mean([v[i] for i in order[-third:]]) - np.mean([v[i] for i in order[:third]]))
@@ -344,12 +362,41 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
             if contrast < MOUTH_CONTRAST_MIN:
                 problems.append(f"rendered open/closed mouth contrast {contrast:.2f} < {MOUTH_CONTRAST_MIN} grey levels")
             lines.append({**base, "status": "FAIL" if problems else "PASS", "samples": len(usable), "r": round(r, 3), "contrast": round(contrast, 2),
-                          "mieng_spread": round(spread, 3), "cue_dom_link": cue_link, "roi_px": [int(ww), int(hh)], "problems": problems})
+                          "mieng_spread": round(spread, 3), "cue_dom_link": cue_link, "scale_unmatched": unmatched, "series": {"t": [round(k / exp.fps, 3) for k in ts], "mieng": [round(x, 3) for x in m],
+                                     "chum": [round(float((c.get("pose") or {}).get("chum", 0)), 3) for _, c in usable],
+                                     "cuoi": [round(float((c.get("pose") or {}).get("cuoi", 0)), 3) for _, c in usable],
+                                     "v": [round(x, 3) for x in v], "face_w": [round(float(c["face"][2]), 1) if c.get("face") else None for _, c in usable]}, "roi_px": [int(ww), int(hh)], "problems": problems})
     statuses = [x["status"] for x in lines]
     if not lines:
         return {"status": "NOT_APPLICABLE", "reason": "no spoken lines", "lines": []}
     status = "FAIL" if "FAIL" in statuses else ("UNVERIFIED" if "UNVERIFIED" in statuses else ("PASS" if "PASS" in statuses else "NOT_APPLICABLE"))
     return {"status": status, "lines": lines, "thresholds": {"r_min": MOUTH_R_MIN, "contrast_min": MOUTH_CONTRAST_MIN, "min_roi_px": MIN_ROI_PX}}
+
+
+STILL_EPS = 3.0       # pose change below this between two samples: the composition holds the rig still (idle drift)
+
+
+def _ranks(x: np.ndarray) -> np.ndarray:
+    order = np.argsort(x, kind="mergesort")
+    r = np.empty(len(x))
+    r[order] = np.arange(len(x))
+    for v in np.unique(x):                      # average ranks for ties
+        m = x == v
+        r[m] = r[m].mean()
+    return r
+
+
+def motion_stats(pairs: list[dict]) -> dict:
+    """Statistics of one rig's (pose change, rendered change) sample pairs (A5 / NEW-A5-02)."""
+    dom = np.array([p["dom"] for p in pairs], float)
+    ren = np.array([p["rendered"] for p in pairs], float)
+    moved, still = ren[dom >= POSE_EPS], ren[dom < STILL_EPS]
+    rho = None
+    if len(pairs) >= 4 and dom.std() > 0 and ren.std() > 0:
+        rho = round(float(np.corrcoef(_ranks(dom), _ranks(ren))[0, 1]), 3)
+    return {"a4_peak": round(float(moved.max()), 3) if moved.size else None, "a4_mean": round(float(moved.mean()), 3) if moved.size else None,
+            "rho": rho, "contrast": round(float(np.median(moved) - np.median(still)), 3) if moved.size and still.size else None,
+            "moved": int(moved.size), "still": int(still.size), "pairs": len(pairs)}
 
 
 def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
@@ -384,18 +431,22 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                 continue
             moved = [p["rendered"] for p in pairs if p["dom"] >= POSE_EPS]          # pairs the composition moves this rig in
             peak, mean = float(max(moved)), float(np.mean(moved))
-            ok = peak >= MOTION_PEAK_MIN and mean >= MOTION_MEAN_MIN
+            stats = motion_stats(pairs)
+            follows = stats["rho"] is not None and len(pairs) >= MOTION_RHO_PAIRS and stats["rho"] >= MOTION_RHO_MIN
+            ok = peak >= MOTION_PEAK_MIN and (mean >= MOTION_MEAN_MIN or follows)
             chars.append({"host": host, "status": "PASS" if ok else "FAIL", "moved_pairs": len(moved), "rendered_peak": round(peak, 3),
                           "rendered_mean": round(mean, 3), "rendered_median": round(float(np.median(moved)), 3),
+                          "rho": stats["rho"], "contrast": stats["contrast"], "pairs": pairs,
                           **({} if ok else {"problems": [f"{host!r} moves in the composition but the rendered body barely changes "
-                                                         f"(peak {peak:.2f} < {MOTION_PEAK_MIN} or mean {mean:.2f} < {MOTION_MEAN_MIN} grey levels "
+                                                         f"(peak {peak:.2f} < {MOTION_PEAK_MIN}, or mean {mean:.2f} < {MOTION_MEAN_MIN} grey levels and rank correlation "
+                                                         f"with the pose {stats['rho']} < {MOTION_RHO_MIN} "
                                                          f"over {len(moved)} pairs)"]})})
         st = [c["status"] for c in chars]
         status = "FAIL" if "FAIL" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE")
         scenes.append({"scene": sc.id, "status": status, "characters": chars, **({"reason": "intentionally static shot"} if status == "NOT_APPLICABLE" else {})})
     st = [s["status"] for s in scenes]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
-    return {"status": status, "scenes": scenes, "thresholds": {"peak_min": MOTION_PEAK_MIN, "mean_min": MOTION_MEAN_MIN, "pose_eps": POSE_EPS, "align_px": ALIGN_PX}}
+    return {"status": status, "scenes": scenes, "thresholds": {"peak_min": MOTION_PEAK_MIN, "mean_min": MOTION_MEAN_MIN, "rho_min": MOTION_RHO_MIN, "rho_pairs": MOTION_RHO_PAIRS, "pose_eps": POSE_EPS, "align_px": ALIGN_PX}}
 
 
 def check_continuity(exp, probes, probe_errors) -> dict:

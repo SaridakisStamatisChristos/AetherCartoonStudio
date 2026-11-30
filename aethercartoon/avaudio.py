@@ -34,6 +34,10 @@ GAIN_TOL_DB = 3.0
 RESID_MAX_DBFS = -50.0       # absolute floor (expected silence)
 RESID_SNR_DB = 25.0          # under dialogue: residual must be this far below the expected level (codec noise scales with it)
 RESID_WIN_S = 0.25
+# A5 / NEW-A5-05: the render chain attenuates 5-8 kHz by a content-dependent amount (measured: residual of correct films
+# is 80-96 % in 5-8 kHz with band SNR down to 2-4 dB, while 0-5 kHz SNR is 32-50 dB). The mix residual is therefore
+# measured on 0-RESID_BAND_HZ (film and expected filtered identically). Audio added only above it is not detected here.
+RESID_BAND_HZ = 5000.0
 
 
 def decode(path: Path, sr: int = SR) -> np.ndarray:
@@ -86,6 +90,15 @@ def expected_track(exp, clips: dict[str, np.ndarray], sr: int = SR) -> np.ndarra
         seg = track[: max(0, total - a)]
         out[a:a + seg.size] += seg
     return out
+
+
+def lowpass(x: np.ndarray, sr: int, hz: float) -> np.ndarray:
+    """Zero-phase brick-wall low-pass (FFT); the same filter is applied to the film and to the expected track."""
+    if x.size == 0:
+        return x
+    X = np.fft.rfft(x)
+    X[np.fft.rfftfreq(x.size, 1.0 / sr) > hz] = 0
+    return np.fft.irfft(X, x.size)
 
 
 def best_ncc(y: np.ndarray, x: np.ndarray, start: int, search: int) -> tuple[float, int]:
@@ -156,7 +169,9 @@ def check_dialogue(exp, film_pcm: np.ndarray, clips: dict[str, np.ndarray], sr: 
         if missing:
             dialogue["missing_sources"] = missing
 
-    resid = y - gain * ref
+    yb, refb = lowpass(y, sr, RESID_BAND_HZ), lowpass(ref, sr, RESID_BAND_HZ)
+    resid = yb - gain * refb
+    ref = refb
     w = int(round(RESID_WIN_S * sr))
     hop = max(1, w // 2)
     bad, worst = [], (-120.0, 0.0, RESID_MAX_DBFS)
@@ -185,5 +200,5 @@ def check_dialogue(exp, film_pcm: np.ndarray, clips: dict[str, np.ndarray], sr: 
         mix = {"status": "FAIL" if problems else "PASS", "problems": problems, "worst_residual_dbfs": worst[0], "worst_at_s": round(worst[1], 3),
                "worst_margin_db": round(worst[2] - worst[0], 1), "min_dialogue_snr_db": None if min_snr is None else round(min_snr, 1),
                "windows_over": bad[:10], "dialogue_gain": round(gain, 4), "expected_silence": not exp.lines,
-               "threshold": {"floor_dbfs": RESID_MAX_DBFS, "snr_db": RESID_SNR_DB}, "window_s": RESID_WIN_S}
+               "threshold": {"floor_dbfs": RESID_MAX_DBFS, "snr_db": RESID_SNR_DB}, "window_s": RESID_WIN_S, "band_hz": [0, RESID_BAND_HZ]}
     return dialogue, mix

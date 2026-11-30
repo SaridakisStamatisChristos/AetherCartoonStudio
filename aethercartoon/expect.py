@@ -91,6 +91,9 @@ class Expected:
     library: dict
     problems: list[str] = field(default_factory=list)
     facts: list[dict] = field(default_factory=list)
+    schema: int = 3
+    lipsync_requested: str = "auto"    # re-derived from the screenplay + recorded overrides (A5)
+    lipsync_record: dict | None = None # the manifest's claim (schema >= 4), checked by verify._check_cues
 
     @property
     def duration(self) -> float:
@@ -253,4 +256,5 @@ def build(gen: Path, mf: dict) -> Expected:
     if plan.transition and len(scenes) > 1 and blend_frames * 2 >= min(s.frames for s in scenes):
         problems.append(f"transition of {blend_frames} frames is too long for the shortest scene")
     return Expected(fps, plan.width, plan.height, plan.canvas, plan.transition_duration if plan.transition else 0.0, blend_frames, blend_exact,
-                    total, scenes, plan.subtitles, plan.poster, plan.library, problems)
+                    total, scenes, plan.subtitles, plan.poster, plan.library, problems, schema=mf.get("schema", 1),
+                    lipsync_requested=plan.lipsync, lipsync_record=mf.get("lipsync"))

@@ -1,12 +1,13 @@
 """Command line: python -m aethercartoon <command>  (or .\\aether.ps1 <command> on Windows).
 
-  produce  SCREENPLAY [--width W --height H --fps N --quality Q --out DIR --force --offline --dry-run --no-verify]
+  produce  SCREENPLAY [--width W --height H --fps N --quality Q --lipsync B --out DIR --force --offline --dry-run --no-verify]
   batch    PATH...    produce every *.screenplay.json given (files or folders); continue past failures
   verify   OUT_DIR    re-run the acceptance checks on a produced film
   tts      --text T --voice V --out F.wav [--speed S --lang L]
   voices   list Kokoro voices
   cast     list the character library
   doctor   check tools, pins, models and the npm cache (with --offline: what an offline run needs)
+  install-rhubarb [--from-zip F]  provision the pinned Rhubarb Lip Sync (optional; checksum-verified, explicit)
 
 No command calls an LLM or a paid/cloud service.
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import AetherError, Settings
+from .screenplay import LIPSYNC_BACKENDS
 from .util import sha256_file
 
 
@@ -38,7 +40,8 @@ def cmd_produce(a) -> int:
     from .pipeline import Producer
 
     s = _settings(a)
-    plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality})
+    plan = screenplay.load(a.screenplay, s, {"width": a.width, "height": a.height, "fps": a.fps, "quality": a.quality,
+                                                    "lipsync": a.lipsync})
     # Verification runs inside produce, on the private candidate, BEFORE anything is published (A3 / INV-04).
     manifest = Producer(s, force=a.force, dry_run=a.dry_run, mode="dev" if a.dev else "strict",
                         verify=not a.no_verify).produce(plan, Path(a.out) if a.out else None)
@@ -172,6 +175,13 @@ def cmd_doctor(a) -> int:
         row("kokoro-onnx", True, f"onnxruntime {onnxruntime.__version__}, providers {onnxruntime.get_available_providers()}")
     except ImportError as exc:
         row("kokoro-onnx", False, f"{exc} (run install.ps1)")
+    from . import lipsync
+
+    ident = lipsync.identify(s)
+    sel = lipsync.select("auto", ident)
+    rh_detail = (f"{ident['version'] or '?'} via {ident['origin']}, " + ("pinned build verified" if ident["pinned"] else ident["problem"])) if ident         else ("not installed (optional): aether install-rhubarb" if lipsync.platform_tag() else "no pinned build for this platform (optional)")
+    row("rhubarb (optional)", bool(ident and ident["pinned"]), rh_detail, required=False)
+    row("  lipsync auto ->", True, sel.selected + (f" (fallback: {sel.fallback})" if sel.fallback else ""), required=False)
     env = s.env()
     hf = subprocess.run([s.npx(), "--yes", f"hyperframes@{s.hyperframes_version}", "--version"], capture_output=True, text=True, env=env, timeout=300) \
         if shutil.which("npx.cmd" if sys.platform == "win32" else "npx") else None
@@ -180,6 +190,13 @@ def cmd_doctor(a) -> int:
         ("not in the npm cache: run install.ps1 online first" if s.offline else ((hf.stderr if hf else "npx missing").strip()[-200:])))
     print(f"AetherCartoon Studio {__version__} doctor{' (offline)' if s.offline else ''}\n" + "\n".join(rows))
     return 0 if ok else 1
+
+
+def cmd_install_rhubarb(a) -> int:
+    from . import lipsync
+
+    lipsync.install(_settings(a), Path(a.from_zip) if a.from_zip else None)
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -193,6 +210,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--height", type=int)
         p.add_argument("--fps", type=int)
         p.add_argument("--quality", choices=["draft", "looks", "standard", "high", "delivery"])
+        p.add_argument("--lipsync", choices=list(LIPSYNC_BACKENDS),
+                       help="mouth-cue backend (default: the screenplay's output.lipsync, else auto = pinned Rhubarb if installed, "
+                            "otherwise spectral; the choice and any fallback are recorded). rhubarb: fail if it is missing")
         p.add_argument("--force", action="store_true", help="read no cache at any stage (speech, compile, render, normalize, film); publish fresh validated results")
         p.add_argument("--dev", action="store_true", help="allow an unpinned/dirty character-skill-build; output is marked not release-qualified")
         p.add_argument("--asset-root", action="append", metavar="DIR", help="extra trusted folder for screenplay images (repeatable)")
@@ -238,6 +258,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.add_argument("--quick", action="store_true", help="skip model hashing")
     p.set_defaults(fn=cmd_doctor)
+
+    p = sub.add_parser("install-rhubarb", help="provision the pinned Rhubarb Lip Sync build (optional; explicit online step)")
+    p.add_argument("--from-zip", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
+    p.set_defaults(fn=cmd_install_rhubarb)
     return ap
 
 

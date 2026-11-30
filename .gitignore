@@ -17,3 +17,4 @@ reports/hf-check-*/
 __pycache__/
 .pytest_cache/
 *.code-workspace
+tools/rhubarb/

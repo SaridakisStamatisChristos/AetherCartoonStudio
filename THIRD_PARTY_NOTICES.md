@@ -20,6 +20,7 @@ bundling any component.
 | soundfile | 0.14.0 | BSD-3-Clause | WAV I/O. |
 | numpy | 2.4.6 | BSD-3-Clause (and bundled permissive licenses) | Audio arrays. |
 | FFmpeg (Gyan.FFmpeg "full" build via winget) | 9.1 | GPL-3.0 (full build) | Normalization, transitions, assembly, probing. Invoked as an external program. |
+| Rhubarb Lip Sync (DanielSWolf/rhubarb-lip-sync), optional | 1.14.0, archive and runtime SHA-256 in `aether.lock.json` | MIT; bundles Boost (BSL-1.0), CMU PocketSphinx / sphinxbase and the US-English acoustic model (BSD-2-style), Flite (BSD-like), fmt / GSL / TCLAP / Sound Change Applier (MIT/BSD). Full texts: `LICENSE.md` in the archive, kept next to the executable | Phoneme-based mouth cues, run by character-skill-build `tools/cues.py`. Provisioned only by `aether install-rhubarb` into `tools/rhubarb/` (git-ignored), never during production. |
 | Google Chrome | installed by the user | Google Chrome Terms of Service | Headless rendering engine for scene timing and HyperFrames capture. |
 
 **Using vs. distributing the GPL components.** phonemizer, espeak-ng and the full FFmpeg build are

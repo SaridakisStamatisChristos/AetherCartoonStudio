@@ -12,6 +12,7 @@ You are the implementation agent for the existing AetherCartoonStudio repository
 
 ## Working method
 
+0. If the user only says "continue development" (or similar), follow the "Resuming in a new session" section of `docs/campaign-a/STATE.md` and start at its `next_action`.
 1. On entry read `docs/CAMPAIGN-A.md`, the active state checkpoint if present, Git status and only files needed for the next gate. Validate previous evidence against actual HEAD, dependency hashes and test environment. Preserve existing user changes; if overlap makes safe work impossible, stop that operation and report the exact conflict.
 2. Before fixing a defect, write a minimal failing regression or a runnable reproducer. Preserve the observed failure in the milestone evidence. If it cannot be reproduced, classify it as a static finding or hypothesis, not a proven failure. Never fabricate logs or test results.
 3. Implement the smallest coherent repair, exercise normal/edge/negative cases, then run the relevant existing tests and required milestone gates. Separate implementation from verification: use an oracle independent of the code under test, and where possible a fresh process, checkout, or reviewer. Never count multiple analyses of one run as independent replication.
