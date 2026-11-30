@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: main   # A5 merged (PR #5); next milestone A6 starts on a new branch campaign-a/a6-offline-provisioning from main
-head: (main after the PR #5 merge; reconcile with git on resume)
+branch: campaign-a/a6-offline-provisioning   # from main 50b24c7 (main CI 46397761635: 4/4 success)
+head: (A6 branch; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A5   # PRs #1-#5 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7 are ancestors of main)
-active_milestone: A6
+active_milestone: A6   # implementation complete, G6 PASS; PR awaiting owner merge decision
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -71,13 +71,25 @@ findings:
   NEW-A5-02: {state: reproduced+repaired, note: "A4 motion mean diluted by small-gesture pairs", regression: test_a5_lipsync_backends, evidence/A5-motion-calibrate.py}
   NEW-A5-03: {state: reproduced+repaired, note: "mouth reference at another camera scale during a fast push", regression: A4-calibrate hold:a-day-out-rh}
   NEW-A5-05: {state: reproduced+repaired, note: "audio_mix flaked on correct films: render chain attenuates 5-8 kHz content-dependently; residual now on 0-5 kHz", regression: E2E (2 CI runs), evidence section 9}
-  NEW-A5-06: {state: found, open, owner: A6/A7, note: "Kokoro speech not bit-identical across processes (CPU); films not byte-reproducible across runs"}
-  NEW-A5-07: {state: open risk, owner: A6, note: "ubuntu CI apt FFmpeg 6.1.1: audio_mix margin 2.0-3.7 dB on a5-phonemes long line (windows 15-22 dB); pin FFmpeg"}
+  NEW-A5-06: {state: reproduced+repaired (c0b3090), note: "11 random ops in the Kokoro graph; seeded fresh session per synthesis; Linux offline vs online films byte-identical", regression: test_speech_is_independent_of_order_and_process, test_real_kokoro_speech_is_reproducible_across_processes_and_order}
+  NEW-A5-07: {state: cause found + repaired (e90069b), note: "audio_mix margin 2-4 dB on FFmpeg < 9.1 (apt 6.1.1, 9.0.2), 20.8 dB on 9.1 with identical speech; FFmpeg 9.1 pinned both OS, min 9.1; component inside 9.1 not isolated", evidence: A6 section 6}
   NEW-A5-04: {state: kept as true detection, note: "spectral 'Yes!' cues phi 0.32", regression: E2E allows only that line/reason}
-  AC-10/15/20: {state: static, owner: per CAMPAIGN-A table}
+  G6:
+    status: PASS                 # CI 46423091834 on e90069b: 6/6 jobs; unit 306 (0 fail) both OS, real E2E 6/6 both OS, enforced offline isolation 1/1 (ubuntu), Windows monitoring 1/1
+    tested_revision: e90069b
+    platform_boundary: "Linux x86-64 enforced (network namespace, loopback only); Windows UNVERIFIED (monitoring only)"
+    evidence: docs/campaign-a/evidence/A6-offline-provisioning-20261130.md
+    limitation: Windows offline enforcement needs an owner decision; chrome-headless-shell pinned TOFU; static audit cannot see run-time URLs
+  AC-10: {state: reproduced+repaired (fd0c4cb), note: "proxy env let DNS/TCP/UDP/HTTPS/Node fetch out; Linux netns boundary + intentional probe with positive control", regression: tests/test_offline_isolation.py (CI job offline)}
+  AC-11: {state: repaired (9a52338, 83f7cca, e90069b), note: "locked HyperFrames graph (npm ci, sha512), pinned chrome-headless-shell, no npx; pinned FFmpeg", regression: tests/test_renderer.py, tests/test_ffmpeg_tool.py}
+  AC-20: {state: scoped, note: "character-skill-build studio/index.html loads GSAP from cdnjs + Google Fonts; authoring UIs excluded from offline certification (docs/OFFLINE.md)"}
+  NEW-A6-01: {state: reproduced+repaired (fd0c4cb), note: "offline_probe.ps1 always exited 1 on PS 5.1 (null ExitCode); -Out collided with $out"}
+  NEW-A6-02: {state: reproduced(CI)+repaired (5577c8d), note: "chrome-headless-shell writes debug.log next to its exe on Windows -> strict drift", regression: test_chrome_runtime_log_is_not_drift_but_other_files_are}
+  NEW-A6-03: {state: open, low, note: "install.ps1 Refresh-Path makes CI use the image Node (22.23.5) instead of setup-node 22.17.0; Node actually used is recorded"}
+  AC-15: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: Start A6 (docs/CAMPAIGN-A.md section A6, gate G6) on a new branch campaign-a/a6-offline-provisioning from main. First reproduce: AC-10 (TCP polling/proxy vars do not enforce isolation), AC-11 remainder (npm transitive lock for HyperFrames; Linux FFmpeg unpinned = NEW-A5-07), AC-20 (Studio CDN-dependent), NEW-A5-06 (Kokoro not deterministic across processes). Pending owner item (non-blocking): short human review of a5-phonemes rhubarb vs spectral.
+next_action: A6 PR (campaign-a/a6-offline-provisioning, tested e90069b) awaits the owner's merge decision. On merge, start A7 (docs/CAMPAIGN-A.md section A7, gate G7: CPU performance and bounded resources) on a new branch from main. Owner decisions pending (non-blocking): Windows offline enforcement method (VM / adapter / scoped firewall rules), six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral. A7 candidates noted: NEW-A6-03 (install.ps1 Node PATH), hardware-GPU capture auto-selected by HyperFrames locally (determinism).
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A5 are merge commits on main; revert merge commits individually (#5, #4, #3, #2, #1) if needed. No user files or forks modified."
 ```
