@@ -28,7 +28,7 @@ def _fake_install(root: Path, s: Settings) -> Path:
     rec = {"stamp_version": renderer.STAMP_VERSION, "version": VERSION, "lock_sha256": renderer.lock_sha256(s),
            "cli_tree": renderer.tree_digest(d / "node_modules"),
            "browser": {"version": "152.0.7977.30", "path": exe.relative_to(d).as_posix(), "root": broot.relative_to(d).as_posix(),
-                       "tree": renderer.tree_digest(broot)}}
+                       "tree": renderer.tree_digest(broot), "files": renderer.tree_files(broot)}}
     (d / renderer.STAMP).write_text(json.dumps(rec))
     return d
 
@@ -95,6 +95,17 @@ def test_drift_is_detected(rt, damage, monkeypatch):
         p.check()
 
 
+def test_chrome_runtime_log_is_not_drift_but_other_files_are(rt):
+    """windows-2022 CI: chrome-headless-shell wrote debug.log next to its executable after provisioning."""
+    s, d = rt
+    broot = d / json.loads((d / renderer.STAMP).read_text())["browser"]["root"]
+    (broot / "sub" / "debug.log").write_text("[1130/114900.123:ERROR:...]")
+    assert renderer.identity(s, full=True)["ok"]
+    (broot / "sub" / "evil.dll").write_bytes(b"x")
+    ident = renderer.identity(s, full=True)
+    assert not ident["ok"] and "added: ['sub/evil.dll']" in ident["problem"]
+
+
 def test_render_env_pins_browser_and_private_cache(rt, tmp_path):
     s, d = rt
     env = renderer.render_env(s, {"PRODUCER_HEADLESS_SHELL_PATH": "/somewhere/else", "PATH": "x"}, tmp_path / "hfc")
@@ -102,6 +113,7 @@ def test_render_env_pins_browser_and_private_cache(rt, tmp_path):
     assert env["HYPERFRAMES_BROWSER_PATH"] == str(d / stamp["browser"]["path"])
     assert env["HYPERFRAMES_CACHE_DIR"] == str(tmp_path / "hfc") and "PRODUCER_HEADLESS_SHELL_PATH" not in env
     assert env["HYPERFRAMES_NO_TELEMETRY"] == "1"
+    assert Path(env["CHROME_LOG_FILE"]).parent == tmp_path / "hfc"
 
 
 def test_missing_runtime_never_falls_back_to_npx(tmp_path, monkeypatch):

@@ -51,9 +51,15 @@ def install_dir(s: Settings) -> Path:
     return Path(override) if override else s.root / "tools" / "hyperframes" / s.hyperframes_version
 
 
-def tree_files(root: Path) -> dict:
-    """{relative POSIX path: SHA-256} of every regular file under root."""
-    return {p.relative_to(root).as_posix(): sha256_file(p) for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink()}
+# Files Chrome itself writes next to its executable at run time (Windows: debug.log, its default log location).
+# Never loaded as code; observed on windows-2022 CI. Only these exact names are left out of the browser digest.
+BROWSER_RUNTIME_FILES = frozenset({"debug.log"})
+
+
+def tree_files(root: Path, ignore_names: frozenset = frozenset()) -> dict:
+    """{relative POSIX path: SHA-256} of every regular file under root (except files named in ignore_names)."""
+    return {p.relative_to(root).as_posix(): sha256_file(p) for p in sorted(root.rglob("*"))
+            if p.is_file() and not p.is_symlink() and p.name not in ignore_names}
 
 
 def tree_digest(root: Path, files: dict | None = None) -> dict:
@@ -155,7 +161,7 @@ def identity(s: Settings, *, full: bool = True) -> dict:
             problems.append(f"installed CLI tree changed since provisioning (digest {cli['sha256'][:12]} != {rec['cli_tree']['sha256'][:12]}; "
                             f"{tree_diff(rec.get('cli_files', {}), cli_files)})")
         broot = d / rec["browser"]["root"]
-        br_files = tree_files(broot)
+        br_files = tree_files(broot, BROWSER_RUNTIME_FILES)
         br = tree_digest(broot, br_files)
         if br["sha256"] != rec["browser"]["tree"]["sha256"]:
             problems.append(f"provisioned browser changed since provisioning (digest {br['sha256'][:12]} != {rec['browser']['tree']['sha256'][:12]}; "
@@ -187,7 +193,8 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
         raise AetherError(f"HyperFrames runtime not installed at {d}: run `aether install-renderer`")
     env = dict(base)
     env.update(HYPERFRAMES_BROWSER_PATH=str(d / rec["browser"]["path"]), HYPERFRAMES_CACHE_DIR=str(cache_dir),
-               HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1")
+               HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1",
+               CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"))   # keep Chrome's log out of the provisioned tree
     env.pop("PRODUCER_HEADLESS_SHELL_PATH", None)
     return env
 
@@ -249,7 +256,7 @@ def install(s: Settings, *, offline: bool = False, force: bool = False, log=prin
         while broot.parent.name != "chrome-headless-shell":
             broot = broot.parent
         cli_files = tree_files(stage / "node_modules")
-        br_files = tree_files(broot)
+        br_files = tree_files(broot, BROWSER_RUNTIME_FILES)
         rec = {
             "stamp_version": STAMP_VERSION, "version": s.hyperframes_version, "lock_sha256": lock_sha256(s),
             "cli_tree": tree_digest(stage / "node_modules", cli_files), "cli_files": cli_files,
