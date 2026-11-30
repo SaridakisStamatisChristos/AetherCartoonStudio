@@ -114,6 +114,16 @@ def test_render_env_pins_browser_and_private_cache(rt, tmp_path):
     assert env["HYPERFRAMES_CACHE_DIR"] == str(tmp_path / "hfc") and "PRODUCER_HEADLESS_SHELL_PATH" not in env
     assert env["HYPERFRAMES_NO_TELEMETRY"] == "1"
     assert Path(env["CHROME_LOG_FILE"]).parent == tmp_path / "hfc"
+    assert env["PRODUCER_BROWSER_GPU_MODE"] == "software"          # A7: reproducible capture is the default
+
+
+def test_gpu_mode_is_opt_in_and_validated(rt, tmp_path):
+    s, _ = rt
+    assert renderer.render_env(s, {"PRODUCER_BROWSER_GPU_MODE": "hardware"}, tmp_path / "h")["PRODUCER_BROWSER_GPU_MODE"] == "hardware"
+    assert renderer.gpu_mode({"PRODUCER_BROWSER_GPU_MODE": " Auto "}) == "auto"
+    assert renderer.gpu_mode({"PRODUCER_BROWSER_GPU_MODE": ""}) == "software"
+    with pytest.raises(AetherError, match="PRODUCER_BROWSER_GPU_MODE"):
+        renderer.gpu_mode({"PRODUCER_BROWSER_GPU_MODE": "metal"})
 
 
 def test_missing_runtime_never_falls_back_to_npx(tmp_path, monkeypatch):

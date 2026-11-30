@@ -185,8 +185,24 @@ def command(s: Settings) -> list[str]:
     return [_node(), str(entry)]
 
 
+# A7: browser capture mode. HyperFrames' default ("auto") probes for a GPU and uses it when found. On a Windows laptop
+# with an AMD iGPU, two GPU renders of byte-identical compositions differed in 18-22% of frames (max |d| 61 of 255),
+# enough to move borderline A5 mouth measurements; software (SwiftShader) capture gave bit-identical renders run to
+# run (reports: A7 evidence, determinism). The qualified default is therefore software; PRODUCER_BROWSER_GPU_MODE=
+# hardware|auto opts into the GPU (faster on CPU time, not reproducible). The mode is part of the render cache key.
+GPU_MODES = ("software", "hardware", "auto")
+DEFAULT_GPU_MODE = "software"
+
+
+def gpu_mode(base: dict) -> str:
+    mode = (base.get("PRODUCER_BROWSER_GPU_MODE") or DEFAULT_GPU_MODE).strip().lower()
+    if mode not in GPU_MODES:
+        raise AetherError(f"PRODUCER_BROWSER_GPU_MODE={mode!r}: must be one of {GPU_MODES}")
+    return mode
+
+
 def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
-    """Environment for one render: the provisioned browser, a private disposable CLI cache."""
+    """Environment for one render: the provisioned browser, a private disposable CLI cache, the capture GPU mode."""
     d = install_dir(s)
     rec = read_stamp(d)
     if rec is None:
@@ -194,7 +210,8 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
     env = dict(base)
     env.update(HYPERFRAMES_BROWSER_PATH=str(d / rec["browser"]["path"]), HYPERFRAMES_CACHE_DIR=str(cache_dir),
                HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1",
-               CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"))   # keep Chrome's log out of the provisioned tree
+               CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"),   # keep Chrome's log out of the provisioned tree
+               PRODUCER_BROWSER_GPU_MODE=gpu_mode(base))
     env.pop("PRODUCER_HEADLESS_SHELL_PATH", None)
     return env
 

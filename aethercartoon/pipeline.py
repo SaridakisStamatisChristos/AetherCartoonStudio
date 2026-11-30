@@ -45,7 +45,7 @@ from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
 from .util import ffprobe, read_json, run, sha256_file, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 4, "render": 3, "normalize": 5, "film": 3}   # normalize 4: NEW-A4-03, 5: NEW-A7-01; compile 4: explicit --cues (A5)
+STAGE_VERSION = {"compile": 4, "render": 4, "normalize": 5, "film": 3}   # normalize 4: NEW-A4-03, 5: NEW-A7-01; compile 4: explicit --cues (A5); render 4: software capture default (A7)
 STAMP = ".aether-compile.json"
 TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
 
@@ -367,7 +367,7 @@ class Producer:
 
     def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path, rec: dict | None = None, frames: int = 0):
         key = stable_hash({"v": STAGE_VERSION["render"], "compile": ckey, "fps": plan.fps, "quality": plan.quality,
-                           "canvas": list(plan.canvas), "deps": self.prov.render_inputs()})
+                           "canvas": list(plan.canvas), "gpu": renderer.gpu_mode(self.env), "deps": self.prov.render_inputs()})
         if self._cached(self.renders, key):
             log(f"    render cached ({key[:10]})")
             return key, self.renders.path(key), True
@@ -402,7 +402,7 @@ class Producer:
             finally:
                 if rec is not None:
                     rec["renderer"] = renderer_phases(phases, t_end=time.time())
-                    rec["gpu_mode_env"] = self.env.get("PRODUCER_BROWSER_GPU_MODE")
+                    rec["gpu_mode"] = renderer.gpu_mode(self.env)
                 if tmp.exists():
                     tmp.unlink()
                 shutil.rmtree(stage, ignore_errors=True)
