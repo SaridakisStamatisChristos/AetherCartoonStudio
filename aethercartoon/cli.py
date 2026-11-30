@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -25,7 +24,6 @@ from pathlib import Path
 from . import __version__
 from .config import AetherError, Settings
 from .screenplay import LIPSYNC_BACKENDS
-from .util import sha256_file
 
 
 def _settings(a) -> Settings:
@@ -135,67 +133,10 @@ def cmd_cast(a) -> int:
     return 0
 
 
-def _ver(cmd):
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-        return (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 and (p.stdout or p.stderr).strip() else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
 def cmd_doctor(a) -> int:
-    s = _settings(a)
-    rows, ok = [], True
+    from . import doctor
 
-    def row(name, good, detail, required=True):
-        nonlocal ok
-        ok &= good or not required
-        rows.append(f"  {'ok  ' if good else ('FAIL' if required else 'warn')} {name:<22} {detail}")
-
-    row("python", sys.version_info[:2] >= (3, 10), sys.version.split()[0])
-    for tool in ("ffmpeg", "ffprobe"):
-        v = _ver([tool, "-version"])
-        row(tool, bool(v), v or "not found: winget install --id Gyan.FFmpeg -e")
-    node = _ver(["node", "--version"])
-    row("node", bool(node), node or "not found: install Node.js 22+")
-    row("chrome", bool(s.chrome()), s.chrome() or "not found: install Google Chrome or set CHROME")
-    if sys.platform == "win32":
-        row("git sh", (Path(s.env()["PATH"].split(";")[-1]) / "sh.exe").is_file() or bool(shutil.which("sh")), "Git for Windows sh.exe (used by tools/chrome.sh)")
-    commit = s.char_commit()
-    row("character-skill-build", bool(commit), f"{s.char_root} @ {commit[:12] if commit else '-'}")
-    row("  pinned commit", commit == s.char_commit_pinned, f"lock {s.char_commit_pinned[:12]}", required=False)
-    for key in ("model", "voices"):
-        spec = s.lock["kokoro"][key]
-        p = s.models_dir / spec["file"]
-        good = p.is_file() and (a.quick or sha256_file(p) == spec["sha256"])
-        row(f"kokoro {key}", good, f"{p}{'' if a.quick else ' (sha256 verified)' if good else ' missing or hash mismatch: run install.ps1'}")
-    try:
-        import kokoro_onnx  # noqa: F401
-        import onnxruntime
-
-        row("kokoro-onnx", True, f"onnxruntime {onnxruntime.__version__}, providers {onnxruntime.get_available_providers()}")
-    except ImportError as exc:
-        row("kokoro-onnx", False, f"{exc} (run install.ps1)")
-    from . import lipsync
-
-    ident = lipsync.identify(s)
-    sel = lipsync.select("auto", ident)
-    rh_detail = (f"{ident['version'] or '?'} via {ident['origin']}, " + ("pinned build verified" if ident["pinned"] else ident["problem"])) if ident         else ("not installed (optional): aether install-rhubarb" if lipsync.platform_tag() else "no pinned build for this platform (optional)")
-    row("rhubarb (optional)", bool(ident and ident["pinned"]), rh_detail, required=False)
-    row("  lipsync auto ->", True, sel.selected + (f" (fallback: {sel.fallback})" if sel.fallback else ""), required=False)
-    from . import renderer
-
-    # Never installs or fetches anything (v0.1 ran `npx --yes`, which could download the CLI in the background).
-    rend = renderer.identity(s, full=not a.quick)
-    if rend["ok"]:
-        b = rend["browser"]
-        detail = (f"{rend['dir']} lock {rend['lock_sha256'][:12]}, CLI tree {rend['cli_tree']['sha256'][:12]}"
-                  f"{'' if a.quick else ' (re-hashed)'}, browser chrome-headless-shell {b['version']} {b['tree']['sha256'][:12]}")
-    else:
-        detail = rend["problem"]
-    row(f"hyperframes {s.hyperframes_version}", rend["ok"], detail)
-    print(f"AetherCartoon Studio {__version__} doctor{' (offline)' if s.offline else ''}\n" + "\n".join(rows))
-    return 0 if ok else 1
+    return doctor.main(_settings(a), quick=a.quick, dev=a.dev, json_path=a.json)
 
 
 def cmd_install_rhubarb(a) -> int:
@@ -267,9 +208,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("cast", help="list the character library").set_defaults(fn=cmd_cast)
 
-    p = sub.add_parser("doctor", help="check the installation")
+    p = sub.add_parser("doctor", help="verify the installation against aether.lock.json (never installs anything)")
     p.add_argument("--offline", action="store_true")
-    p.add_argument("--quick", action="store_true", help="skip model hashing")
+    p.add_argument("--quick", action="store_true", help="skip content hashing (models, renderer runtime)")
+    p.add_argument("--dev", action="store_true", help="report an unpinned/dirty character-skill-build or drifted runtime as warnings")
+    p.add_argument("--json", metavar="FILE", help="also write the dependency snapshot (toolchain/provenance report)")
     p.set_defaults(fn=cmd_doctor)
 
     p = sub.add_parser("install-rhubarb", help="provision the pinned Rhubarb Lip Sync build (optional; explicit online step)")

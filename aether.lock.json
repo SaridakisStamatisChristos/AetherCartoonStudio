@@ -33,7 +33,17 @@
       "bytes": 28214398
     }
   },
-  "tools": { "ffmpeg": "Gyan.FFmpeg (winget)", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" },
+  "tools": { "ffmpeg": "Gyan.FFmpeg (winget) / Ubuntu apt", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" },
+  "requirements": {
+    "python": "3.11",
+    "node_min": "22",
+    "ffmpeg": {
+      "min_version": "6.0",
+      "encoders": ["libx264", "aac", "pcm_f32le"],
+      "filters": ["scale", "fps", "format", "xfade", "acrossfade", "concat", "anullsrc", "select", "tile"],
+      "why": "exactly what pipeline.py (normalize/assemble) and the verifier invoke; -fps_mode needs >= 5.1"
+    }
+  },
   "rhubarb": {
     "version": "1.14.0",
     "source": "https://github.com/DanielSWolf/rhubarb-lip-sync",

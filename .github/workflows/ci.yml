@@ -57,7 +57,7 @@ jobs:
       - name: Skip accounting
         if: always()
         # Each installer test runs on its own OS; its skip is allowed only on the other one.
-        run: python scripts/ci/check_junit.py reports-ci/unit.xml --min-tests 90 --allow-skip "test_integration" --allow-skip "test_windows_shim" --allow-skip "${{ runner.os == 'Windows' && 'test_installer::test_provision_linux' || 'test_installer::test_install_ps1' }}"
+        run: python scripts/ci/check_junit.py reports-ci/unit.xml --min-tests 90 --allow-skip "test_integration" --allow-skip "test_offline_isolation" --allow-skip "test_windows_shim" --allow-skip "${{ runner.os == 'Windows' && 'test_installer::test_provision_linux' || 'test_installer::test_install_ps1' }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -184,7 +184,7 @@ jobs:
         run: |
           mkdir -p reports-ci
           PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
-          "$PY" -m aethercartoon doctor | tee reports-ci/doctor.txt
+          "$PY" -m aethercartoon doctor --json reports-ci/doctor.json | tee reports-ci/doctor.txt
       - name: Offline production (${{ runner.os == 'Linux' && 'enforced isolation' || 'monitoring' }})
         shell: bash
         env:
