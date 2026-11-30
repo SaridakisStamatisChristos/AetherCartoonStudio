@@ -2,13 +2,15 @@
 # Reproducible Linux (Ubuntu 22.04/24.04) provisioning for AetherCartoon Studio. Run from the repo root:
 #     bash scripts/provision-linux.sh            # needs: python3.11, node 22, git, curl, sudo apt (for ffmpeg)
 # Steps (each checked; fails on the first error): FFmpeg, character-skill-build at the pinned commit,
-# .venv with pinned requirements, Kokoro model + voices verified by SHA-256, pinned HyperFrames CLI in the npm cache.
+# .venv with pinned requirements, Kokoro model + voices verified by SHA-256, the locked HyperFrames runtime
+# (aether install-renderer: npm ci from packaging/hyperframes/package-lock.json + pinned chrome-headless-shell).
+# Works from a path with spaces or non-ASCII characters; stops at the first failing command (set -e).
 # Optional: AETHER_RHUBARB=1 also provisions the pinned Rhubarb Lip Sync (aether install-rhubarb, checksum-verified).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHAR_ROOT="${AETHER_CHAR_ROOT:-$HOME/character-skill-build}"
 PY="${PYTHON:-python3.11}"
-lock() { "$PY" -c "import json,sys; d=json.load(open('$ROOT/aether.lock.json')); print(eval(sys.argv[1], {}, {'d': d}))" "$1"; }
+lock() { "$PY" -c "import json,sys; d=json.load(open(sys.argv[2], encoding='utf-8')); print(eval(sys.argv[1], {}, {'d': d}))" "$1" "$ROOT/aether.lock.json"; }
 
 command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
 ffmpeg -version | head -1
@@ -38,6 +40,6 @@ for key in model voices; do
   echo "$file verified"
 done
 
-HYPERFRAMES_NO_TELEMETRY=1 npx --yes "hyperframes@$(lock "d['hyperframes_cli']")" --version
+HYPERFRAMES_NO_TELEMETRY=1 "$ROOT/.venv/bin/python" -m aethercartoon install-renderer
 if [ "${AETHER_RHUBARB:-0}" = "1" ]; then "$ROOT/.venv/bin/python" -m aethercartoon install-rhubarb; fi
 AETHER_CHAR_ROOT="$CHAR_ROOT" "$ROOT/.venv/bin/python" -m aethercartoon doctor

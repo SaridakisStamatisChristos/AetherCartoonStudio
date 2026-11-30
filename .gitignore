@@ -19,3 +19,4 @@ __pycache__/
 *.code-workspace
 tools/rhubarb/
 tools/hyperframes/
+reports/a6/
