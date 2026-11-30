@@ -5,7 +5,7 @@ Linux (the qualified platform): an OS boundary, a fresh network namespace with o
      from Node fetch) REACHES the network outside the boundary; otherwise the probe would prove nothing.
   2. the same probe inside the boundary: every external attempt is blocked (not merely timed out); loopback works.
   3. a real two-scene film from COLD caches (speech, compile, render, HyperFrames cache) is produced with --offline
-     inside the boundary and passes verify.
+     inside the boundary and passes verify; a WARM offline rerun inside it reuses every stage and gives the same film.
   4. an online cold reference of the same screenplay: speech WAVs and compiled compositions are byte-identical and the
      final film matches within the declared tolerances (audio PCM identical; video PSNR >= 40 dB min / 45 dB mean).
 Windows: no OS boundary is applied (that would need the owner's VM / adapter / firewall decision). The film is produced
@@ -123,6 +123,13 @@ def test_linux_offline_production_under_enforced_isolation(tmp_path):
     assert all(not any(sc["reused"].values()) for sc in off["scenes"]), "a stage was reused: not a cold run"
     report = verify_film(off_out, screenplay.load(FILM, s).library)
     assert report["pass"], {k: v for k, v in report["checks"].items() if not v["pass"]}
+
+    # Warm offline run in the same roots, still inside the boundary: every stage reused, same film.
+    _, warm, _ = _produce(tmp_path, "offline", offline=True, wrap=wrap)
+    assert warm["speech_stats"]["synthesized"] == 0 and warm["speech_stats"]["reused"] == stats["synthesized"], warm["speech_stats"]
+    assert all(all(sc["reused"].values()) for sc in warm["scenes"]), "warm offline run rebuilt a stage"
+    assert warm["output"]["sha256"] == off["output"]["sha256"], "warm offline film differs from the cold one"
+    assert warm["release_qualified"] is True
 
     ref_out, ref, _ = _produce(tmp_path, "online", offline=False, wrap=[])
     speech_off, speech_ref = _speech_digests(tmp_path, "offline"), _speech_digests(tmp_path, "online")
