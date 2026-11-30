@@ -44,7 +44,7 @@ from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
 from .util import ffprobe, read_json, run, sha256_file, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 4, "render": 3, "normalize": 4, "film": 3}   # normalize 4: NEW-A4-03; compile 4: explicit --cues (A5)
+STAGE_VERSION = {"compile": 4, "render": 3, "normalize": 5, "film": 3}   # normalize 4: NEW-A4-03, 5: NEW-A7-01; compile 4: explicit --cues (A5)
 STAMP = ".aether-compile.json"
 TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
 
@@ -58,12 +58,18 @@ def normalize_cmd(raw: Path, info: dict, width: int, height: int, fps: int, out:
     """FFmpeg command that scales/retimes a rendered scene to the film format, adding silence if it has no audio."""
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", raw]
     if not info["audio"]:
-        # Silence must outlast the video: '-shortest' then ends on the last video frame. (A '-t' rounded to
-        # milliseconds could round DOWN and cut the final frame of a dialogue-free scene: NEW-A4-03.)
+        # Silence of EXACTLY the video's length, counted in samples. NEW-A4-03: a '-t' rounded to milliseconds could cut
+        # the last frame. NEW-A7-01: '-shortest' cut the silence at an AAC packet boundary (1024 samples), so the part's
+        # audio was up to 21 ms shorter than its video and every later scene of the film played that much early.
+        frames = info["video"].get("frames") or round(Fraction(str(info["duration"])) * fps)
+        samples = frames * 48000 // fps if (frames * 48000) % fps == 0 else math.ceil(Fraction(frames * 48000, fps))
         pad = math.ceil(info["duration"] * 1000) / 1000 + 2 / fps
         cmd += ["-f", "lavfi", "-t", f"{pad:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+        vf = f"scale={width}:{height}:flags=lanczos,fps={fps},format=yuv420p"
+        return cmd + ["-map", "0:v", "-map", "1:a", "-vf", vf, "-af", f"atrim=end_sample={samples}", "-c:v", "libx264", "-crf", "18",
+                      "-preset", "medium", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-f", "mp4", out]
     vf = f"scale={width}:{height}:flags=lanczos,fps={fps},format=yuv420p"
-    return cmd + ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+    return cmd + ["-map", "0:v", "-map", "0:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
                   "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", out]
 
 

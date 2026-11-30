@@ -530,3 +530,22 @@ def test_normalize_keeps_last_frame_of_silent_scene(tmp_path):
     n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert int(n) == 53
+
+
+@pytest.mark.parametrize("frames,fps", [(276, 30), (53, 24), (864, 30), (1, 30)])
+def test_silent_part_audio_is_exactly_as_long_as_its_video(tmp_path, frames, fps):
+    """NEW-A7-01: '-shortest' cut the added silence at an AAC packet boundary (9.2 s scene -> 9.194667 s of audio), so
+    every scene after a dialogue-free scene played 5.33 ms early (cumulative; audio_mix FAIL on longform-5min)."""
+    raw = tmp_path / "raw.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=320x180:rate={fps}", "-frames:v", str(frames),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(raw)], check=True)
+    from aethercartoon.util import ffprobe
+
+    out = tmp_path / "part.mp4"
+    subprocess.run([str(c) for c in pipeline.normalize_cmd(raw, ffprobe(raw), 320, 180, fps, out)], check=True)
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                         capture_output=True, check=True).stdout
+    n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
+                        "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
+    assert int(n) == frames
+    assert len(pcm) // 2 == frames * 48000 // fps                       # decoded samples: exact, no packet rounding
