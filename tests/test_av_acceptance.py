@@ -552,4 +552,11 @@ def test_silent_part_audio_is_exactly_as_long_as_its_video(tmp_path, frames, fps
     n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert int(n) == frames
-    assert len(pcm) // 2 == frames * 48000 // fps                       # decoded samples: exact, no packet rounding
+    from aethercartoon import doctor
+
+    exact, got = frames * 48000 // fps, len(pcm) // 2
+    ver = doctor.parse_version(subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0])
+    if ver is not None and ver >= (9, 1):                               # production minimum (doctor): exact, no packet rounding
+        assert got == exact, (got, exact)
+    else:                                                               # older decoders keep AAC end padding (whole frames);
+        assert exact <= got < exact + 1024, (got, exact, ver)           # the defect made the audio SHORTER than the video

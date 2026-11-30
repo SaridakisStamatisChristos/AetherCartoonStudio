@@ -126,10 +126,3 @@ def test_voices_are_listed_without_loading_the_model(tmp_path, monkeypatch):
     eng = tts.SpeechEngine(Settings(models_dir=models, cache_dir=tmp_path / "cache"))
     assert eng.voices() == ["af_heart", "bm_george"] and eng._kokoro is None and kokoro_fake.FakeSession.built == 0
 
-
-@pytest.mark.skipif(not (Settings().voices_path.is_file() and Settings().model_path.is_file()), reason="Kokoro model not provisioned")
-def test_voice_index_equals_kokoro_get_voices():
-    from kokoro_onnx import Kokoro
-
-    s = Settings()
-    assert tts.SpeechEngine(s).voices() == sorted(Kokoro(str(s.model_path), str(s.voices_path)).get_voices())

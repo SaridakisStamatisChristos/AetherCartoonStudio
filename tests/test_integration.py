@@ -489,3 +489,16 @@ def test_a5_lipsync_backends(isolated):
                    for name, (g, m) in runs.items()}
         (Path(dest) / "a5-lipsync.json").write_text(json.dumps({"runs": summary, "negatives": results}, indent=1, default=str), encoding="utf-8")
     assert not missed, {k: results[k] for k in missed}
+
+
+def test_voice_index_equals_kokoro_get_voices():
+    """A7: SpeechEngine.voices() reads the voices archive without loading the ONNX model; it must list exactly what the
+    real kokoro_onnx session reports (needs the provisioned model, hence an integration test)."""
+    from kokoro_onnx import Kokoro
+
+    from aethercartoon import tts
+
+    s = Settings()
+    if not (s.voices_path.is_file() and s.model_path.is_file()):
+        (pytest.fail if REQUIRED else pytest.skip)("Kokoro model not provisioned")
+    assert tts.SpeechEngine(s).voices() == sorted(Kokoro(str(s.model_path), str(s.voices_path)).get_voices())
