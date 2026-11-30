@@ -8,7 +8,7 @@ head: (A7 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A6   # PRs #1-#6 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b are ancestors of main)
-active_milestone: A7   # implementation complete; PR + CI + owner merge decision pending
+active_milestone: A7   # G7 PASS (CI 46505872292); owner merge decision pending
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -88,11 +88,11 @@ findings:
   NEW-A6-02: {state: reproduced(CI)+repaired (5577c8d), note: "chrome-headless-shell writes debug.log next to its exe on Windows -> strict drift", regression: test_chrome_runtime_log_is_not_drift_but_other_files_are}
   NEW-A6-03: {state: open, low, note: "install.ps1 Refresh-Path makes CI use the image Node (22.23.5) instead of setup-node 22.17.0; Node actually used is recorded"}
   G7:
-    status: PENDING_CI           # implementation + local evidence complete; CI on the PR head and owner merge decision pending
-    tested_revision: (PR head; fill in after CI)
-    pr: (fill in)
+    status: PASS                 # CI 46505872292 on ea1d123: 6/6 jobs; unit 332 (0 fail) both OS, real E2E 7/7 (0 skips) both OS, offline enforced 1/1 (ubuntu), Windows monitoring 1/1
+    tested_revision: ea1d123     # first CI run 46504947184 on 3a92d0e failed: ubuntu apt FFmpeg < 9.1 keeps AAC end padding (test made version-aware); a model-dependent unit skip (moved to integration)
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/7 (base main; awaiting owner merge decision)
     evidence: docs/campaign-a/evidence/A7-cpu-performance-20261130.md; docs/PERFORMANCE.md
-    environment: local Windows 11, Ryzen 9 7845HX 12C/24T, 15.2 GB (3-7 GB free); unit 323 passed / 9 skipped
+    environment: local Windows 11, Ryzen 9 7845HX 12C/24T, 15.2 GB (3-7 GB free); unit 322 passed / 10 skipped locally
     limitation: benchmarks n=1 by owner decision; one machine; 2- and 5-minute fixtures FAIL lip-sync checks (see A8 brief); no claim for other machines
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
@@ -104,7 +104,7 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A7: push campaign-a/a7-cpu-performance, open the PR against main with the evidence, wait for CI on the exact head (unit both OS, e2e both OS, offline), record the result in G7, then STOP and ask the owner to merge. After the owner merges A7: start A8 per the 'A8 starting brief' below (owner priority: lip-sync first). Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral."
+next_action: "A7 is complete (G7 PASS on ea1d123, PR #7). Wait for the owner's explicit \"merge\" of PR #7 (re-check the PR's own CI first). After the merge: confirm main CI on the merge commit, then start A8 on campaign-a/a8-long-form per the 'A8 starting brief' below (owner priority: lip-sync first). Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commits individually (#6, #5, #4, #3, #2, #1) if needed. A7 is unmerged on its branch. No user files or forks modified."
 ```

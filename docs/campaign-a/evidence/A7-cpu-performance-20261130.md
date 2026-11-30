@@ -167,12 +167,17 @@ of the next milestone (STATE.md, "A8 starting brief").
 
 ## 9. Tests and commands
 
-- Unit: `.venv/Scripts/python.exe -m pytest -q` -> 323 passed, 9 skipped (local, `6f4ec68`). New in A7: test_perf.py,
+- Unit: `.venv/Scripts/python.exe -m pytest -q` -> 322 passed, 10 skipped (local, `ea1d123`; one model test moved to the integration suite). New in A7: test_perf.py,
   test_bench_fixtures.py, test_audio_bounded.py, test_bounded_crops.py (incl. Unicode paths: Greek, accents, CJK,
   spaces), voices-without-model and real-model tests, silent-part length, oversubscription grid, GPU mode and dedup
   defaults, far-lag message.
 - Benchmarks: `. .\scripts\env.ps1; python scripts\bench\bench.py produce <screenplay> --label L --repeats 1 [--keep]`.
-- CI on the PR head: see STATE.md G7.
+- CI (PR #7): run 46504947184 on `3a92d0e` failed at the unit stage: the ubuntu job's apt FFmpeg (< 9.1, below the
+  production minimum) keeps AAC end padding when decoding (+448..768 samples), and a real-model unit test skipped on
+  Windows. Fixed in `ea1d123` (exact length on FFmpeg >= 9.1, at least exact and < one AAC frame more on older ones;
+  the voice test moved to the integration suite). Run 46505872292 on `ea1d123`: 6/6 jobs success; unit 332 tests
+  (ubuntu 317 passed / 15 skipped, windows 322 / 10, 0 failed, skips allowed by the accounting step); real E2E 7/7,
+  0 skips, on windows-2022 and ubuntu-24.04; offline enforced (ubuntu) 1/1; Windows monitoring 1/1.
 
 ## 10. Gate G7 assessment
 
@@ -183,5 +188,6 @@ of the next milestone (STATE.md, "A8 starting brief").
 - Baseline and candidate benchmark report: this document (n=1 by owner decision; machine CPU and usable RAM recorded).
 - Speedup claims with equivalent workload: the 2-minute rows (identical film) and the a-day-out software runs; earlier
   rows compare GPU-captured, run-to-run-varying films and are reported, not claimed as like-for-like.
-- Independent validation: pending CI on the PR head (fresh machines, Linux + Windows, real E2E).
+- Independent validation: CI 46505872292 on `ea1d123` (fresh Linux and Windows runners, real cold+warm E2E incl. A4/A5
+  negative controls): all green. **G7: PASS** (pending the owner's merge decision).
 - Not claimed: performance on other machines, 10/30-minute production (A8).
