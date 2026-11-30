@@ -99,10 +99,13 @@ def test_render_workers_follow_hyperframes_rule_and_available_memory():
 
     hd, w = (1920, 1080), renderer.render_workers
     assert w(741, hd, 64000, cpus=24) == 6                       # HyperFrames' auto ceiling on 24 cores
-    assert w(741, hd, 4434, cpus=24) == 2                        # baseline laptop memory: (4434 - 1024) // 1400
+    assert w(741, hd, 4434, cpus=24) == 3                        # baseline laptop memory: (4434 - 1024 - 1200) // 700
+    assert w(741, hd, 3734, cpus=24) == 2 and w(741, hd, 3524, cpus=24) == 1   # A7 2-min run s02 (3734 MB): 1 worker under the old 1400 MB rule
+    assert w(741, hd, 3000, cpus=24) == 1                        # 2 workers would need 1024 + 1200 + 2 * 700 = 3624 MB
     assert w(741, hd, 900, cpus=24) == 1                         # memory wins over the 2-worker floor
     assert w(100, hd, 64000, cpus=24) == 3 and w(59, hd, 64000, cpus=24) == 1 and w(130, hd, 64000, cpus=4) == 2
-    assert w(741, (1280, 720), 4434, cpus=24) == 5               # smaller canvas, smaller browsers
+    assert w(741, (1280, 720), 4434, cpus=24) == 6               # smaller canvas, smaller browsers: (4434-1024-533)//311 = 9 -> HF max 6
+    assert w(741, (1280, 720), 2500, cpus=24) == 3
     assert w(741, hd, None, cpus=24) == 6                        # memory unknown: HyperFrames' rule only
     assert w(741, hd, 4434, "3") == 3 and w(741, hd, 4434, "auto") is None
     with pytest.raises(AetherError):

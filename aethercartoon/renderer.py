@@ -225,10 +225,16 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
 # process tree 7.9 GB, available RAM down to 33 MB, paging), and before every scene launches an extra browser for ~10 s
 # to "measure capture speed" -- unless the worker count is given explicitly. The engine therefore passes --workers N:
 # HyperFrames' own auto rule (0.9.52 computeWorkerSizing: min(cores-2, frames/30, 6), floor 2 from 120 frames, 1 below
-# 60 frames), additionally capped by the memory AVAILABLE at render start (WORKER_MB per 1080p worker, scaled by canvas
-# area, keeping RESERVE_MB free). AETHER_RENDER_WORKERS=N forces N; =auto leaves sizing (and calibration) to HyperFrames.
-# Worker count never changes the frames rendered (render keys ignore it; checked by the A7 benchmarks).
-WORKER_MB = 1400
+# 60 frames), additionally capped by the memory AVAILABLE at render start, keeping RESERVE_MB free. AETHER_RENDER_WORKERS=N
+# forces N; =auto leaves sizing (and calibration) to HyperFrames.
+# Memory model (A7, software capture, 1080p, measured process trees on the 15 GB laptop): a render costs a fixed BASE_MB
+# (Node + HyperFrames' x264 encoder, ~0.85 GB alone since it runs one thread per logical CPU) plus WORKER_MB per capture
+# browser: 2 workers 2.1-2.6 GB, 3 workers 3.1 GB, 5 and 7 workers >= 4.5 / 5.5 GB while still starting (stopped by the
+# sweep's 1 GB guard). The A7 first cut charged 1400 MB per worker with no base, which left 1 worker at 2.9-3.7 GB free.
+# Both terms scale with canvas area. Worker count never changes the frames rendered (software capture: identical films
+# with 2 and 3 workers, A7 evidence).
+BASE_MB = 1200
+WORKER_MB = 700
 RESERVE_MB = 1024
 MAX_WORKERS = 16
 HF_MIN_FRAMES_PER_WORKER, HF_SAFE_MAX, HF_MIN_PARALLEL_FRAMES = 30, 6, 120
@@ -237,8 +243,9 @@ HF_MIN_FRAMES_PER_WORKER, HF_SAFE_MAX, HF_MIN_PARALLEL_FRAMES = 30, 6, 120
 def memory_cap(canvas, available_mb: float | None) -> int | None:
     if available_mb is None:
         return None
-    per = max(400.0, WORKER_MB * canvas[0] * canvas[1] / (1920 * 1080))
-    return max(1, min(MAX_WORKERS, int((available_mb - RESERVE_MB) // per)))
+    area = canvas[0] * canvas[1] / (1920 * 1080)
+    base, per = max(400.0, BASE_MB * area), max(250.0, WORKER_MB * area)
+    return max(1, min(MAX_WORKERS, int((available_mb - RESERVE_MB - base) // per)))
 
 
 def render_workers(frames: int, canvas, available_mb: float | None, override: str | None = None, cpus: int | None = None) -> int | None:
