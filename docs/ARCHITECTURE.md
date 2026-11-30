@@ -43,7 +43,7 @@ flowchart LR
         KOK["Kokoro v1.0 ONNX model + voices<br/>models/kokoro (SHA-256 pinned)"]
     end
     E -->|subprocess| CSB
-    E -->|npx| HFN
+    E -->|node, locked runtime| HFN
     E -->|onnxruntime CPU| KOK
     HFS -. "optional source build" .- HFN
 ```
@@ -136,17 +136,16 @@ accepts anything, records the actual fingerprints in `manifest.json` and marks t
 
 ## Offline mode
 
-After `install.ps1` has run once online, `--offline`:
+Provisioning (online, once) is separate from production; see `docs/PROVISIONING.md`. Production runs the
+locked HyperFrames runtime from `tools/hyperframes/` with its provisioned browser and a private, disposable
+CLI cache, the pinned FFmpeg from `tools/ffmpeg/`, local Kokoro files and the vendored rig/GSAP: it never
+uses `npx` or downloads anything. Every composition is audited for network references right before it is
+rendered (`aethercartoon/offline_audit.py`); `--offline` turns a finding into a refusal.
 
-- sets `npm_config_offline=true`, so `npx` resolves `hyperframes@0.9.52` from the npm cache or fails;
-- points `HTTP(S)_PROXY` at a closed local port (`127.0.0.1:9`), with `NO_PROXY` for loopback, so any
-  proxy-honouring client in the child processes fails fast instead of reaching the network;
-- audits each compiled `index.html` and refuses compositions that reference `http(s)://` assets.
-
-Kokoro, the rig bundle, GSAP (vendored by character-skill-build) and FFmpeg are local files. Headless
-Chrome does not honour proxy environment variables, so this mode cannot claim browser-level network
-isolation. The audit covers what a composition loads, and `docs/VERIFICATION.md` records exactly what
-was verified.
+Enforcement is an OS boundary, not environment variables: on Linux the offline qualification runs the
+production inside a loopback-only network namespace and proves an intentional DNS/TCP/UDP/HTTPS probe is
+blocked there. Windows offline enforcement is unverified (monitoring only). Details and limits:
+`docs/OFFLINE.md`.
 
 ## Windows compatibility layer (`compat/win/`)
 
