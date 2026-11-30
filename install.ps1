@@ -6,9 +6,10 @@
 .DESCRIPTION
   Idempotent: every step checks first and only installs what is missing. It never resets, cleans or
   force-updates an existing checkout. Steps:
-    1. Tools: Node.js 22+, Python 3.11, Git (+ sh.exe), Chrome   (checked; FFmpeg installed with winget if missing)
+    1. Tools: Node.js 22+, Python 3.11, Git (+ sh.exe), Chrome   (checked, never replaced)
     2. character-skill-build fork, cloned to $CharRoot at the commit pinned in aether.lock.json (if absent)
     3. Python venv .venv with the pinned requirements.txt (kokoro-onnx, onnxruntime CPU, soundfile)
+    3b. Pinned FFmpeg into toolsfmpeg\<ver>-windows-x64 (archive SHA-256 checked before extracting; used PATH-first)
     4. Kokoro v1.0 model + voices into models\kokoro, verified against the SHA-256 in aether.lock.json
     5. Locked HyperFrames runtime: aether install-renderer (npm ci from packaging/hyperframes/package-lock.json into
        tools\hyperframes\<ver>, plus its pinned chrome-headless-shell; digests stamped). Production never uses npx.
@@ -51,12 +52,6 @@ foreach ($c in @(@('py', '-3.11'), @('python'))) {
   try { $v = & $c[0] $c[1..9] --version 2>$null; if ($v -match '3\.11\.') { $python = $c; break } } catch {}
 }
 if (-not $python) { throw 'Python 3.11 required: winget install --id Python.Python.3.11 -e' }
-if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-  Say 'Installing FFmpeg (winget Gyan.FFmpeg)'
-  Invoke-Checked 'winget install Gyan.FFmpeg' { winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements --silent }
-  Refresh-Path
-}
-Need ffmpeg 'FFmpeg install did not reach PATH; open a new terminal and rerun.'
 $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $chrome) { Write-Warning 'Google Chrome not found: install it (scene timing uses headless Chrome) or set CHROME.' }
 if (-not (Test-Path (Join-Path $env:ProgramFiles 'Git\bin\sh.exe'))) { Write-Warning 'Git sh.exe not found under Program Files\Git\bin (needed by tools/chrome.sh).' }
@@ -80,6 +75,9 @@ Invoke-Checked 'pip install --upgrade pip' { & $venvPy -m pip install -q --upgra
 Invoke-Checked 'pip install -r requirements.txt' { & $venvPy -m pip install -q -r (Join-Path $root 'requirements.txt') }
 if ($Dev) { Invoke-Checked 'pip install -r requirements-dev.txt' { & $venvPy -m pip install -q -r (Join-Path $root 'requirements-dev.txt') } }
 Invoke-Checked 'pip check' { & $venvPy -m pip check }
+
+Say "FFmpeg $($lock.ffmpeg.version) (pinned, project-local toolsfmpeg; a system FFmpeg is left as it is)"
+Invoke-Checked 'aether install-ffmpeg' { & $venvPy -m aethercartoon install-ffmpeg }
 
 $models = Join-Path $root 'models\kokoro'
 New-Item -ItemType Directory -Force $models | Out-Null

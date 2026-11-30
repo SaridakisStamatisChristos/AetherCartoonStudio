@@ -44,6 +44,30 @@
       "why": "exactly what pipeline.py (normalize/assemble) and the verifier invoke; -fps_mode needs >= 5.1"
     }
   },
+  "ffmpeg": {
+    "version": "9.0.2",
+    "role": "Project-local FFmpeg/ffprobe for every normalize/assemble/verify step (aether install-ffmpeg; PATH-first). A system FFmpeg is never replaced.",
+    "license": "GPL-3.0-or-later builds (FFmpeg LGPL-2.1+ core with GPL components such as libx264); see THIRD_PARTY_NOTICES.md",
+    "pin_basis": "archive SHA-256 published by the upstream GitHub release (asset digest), recorded 2026-11-30; extracted binary digests stamped at install",
+    "platforms": {
+      "windows-x64": {
+        "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
+        "bytes": 114768076,
+        "archive_sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
+        "format": "zip",
+        "archive_root": "ffmpeg-9.0.2-essentials_build",
+        "source": "gyan.dev essentials build, tagged release 9.0.2"
+      },
+      "linux-x64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0.tar.xz",
+        "bytes": 153175100,
+        "archive_sha256": "73e29a56974ae5a651133a04584c7483b21afe941e17dc91d79814a758b608d3",
+        "format": "tar.xz",
+        "archive_root": "ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0",
+        "source": "BtbN FFmpeg-Builds month-end autobuild (month-end builds are retained; dailies are pruned), static GPL"
+      }
+    }
+  },
   "rhubarb": {
     "version": "1.14.0",
     "source": "https://github.com/DanielSWolf/rhubarb-lip-sync",

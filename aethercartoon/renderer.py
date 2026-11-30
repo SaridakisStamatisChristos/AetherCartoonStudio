@@ -51,13 +51,24 @@ def install_dir(s: Settings) -> Path:
     return Path(override) if override else s.root / "tools" / "hyperframes" / s.hyperframes_version
 
 
-def tree_digest(root: Path) -> dict:
+def tree_files(root: Path) -> dict:
+    """{relative POSIX path: SHA-256} of every regular file under root."""
+    return {p.relative_to(root).as_posix(): sha256_file(p) for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink()}
+
+
+def tree_digest(root: Path, files: dict | None = None) -> dict:
     """Content digest of every regular file under root (relative POSIX path + SHA-256), order-independent."""
-    files = {}
-    for p in sorted(root.rglob("*")):
-        if p.is_file() and not p.is_symlink():
-            files[p.relative_to(root).as_posix()] = sha256_file(p)
+    files = tree_files(root) if files is None else files
     return {"files": len(files), "bytes": sum((root / f).stat().st_size for f in files), "sha256": stable_hash(files)}
+
+
+def tree_diff(recorded: dict, now: dict, limit: int = 6) -> str:
+    added = sorted(set(now) - set(recorded))
+    removed = sorted(set(recorded) - set(now))
+    changed = sorted(f for f in set(now) & set(recorded) if now[f] != recorded[f])
+    parts = [f"{what}: {names[:limit]}{' ...' if len(names) > limit else ''}" for what, names in
+             (("added", added), ("removed", removed), ("changed", changed)) if names]
+    return "; ".join(parts) or "no per-file difference"
 
 
 def _browser_exe_name() -> str:
@@ -138,13 +149,17 @@ def identity(s: Settings, *, full: bool = True) -> dict:
     if not exe.is_file():
         problems.append(f"provisioned browser missing: {exe}")
     if full and not problems:
-        cli = tree_digest(d / "node_modules")
+        cli_files = tree_files(d / "node_modules")
+        cli = tree_digest(d / "node_modules", cli_files)
         if cli["sha256"] != rec["cli_tree"]["sha256"]:
-            problems.append(f"installed CLI tree changed since provisioning ({cli['files']} files, digest {cli['sha256'][:12]} != {rec['cli_tree']['sha256'][:12]})")
+            problems.append(f"installed CLI tree changed since provisioning (digest {cli['sha256'][:12]} != {rec['cli_tree']['sha256'][:12]}; "
+                            f"{tree_diff(rec.get('cli_files', {}), cli_files)})")
         broot = d / rec["browser"]["root"]
-        br = tree_digest(broot)
+        br_files = tree_files(broot)
+        br = tree_digest(broot, br_files)
         if br["sha256"] != rec["browser"]["tree"]["sha256"]:
-            problems.append(f"provisioned browser changed since provisioning (digest {br['sha256'][:12]} != {rec['browser']['tree']['sha256'][:12]})")
+            problems.append(f"provisioned browser changed since provisioning (digest {br['sha256'][:12]} != {rec['browser']['tree']['sha256'][:12]}; "
+                            f"{tree_diff(rec['browser'].get('files', {}), br_files)})")
     out["ok"] = not problems
     out["problem"] = "; ".join(problems) or None
     return out
@@ -233,11 +248,13 @@ def install(s: Settings, *, offline: bool = False, force: bool = False, log=prin
         broot = exe.parent
         while broot.parent.name != "chrome-headless-shell":
             broot = broot.parent
+        cli_files = tree_files(stage / "node_modules")
+        br_files = tree_files(broot)
         rec = {
             "stamp_version": STAMP_VERSION, "version": s.hyperframes_version, "lock_sha256": lock_sha256(s),
-            "cli_tree": tree_digest(stage / "node_modules"),
+            "cli_tree": tree_digest(stage / "node_modules", cli_files), "cli_files": cli_files,
             "browser": {"version": bversion, "reported": p.stdout.strip(), "path": exe.relative_to(stage).as_posix(),
-                        "root": broot.relative_to(stage).as_posix(), "exe_sha256": sha256_file(exe), "tree": tree_digest(broot),
+                        "root": broot.relative_to(stage).as_posix(), "exe_sha256": sha256_file(exe), "tree": tree_digest(broot, br_files), "files": br_files,
                         "pin_basis": "trust-on-first-use (upstream publishes no checksums)"},
             "node": subprocess.run([_node(), "--version"], capture_output=True, text=True).stdout.strip(),
             "installed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "offline_install": offline,

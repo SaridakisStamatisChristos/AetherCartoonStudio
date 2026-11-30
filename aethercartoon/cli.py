@@ -8,6 +8,7 @@
   cast     list the character library
   doctor   check tools, pins, models and the npm cache (with --offline: what an offline run needs)
   install-rhubarb [--from-zip F]  provision the pinned Rhubarb Lip Sync (optional; checksum-verified, explicit)
+  install-ffmpeg [--from-archive F]  provision the pinned project-local FFmpeg (checksum-verified, explicit)
   install-renderer [--offline] [--force]  provision the locked HyperFrames runtime + its pinned browser (explicit)
 
 No command calls an LLM or a paid/cloud service.
@@ -146,6 +147,13 @@ def cmd_install_rhubarb(a) -> int:
     return 0
 
 
+def cmd_install_ffmpeg(a) -> int:
+    from . import ffmpeg_tool
+
+    ffmpeg_tool.install(_settings(a), from_archive=Path(a.from_archive) if a.from_archive else None)
+    return 0
+
+
 def cmd_install_renderer(a) -> int:
     from . import renderer
 
@@ -218,6 +226,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("install-rhubarb", help="provision the pinned Rhubarb Lip Sync build (optional; explicit online step)")
     p.add_argument("--from-zip", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
     p.set_defaults(fn=cmd_install_rhubarb)
+
+    p = sub.add_parser("install-ffmpeg", help="provision the pinned project-local FFmpeg (explicit online step; system FFmpeg untouched)")
+    p.add_argument("--from-archive", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
+    p.set_defaults(fn=cmd_install_ffmpeg)
 
     p = sub.add_parser("install-renderer", help="provision the locked HyperFrames runtime and its pinned browser (explicit online step)")
     p.add_argument("--offline", action="store_true", help="use only the npm cache and an existing chrome-headless-shell download")

@@ -40,8 +40,37 @@ def _find_winget_ffmpeg() -> str | None:
     return None
 
 
+def platform_tag() -> str | None:
+    """Platforms with pinned native tool builds (FFmpeg, Rhubarb)."""
+    import platform
+
+    if platform.machine().lower() not in ("amd64", "x86_64"):
+        return None
+    return {"win32": "windows-x64", "linux": "linux-x64"}.get(sys.platform)
+
+
+def pinned_ffmpeg_bin(root: Path = ROOT, lock: dict | None = None) -> Path | None:
+    """tools/ffmpeg/<version>-<platform>/bin when `aether install-ffmpeg` provisioned it (ffmpeg_tool verifies it)."""
+    try:
+        lock = lock or load_lock()
+        ver = lock["ffmpeg"]["version"]
+    except (OSError, KeyError, ValueError):
+        return None
+    tag = platform_tag()
+    d = root / "tools" / "ffmpeg" / f"{ver}-{tag}" / "bin"
+    exe = d / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+    return d if tag and exe.is_file() else None
+
+
 def ensure_tool_path() -> None:
-    """Make ffmpeg/ffprobe reachable in this process (and children) even from a shell opened before install."""
+    """Make ffmpeg/ffprobe reachable in this process (and children): the pinned project-local build first (A6),
+    else a winget install from a shell opened before the install. AETHER_SYSTEM_FFMPEG=1 skips the pinned build."""
+    pinned = None if os.environ.get("AETHER_SYSTEM_FFMPEG") == "1" else pinned_ffmpeg_bin()
+    if pinned is not None:
+        parts = os.environ.get("PATH", "").split(os.pathsep)
+        if not parts or os.path.normcase(parts[0]) != os.path.normcase(str(pinned)):
+            os.environ["PATH"] = os.pathsep.join([str(pinned), *parts])
+        return
     if sys.platform == "win32" and not shutil.which("ffmpeg"):
         found = _find_winget_ffmpeg()
         if found:

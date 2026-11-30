@@ -75,7 +75,7 @@ def ffmpeg_identity() -> dict:
     if not exe:
         raise AetherError("ffmpeg not found")
     v, cfg = _tool_line(exe)
-    return {"version": v.replace("ffmpeg version ", "").split(" Copyright")[0], "configuration_sha": cfg}
+    return {"version": v.replace("ffmpeg version ", "").split(" Copyright")[0], "configuration_sha": cfg, "sha256": _file_digest(exe)}
 
 
 @lru_cache(maxsize=None)
@@ -121,6 +121,11 @@ class Provenance:
         self.s, self.mode = settings, mode
         self.csb = csb_fingerprint(settings.require_char_root())
         self.ffmpeg = ffmpeg_identity()
+        from . import ffmpeg_tool
+
+        pin = ffmpeg_tool.identity(settings, full=False)
+        self.ffmpeg_pin = {"pinned": pin["pinned"] and pin["binaries"]["ffmpeg"] == self.ffmpeg["sha256"], "version": pin["version"],
+                           "problem": pin["problem"]}
         self.browser = browser_identity(settings)
         self.node = node_version()
         self.hyperframes = settings.hyperframes_version
@@ -158,6 +163,6 @@ class Provenance:
 
     def record(self) -> dict:
         return {"mode": self.mode, "release_qualified": self.release_qualified, "problems": getattr(self, "problems", []),
-                "character_skill_build": self.csb, "ffmpeg": self.ffmpeg, "browser": self.browser,
+                "character_skill_build": self.csb, "ffmpeg": {**self.ffmpeg, "pin": getattr(self, "ffmpeg_pin", None)}, "browser": self.browser,
                 "node": self.node, "hyperframes_cli": self.hyperframes, "renderer": self.renderer, "python": sys.version.split()[0],
                 "key": stable_hash([self.compile_inputs(), self.render_inputs(), self.ffmpeg_inputs()])}

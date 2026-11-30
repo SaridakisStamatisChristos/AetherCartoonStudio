@@ -110,6 +110,15 @@ def checks(s: Settings, *, quick: bool = False, dev: bool = False) -> tuple[list
                                                                                        f"; {len(ff.get('encoders', []))} encoders + {len(ff.get('filters', []))} filters present")))
         if found is None:
             rows.append(Row("  ffmpeg version", False, "unversioned (snapshot) build: capabilities checked, version not", required=False))
+        from . import ffmpeg_tool
+
+        pin = ffmpeg_tool.identity(s, full=not quick)
+        in_use = shutil.which("ffmpeg")
+        pinned_in_use = pin["pinned"] and pin.get("dir") and Path(in_use or "").resolve().is_relative_to(Path(pin["dir"]).resolve())
+        snap["ffmpeg"]["pin"] = {**pin, "in_use": in_use, "pinned_in_use": bool(pinned_in_use)}
+        rows.append(Row("  pinned build", bool(pinned_in_use),
+                        f"FFmpeg {pin['version']} {'verified and in use' if pinned_in_use else (pin['problem'] or 'installed but not first on PATH')}"
+                        + ("" if pinned_in_use else f" (using {in_use})"), required=False))
 
     chrome = s.chrome()
     if chrome:
