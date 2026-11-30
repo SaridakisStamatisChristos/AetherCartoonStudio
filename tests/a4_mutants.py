@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from aethercartoon import renderer
+
 
 def _ff(*args) -> None:
     subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
@@ -290,8 +292,9 @@ def disconnected_mouth_film(gen: Path, work: Path, settings) -> Path:
         p.write_text(text[: m.start(1)] + json.dumps(cues) + ";\n", encoding="utf-8")
     raw, out = work / "raw.mp4", work / "disconnected.mp4"
     f = mf["film"]
-    subprocess.run([settings.npx(), "--yes", f"hyperframes@{settings.hyperframes_version}", "render", "--fps", str(f["fps"]),
-                    "--quality", f["quality"], "-o", str(raw), "."], cwd=comp, env=settings.env(), check=True,
+    hfcache = work / "hfcache"
+    subprocess.run([*renderer.command(settings), "render", "--fps", str(f["fps"]),
+                    "--quality", f["quality"], "-o", str(raw), "."], cwd=comp, env=renderer.render_env(settings, settings.env(), hfcache), check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
     _ff("-i", raw, "-vf", f"scale={f['width']}:{f['height']}:flags=lanczos,fps={f['fps']},format=yuv420p", "-an",
         "-c:v", "libx264", "-crf", "18", out)

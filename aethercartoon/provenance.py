@@ -3,12 +3,13 @@
 Cache keys and manifests use what will actually execute, not just a git HEAD:
   * character-skill-build: content SHA-256 over every file that affects a build (compiler, cue tools, browser
     runner, built rig bundle, vendored GSAP, configs), plus HEAD and the list of dirty/untracked relevant files.
-  * tools: FFmpeg version + configuration line, browser executable digest, Node version, HyperFrames CLI version.
+  * tools: FFmpeg version + configuration line, browser executable digest, Node version, and the provisioned
+    HyperFrames runtime (A6: package-lock SHA-256, installed CLI tree digest, pinned chrome-headless-shell tree digest).
     The mouth-cue backend and the Rhubarb identity are resolved by lipsync.py (A5) and keyed by the pipeline.
   * TTS: kokoro-onnx / onnxruntime / phonemizer / espeakng-loader versions, model + voices SHA-256.
 
 Policy: "strict" (default) requires character-skill-build at the commit pinned in aether.lock.json with no
-dirty relevant files. "dev" (--dev) accepts anything, records the actual fingerprints and marks the output
+dirty relevant files and a HyperFrames runtime that verifies against packaging/hyperframes (renderer.identity). "dev" (--dev) accepts anything, records the actual fingerprints and marks the output
 release_qualified: false. Keys are content-based in both modes, so dev builds never collide with strict ones.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 
+from . import renderer
 from .config import AetherError, Settings
 from .util import sha256_file, stable_hash
 
@@ -73,7 +75,7 @@ def ffmpeg_identity() -> dict:
     if not exe:
         raise AetherError("ffmpeg not found")
     v, cfg = _tool_line(exe)
-    return {"version": v.replace("ffmpeg version ", "").split(" Copyright")[0], "configuration_sha": cfg}
+    return {"version": v.replace("ffmpeg version ", "").split(" Copyright")[0], "configuration_sha": cfg, "sha256": _file_digest(exe)}
 
 
 @lru_cache(maxsize=None)
@@ -119,9 +121,15 @@ class Provenance:
         self.s, self.mode = settings, mode
         self.csb = csb_fingerprint(settings.require_char_root())
         self.ffmpeg = ffmpeg_identity()
+        from . import ffmpeg_tool
+
+        pin = ffmpeg_tool.identity(settings, full=False)
+        self.ffmpeg_pin = {"pinned": pin["pinned"] and pin["binaries"]["ffmpeg"] == self.ffmpeg["sha256"], "version": pin["version"],
+                           "problem": pin["problem"]}
         self.browser = browser_identity(settings)
         self.node = node_version()
         self.hyperframes = settings.hyperframes_version
+        self.renderer = renderer.identity(settings, full=True)
 
     def check(self) -> None:
         problems = []
@@ -131,6 +139,9 @@ class Provenance:
             problems.append(f"character-skill-build has uncommitted relevant changes: {self.csb['dirty'][:5]}")
         if self.hyperframes != self.s.lock["hyperframes_cli"]:
             problems.append(f"HYPERFRAMES_VERSION={self.hyperframes} differs from the pinned {self.s.lock['hyperframes_cli']}")
+        rend = getattr(self, "renderer", None) or {"ok": False, "problem": "HyperFrames runtime not checked"}
+        if not rend["ok"]:
+            problems.append(f"renderer: {rend['problem']}")
         self.problems = problems
         if problems and self.mode == "strict":
             raise AetherError("dependency policy (strict): " + "; ".join(problems) +
@@ -145,13 +156,13 @@ class Provenance:
         return {"csb": self.csb["content_sha256"], "browser": self.browser["sha256"]}
 
     def render_inputs(self) -> dict:
-        return {"hyperframes": self.hyperframes, "node": self.node}
+        return {"hyperframes": self.hyperframes, "node": self.node, "runtime": renderer.key_inputs(self.renderer)}
 
     def ffmpeg_inputs(self) -> dict:
         return dict(self.ffmpeg)
 
     def record(self) -> dict:
         return {"mode": self.mode, "release_qualified": self.release_qualified, "problems": getattr(self, "problems", []),
-                "character_skill_build": self.csb, "ffmpeg": self.ffmpeg, "browser": self.browser,
-                "node": self.node, "hyperframes_cli": self.hyperframes, "python": sys.version.split()[0],
+                "character_skill_build": self.csb, "ffmpeg": {**self.ffmpeg, "pin": getattr(self, "ffmpeg_pin", None)}, "browser": self.browser,
+                "node": self.node, "hyperframes_cli": self.hyperframes, "renderer": self.renderer, "python": sys.version.split()[0],
                 "key": stable_hash([self.compile_inputs(), self.render_inputs(), self.ffmpeg_inputs()])}

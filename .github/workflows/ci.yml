@@ -56,7 +56,8 @@ jobs:
         run: python -m pytest -q -rs --junitxml=reports-ci/unit.xml
       - name: Skip accounting
         if: always()
-        run: python scripts/ci/check_junit.py reports-ci/unit.xml --min-tests 90 --allow-skip "test_integration" --allow-skip "test_windows_shim"
+        # Each installer test runs on its own OS; its skip is allowed only on the other one.
+        run: python scripts/ci/check_junit.py reports-ci/unit.xml --min-tests 90 --allow-skip "test_integration" --allow-skip "test_offline_isolation" --allow-skip "test_windows_shim" --allow-skip "${{ runner.os == 'Windows' && 'test_installer::test_provision_linux' || 'test_installer::test_install_ps1' }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -98,7 +99,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
           ./install.ps1 -Dev
           if ($LASTEXITCODE) { exit 1 }
       - name: Rhubarb Lip Sync (pinned; archive SHA-256 verified before extraction, runtime digest after)
@@ -111,10 +111,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p reports-ci
-          { echo "sha=$GITHUB_SHA"; ffmpeg -version | head -1; node --version; python --version
+          { echo "sha=$GITHUB_SHA"; tools/ffmpeg/*/bin/ffmpeg -version | head -1; node --version; python --version
             git -C "$HOME/character-skill-build" rev-parse HEAD
             (tools/rhubarb/*/rhubarb --version 2>/dev/null || tools/rhubarb/*/rhubarb.exe --version)
             sha256sum models/kokoro/* 2>/dev/null || certutil -hashfile models/kokoro/kokoro-v1.0.onnx SHA256; } | tee reports-ci/toolchain.txt
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m aethercartoon doctor --json reports-ci/doctor.json | tee -a reports-ci/toolchain.txt
       - name: Real end-to-end (cold then warm, isolated roots)
         shell: bash
         env:
@@ -129,5 +131,73 @@ jobs:
         if: always()
         with:
           name: e2e-${{ matrix.os }}
+          path: reports-ci/
+          retention-days: 14
+
+  offline:
+    # A6 / G6. ubuntu-24.04: ENFORCED isolation (fresh network namespace, loopback only, scripts/ci/netns-run.sh):
+    # intentional DNS/TCP/UDP/HTTPS probe blocked (with an outside positive control), then a real two-scene film from
+    # cold caches produced --offline inside it, verified, and compared with an online cold reference.
+    # windows-2022: MONITORING only (sampled TCP/UDP of the process tree); Windows offline enforcement is UNVERIFIED.
+    name: offline ${{ matrix.os == 'ubuntu-24.04' && 'isolation enforced' || 'monitoring only' }} (${{ matrix.os }})
+    needs: unit
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      AETHER_REQUIRE_E2E: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Cache Kokoro model (keyed by pinned SHA-256)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: models/kokoro
+          key: kokoro-${{ hashFiles('aether.lock.json') }}
+      - name: Provision (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: PYTHON=python bash scripts/provision-linux.sh
+      - name: Provision (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./install.ps1 -Dev
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Rhubarb Lip Sync (pinned)
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m aethercartoon install-rhubarb
+      - name: Doctor (strict, re-hashes the renderer runtime; never installs)
+        shell: bash
+        run: |
+          mkdir -p reports-ci
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m aethercartoon doctor --json reports-ci/doctor.json | tee reports-ci/doctor.txt
+      - name: Offline production (${{ runner.os == 'Linux' && 'enforced isolation' || 'monitoring' }})
+        shell: bash
+        env:
+          AETHER_E2E_ARTIFACTS: reports-ci/offline
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m pytest -q -rs tests/test_offline_isolation.py -k "${{ runner.os == 'Linux' && 'linux' || 'windows' }}" --junitxml=reports-ci/offline.xml
+      - name: Enforce no skips
+        if: always()
+        run: python scripts/ci/check_junit.py reports-ci/offline.xml --no-skips --min-tests 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: offline-${{ matrix.os }}
           path: reports-ci/
           retention-days: 14

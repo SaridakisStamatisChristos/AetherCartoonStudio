@@ -33,7 +33,41 @@
       "bytes": 28214398
     }
   },
-  "tools": { "ffmpeg": "Gyan.FFmpeg (winget)", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" },
+  "tools": { "ffmpeg": "Gyan.FFmpeg (winget) / Ubuntu apt", "node": ">=22", "python": "3.11", "bun": "1.4.4 (hyperframes engines; 1.4.5 verified)" },
+  "requirements": {
+    "python": "3.11",
+    "node_min": "22",
+    "ffmpeg": {
+      "min_version": "9.1",
+      "encoders": ["libx264", "aac", "pcm_f32le"],
+      "filters": ["scale", "fps", "format", "xfade", "acrossfade", "concat", "anullsrc", "select", "tile"],
+      "why": "encoders/filters: exactly what pipeline.py (normalize/assemble) and the verifier invoke. min 9.1: A6 A/B with identical speech, a5-phonemes audio_mix worst margin 2.2 dB on 9.0.2 vs 20.8 dB on 9.1 (gyan essentials); Ubuntu apt 6.1.1 was 2.0-3.7 dB (NEW-A5-07)"
+    }
+  },
+  "ffmpeg": {
+    "version": "9.1",
+    "role": "Project-local FFmpeg/ffprobe for every normalize/assemble/verify step (aether install-ffmpeg; PATH-first). A system FFmpeg is never replaced.",
+    "license": "GPL-3.0-or-later builds (FFmpeg LGPL-2.1+ core with GPL components such as libx264); see THIRD_PARTY_NOTICES.md",
+    "pin_basis": "archive SHA-256 published by the upstream GitHub release (asset digest), recorded 2026-11-30; extracted binary digests stamped at install",
+    "platforms": {
+      "windows-x64": {
+        "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+        "bytes": 119467219,
+        "archive_sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+        "format": "zip",
+        "archive_root": "ffmpeg-9.1-essentials_build",
+        "source": "gyan.dev essentials build, tagged release 9.1"
+      },
+      "linux-x64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz",
+        "bytes": 64532092,
+        "archive_sha256": "1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173",
+        "format": "tar.xz",
+        "archive_root": "ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1",
+        "source": "BtbN FFmpeg-Builds month-end autobuild 2026-11-30 (month-end builds are retained; dailies are pruned), static GPL, release branch n9.1 + 7 commits"
+      }
+    }
+  },
   "rhubarb": {
     "version": "1.14.0",
     "source": "https://github.com/DanielSWolf/rhubarb-lip-sync",

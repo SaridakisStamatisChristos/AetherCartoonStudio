@@ -8,6 +8,8 @@
   cast     list the character library
   doctor   check tools, pins, models and the npm cache (with --offline: what an offline run needs)
   install-rhubarb [--from-zip F]  provision the pinned Rhubarb Lip Sync (optional; checksum-verified, explicit)
+  install-ffmpeg [--from-archive F]  provision the pinned project-local FFmpeg (checksum-verified, explicit)
+  install-renderer [--offline] [--force]  provision the locked HyperFrames runtime + its pinned browser (explicit)
 
 No command calls an LLM or a paid/cloud service.
 """
@@ -16,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -24,7 +25,6 @@ from pathlib import Path
 from . import __version__
 from .config import AetherError, Settings
 from .screenplay import LIPSYNC_BACKENDS
-from .util import sha256_file
 
 
 def _settings(a) -> Settings:
@@ -134,68 +134,30 @@ def cmd_cast(a) -> int:
     return 0
 
 
-def _ver(cmd):
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-        return (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 and (p.stdout or p.stderr).strip() else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
 def cmd_doctor(a) -> int:
-    s = _settings(a)
-    rows, ok = [], True
+    from . import doctor
 
-    def row(name, good, detail, required=True):
-        nonlocal ok
-        ok &= good or not required
-        rows.append(f"  {'ok  ' if good else ('FAIL' if required else 'warn')} {name:<22} {detail}")
-
-    row("python", sys.version_info[:2] >= (3, 10), sys.version.split()[0])
-    for tool in ("ffmpeg", "ffprobe"):
-        v = _ver([tool, "-version"])
-        row(tool, bool(v), v or "not found: winget install --id Gyan.FFmpeg -e")
-    node = _ver(["node", "--version"])
-    row("node", bool(node), node or "not found: install Node.js 22+")
-    row("chrome", bool(s.chrome()), s.chrome() or "not found: install Google Chrome or set CHROME")
-    if sys.platform == "win32":
-        row("git sh", (Path(s.env()["PATH"].split(";")[-1]) / "sh.exe").is_file() or bool(shutil.which("sh")), "Git for Windows sh.exe (used by tools/chrome.sh)")
-    commit = s.char_commit()
-    row("character-skill-build", bool(commit), f"{s.char_root} @ {commit[:12] if commit else '-'}")
-    row("  pinned commit", commit == s.char_commit_pinned, f"lock {s.char_commit_pinned[:12]}", required=False)
-    for key in ("model", "voices"):
-        spec = s.lock["kokoro"][key]
-        p = s.models_dir / spec["file"]
-        good = p.is_file() and (a.quick or sha256_file(p) == spec["sha256"])
-        row(f"kokoro {key}", good, f"{p}{'' if a.quick else ' (sha256 verified)' if good else ' missing or hash mismatch: run install.ps1'}")
-    try:
-        import kokoro_onnx  # noqa: F401
-        import onnxruntime
-
-        row("kokoro-onnx", True, f"onnxruntime {onnxruntime.__version__}, providers {onnxruntime.get_available_providers()}")
-    except ImportError as exc:
-        row("kokoro-onnx", False, f"{exc} (run install.ps1)")
-    from . import lipsync
-
-    ident = lipsync.identify(s)
-    sel = lipsync.select("auto", ident)
-    rh_detail = (f"{ident['version'] or '?'} via {ident['origin']}, " + ("pinned build verified" if ident["pinned"] else ident["problem"])) if ident         else ("not installed (optional): aether install-rhubarb" if lipsync.platform_tag() else "no pinned build for this platform (optional)")
-    row("rhubarb (optional)", bool(ident and ident["pinned"]), rh_detail, required=False)
-    row("  lipsync auto ->", True, sel.selected + (f" (fallback: {sel.fallback})" if sel.fallback else ""), required=False)
-    env = s.env()
-    hf = subprocess.run([s.npx(), "--yes", f"hyperframes@{s.hyperframes_version}", "--version"], capture_output=True, text=True, env=env, timeout=300) \
-        if shutil.which("npx.cmd" if sys.platform == "win32" else "npx") else None
-    hf_ok = bool(hf and hf.returncode == 0)
-    row(f"hyperframes@{s.hyperframes_version}", hf_ok, ("in npm cache" if s.offline else "available") if hf_ok else
-        ("not in the npm cache: run install.ps1 online first" if s.offline else ((hf.stderr if hf else "npx missing").strip()[-200:])))
-    print(f"AetherCartoon Studio {__version__} doctor{' (offline)' if s.offline else ''}\n" + "\n".join(rows))
-    return 0 if ok else 1
+    return doctor.main(_settings(a), quick=a.quick, dev=a.dev, json_path=a.json)
 
 
 def cmd_install_rhubarb(a) -> int:
     from . import lipsync
 
     lipsync.install(_settings(a), Path(a.from_zip) if a.from_zip else None)
+    return 0
+
+
+def cmd_install_ffmpeg(a) -> int:
+    from . import ffmpeg_tool
+
+    ffmpeg_tool.install(_settings(a), from_archive=Path(a.from_archive) if a.from_archive else None)
+    return 0
+
+
+def cmd_install_renderer(a) -> int:
+    from . import renderer
+
+    renderer.install(_settings(a), offline=a.offline, force=a.force)
     return 0
 
 
@@ -254,14 +216,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("cast", help="list the character library").set_defaults(fn=cmd_cast)
 
-    p = sub.add_parser("doctor", help="check the installation")
+    p = sub.add_parser("doctor", help="verify the installation against aether.lock.json (never installs anything)")
     p.add_argument("--offline", action="store_true")
-    p.add_argument("--quick", action="store_true", help="skip model hashing")
+    p.add_argument("--quick", action="store_true", help="skip content hashing (models, renderer runtime)")
+    p.add_argument("--dev", action="store_true", help="report an unpinned/dirty character-skill-build or drifted runtime as warnings")
+    p.add_argument("--json", metavar="FILE", help="also write the dependency snapshot (toolchain/provenance report)")
     p.set_defaults(fn=cmd_doctor)
 
     p = sub.add_parser("install-rhubarb", help="provision the pinned Rhubarb Lip Sync build (optional; explicit online step)")
     p.add_argument("--from-zip", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
     p.set_defaults(fn=cmd_install_rhubarb)
+
+    p = sub.add_parser("install-ffmpeg", help="provision the pinned project-local FFmpeg (explicit online step; system FFmpeg untouched)")
+    p.add_argument("--from-archive", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
+    p.set_defaults(fn=cmd_install_ffmpeg)
+
+    p = sub.add_parser("install-renderer", help="provision the locked HyperFrames runtime and its pinned browser (explicit online step)")
+    p.add_argument("--offline", action="store_true", help="use only the npm cache and an existing chrome-headless-shell download")
+    p.add_argument("--force", action="store_true", help="reinstall even if the current install verifies")
+    p.set_defaults(fn=cmd_install_renderer)
     return ap
 
 

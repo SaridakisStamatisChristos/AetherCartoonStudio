@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Reproducible Linux (Ubuntu 22.04/24.04) provisioning for AetherCartoon Studio. Run from the repo root:
-#     bash scripts/provision-linux.sh            # needs: python3.11, node 22, git, curl, sudo apt (for ffmpeg)
-# Steps (each checked; fails on the first error): FFmpeg, character-skill-build at the pinned commit,
-# .venv with pinned requirements, Kokoro model + voices verified by SHA-256, pinned HyperFrames CLI in the npm cache.
+#     bash scripts/provision-linux.sh            # needs: python3.11 (with lzma), node 22, git, curl
+# Steps (each checked; fails on the first error): character-skill-build at the pinned commit, pinned project-local
+# FFmpeg (aether install-ffmpeg: archive SHA-256 checked before extracting; a system FFmpeg is left as it is),
+# .venv with pinned requirements, Kokoro model + voices verified by SHA-256, the locked HyperFrames runtime
+# (aether install-renderer: npm ci from packaging/hyperframes/package-lock.json + pinned chrome-headless-shell).
+# Works from a path with spaces or non-ASCII characters; stops at the first failing command (set -e).
 # Optional: AETHER_RHUBARB=1 also provisions the pinned Rhubarb Lip Sync (aether install-rhubarb, checksum-verified).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHAR_ROOT="${AETHER_CHAR_ROOT:-$HOME/character-skill-build}"
 PY="${PYTHON:-python3.11}"
-lock() { "$PY" -c "import json,sys; d=json.load(open('$ROOT/aether.lock.json')); print(eval(sys.argv[1], {}, {'d': d}))" "$1"; }
-
-command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
-ffmpeg -version | head -1
+lock() { "$PY" -c "import json,sys; d=json.load(open(sys.argv[2], encoding='utf-8')); print(eval(sys.argv[1], {}, {'d': d}))" "$1" "$ROOT/aether.lock.json"; }
 
 if [ -f "$CHAR_ROOT/tools/scene.py" ]; then
   echo "character-skill-build present at $CHAR_ROOT ($(git -C "$CHAR_ROOT" rev-parse --short HEAD)); left unchanged"
@@ -25,6 +25,7 @@ fi
 "$ROOT/.venv/bin/python" -m pip install -q --upgrade pip
 "$ROOT/.venv/bin/python" -m pip install -q -r "$ROOT/requirements.txt" -r "$ROOT/requirements-dev.txt"
 "$ROOT/.venv/bin/python" -m pip check
+"$ROOT/.venv/bin/python" -m aethercartoon install-ffmpeg
 
 mkdir -p "$ROOT/models/kokoro"
 for key in model voices; do
@@ -38,6 +39,6 @@ for key in model voices; do
   echo "$file verified"
 done
 
-HYPERFRAMES_NO_TELEMETRY=1 npx --yes "hyperframes@$(lock "d['hyperframes_cli']")" --version
+HYPERFRAMES_NO_TELEMETRY=1 "$ROOT/.venv/bin/python" -m aethercartoon install-renderer
 if [ "${AETHER_RHUBARB:-0}" = "1" ]; then "$ROOT/.venv/bin/python" -m aethercartoon install-rhubarb; fi
 AETHER_CHAR_ROOT="$CHAR_ROOT" "$ROOT/.venv/bin/python" -m aethercartoon doctor

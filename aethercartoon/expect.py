@@ -213,8 +213,7 @@ def build(gen: Path, mf: dict) -> Expected:
                 if clip.get("voice") != ln.voice:
                     problems.append(f"{where}: synthesized with voice {clip.get('voice')!r}, library voice is {ln.voice!r}")
                 if tts_identity is not None:
-                    key = stable_hash({"v": tts.STAGE_VERSION, "text": ln.text.strip(), "voice": ln.voice, "speed": repr(float(ln.speed)),
-                                       "lang": ln.lang, "tts": tts_identity})
+                    key = tts.speech_key(ln.text, ln.voice, ln.speed, ln.lang, tts_identity)
                     if clip.get("key") != key or not name.endswith(f"-{key[:24]}.wav"):
                         problems.append(f"{where}: speech key does not match this line's text/voice/speed/lang and the recorded TTS identity")
                 else:

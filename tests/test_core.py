@@ -4,8 +4,10 @@ import sys
 import types
 from pathlib import Path
 
+import kokoro_fake
 import numpy as np
 import pytest
+from kokoro_fake import FakeKokoro
 
 from aethercartoon import tts, util
 from aethercartoon.config import AetherError, Settings
@@ -32,21 +34,6 @@ def test_validate_unknown_voice():
         tts.validate_request("hi", "zz_nobody", 1.0, "en-us", ["af_heart"])
 
 
-class FakeKokoro:
-    calls = 0
-
-    def __init__(self, *_):
-        self.sess = types.SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
-
-    def get_voices(self):
-        return ["af_heart", "am_adam"]
-
-    def create(self, text, voice, speed, lang):
-        FakeKokoro.calls += 1
-        t = np.linspace(0, 1, 24000, dtype=np.float32)
-        return 0.3 * np.sin(2 * np.pi * 220 * t), 24000
-
-
 class SilentKokoro(FakeKokoro):
     def create(self, *a, **k):
         return np.zeros(24000, dtype=np.float32), 24000
@@ -59,8 +46,7 @@ def engine(tmp_path, monkeypatch):
     (models / "kokoro-v1.0.onnx").write_bytes(b"model")
     (models / "voices-v1.0.bin").write_bytes(b"voices")
     s = Settings(models_dir=models, cache_dir=tmp_path / "cache")
-    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
-    FakeKokoro.calls = 0
+    kokoro_fake.install(monkeypatch)
     return tts.SpeechEngine(s)
 
 
@@ -82,9 +68,28 @@ def test_cache_key_depends_on_voice_and_text(engine):
 
 
 def test_silent_audio_fails(engine, monkeypatch):
-    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=SilentKokoro))
+    kokoro_fake.install(monkeypatch, SilentKokoro)
     with pytest.raises(AetherError, match="silence"):
         engine.speak("Quiet", "af_heart")
+
+
+def test_speech_is_independent_of_order_and_process(tmp_path, monkeypatch):
+    """NEW-A5-06: one session's random stream made a line's audio depend on what was spoken before (and on the
+    process seed). Each synthesis must run on a freshly seeded session."""
+    def synth(cache, texts):
+        models = tmp_path / "models"
+        models.mkdir(exist_ok=True)
+        (models / "kokoro-v1.0.onnx").write_bytes(b"model")
+        (models / "voices-v1.0.bin").write_bytes(b"voices")
+        eng = tts.SpeechEngine(Settings(models_dir=models, cache_dir=tmp_path / cache))
+        return [eng.speak(t, "af_heart").path.read_bytes() for t in texts]
+
+    kokoro_fake.install(monkeypatch)
+    alone = synth("c1", ["Same line."])[0]
+    kokoro_fake.install(monkeypatch)                          # a "new process": global seed state reset
+    after_other = synth("c2", ["Another line first.", "Same line."])[1]
+    assert alone == after_other
+    assert kokoro_fake.FakeSession.built == 2 and kokoro_fake.ORT.seeds_set == 2 and kokoro_fake.ORT.seed == tts.SEED
 
 
 def test_missing_model_fails(tmp_path):

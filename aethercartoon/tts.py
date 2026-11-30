@@ -4,11 +4,19 @@ Key (full SHA-256) = text, voice, exact speed (repr, no rounding), lang, speech 
 runtime identity (kokoro-onnx / onnxruntime / phonemizer / espeakng-loader versions, model + voices SHA-256).
 Objects live in cache/speech/<key>.wav with a record (cache.CacheStore); a hit is trusted only after its
 bytes, WAV header and sample count match the record. `force=True` never reads the cache (AC-06).
+
+Determinism (A6, NEW-A5-06): the Kokoro v1.0 graph has random ops (RandomUniformLike / RandomNormalLike in the
+decoder's sine source). ONNX Runtime seeds each from random_device when the session is built and advances the stream
+on every run, so a line's audio depended on the process and on how many lines that session had already spoken (which
+cache hits change). Every synthesis therefore runs on a fresh session built right after onnxruntime.set_seed(SEED):
+the same request gives the same samples in any process and in any order (same machine/runtime; ~0.7 s per
+synthesized line, nothing on a cache hit).
 """
 from __future__ import annotations
 
 import math
 import os
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +27,9 @@ from .util import stable_hash
 
 ENGLISH_LANGS = ("en-us", "en-gb")
 MIN_PEAK = 1e-3
-STAGE_VERSION = 2
+STAGE_VERSION = 3        # 3: seeded fresh session per synthesis (A6)
+SEED = 20261130
+_SEED_LOCK = threading.Lock()   # set_seed is process-global: seed + build a session atomically
 
 
 @dataclass
@@ -32,6 +42,12 @@ class SpeechClip:
     sample_rate: int
     cached: bool
     meta: dict
+
+
+def speech_key(text: str, voice: str, speed: float, lang: str, identity: dict) -> str:
+    """Content address of one utterance: binds the WAV to its request and the TTS runtime identity."""
+    return stable_hash({"v": STAGE_VERSION, "seed": SEED, "text": text.strip(), "voice": voice, "speed": repr(float(speed)),
+                        "lang": lang, "tts": identity})
 
 
 def validate_request(text: str, voice: str, speed: float, lang: str, known_voices=None) -> str:
@@ -54,6 +70,7 @@ class SpeechEngine:
         self.store = CacheStore(settings.cache_dir, "speech", ".wav")
         self.dir = self.store.dir
         self._kokoro = None
+        self._fresh = False      # the current session has not run yet (its random streams are at the seed)
         self._identity = None
         self.stats = {"synthesized": 0, "reused": 0, "synth_seconds": 0.0}
 
@@ -77,8 +94,17 @@ class SpeechEngine:
             self.identity()
             from kokoro_onnx import Kokoro  # imported lazily: cache hits need no model session
 
-            self._kokoro = Kokoro(str(self.settings.model_path), str(self.settings.voices_path))
+            self._kokoro = Kokoro.from_session(self._seeded_session(), str(self.settings.voices_path))
+            self._fresh = True
         return self._kokoro
+
+    def _seeded_session(self):
+        import onnxruntime
+        from kokoro_onnx import create_session
+
+        with _SEED_LOCK:
+            onnxruntime.set_seed(SEED)
+            return create_session(str(self.settings.model_path))
 
     def voices(self) -> list[str]:
         return sorted(self.kokoro().get_voices())
@@ -88,8 +114,7 @@ class SpeechEngine:
 
     # -- synthesis ---------------------------------------------------------------------------------
     def key(self, text: str, voice: str, speed: float, lang: str) -> str:
-        return stable_hash({"v": STAGE_VERSION, "text": text.strip(), "voice": voice, "speed": repr(float(speed)), "lang": lang,
-                            "tts": self.identity()})
+        return speech_key(text, voice, speed, lang, self.identity())
 
     def speak(self, text: str, voice: str, speed: float = 1.0, lang: str = "en-us") -> SpeechClip:
         from .locking import FileLock
@@ -113,6 +138,9 @@ class SpeechEngine:
 
         kokoro = self.kokoro()
         validate_request(text, voice, speed, lang, kokoro.get_voices())
+        if not self._fresh:
+            kokoro.sess = self._seeded_session()
+        self._fresh = False
         t0 = time.perf_counter()
         samples, sr = kokoro.create(text, voice=voice, speed=float(speed), lang=lang)
         elapsed = time.perf_counter() - t0

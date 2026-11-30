@@ -18,3 +18,6 @@ __pycache__/
 .pytest_cache/
 *.code-workspace
 tools/rhubarb/
+tools/hyperframes/
+reports/a6/
+tools/ffmpeg/

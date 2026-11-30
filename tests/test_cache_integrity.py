@@ -12,7 +12,9 @@ import zlib
 from pathlib import Path
 
 import numpy as np
+import kokoro_fake
 import pytest
+from kokoro_fake import FakeKokoro
 import soundfile as sf
 
 from aethercartoon import assets, cache, tts, util
@@ -168,29 +170,13 @@ def test_short_keys_rejected(tmp_path):
 
 
 # ------------------------------------------------------------- speech (AC-05, AC-06, AC-11) ----
-class FakeKokoro:
-    calls = 0
-
-    def __init__(self, *_):
-        self.sess = types.SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
-
-    def get_voices(self):
-        return ["af_heart"]
-
-    def create(self, text, voice, speed, lang):
-        FakeKokoro.calls += 1
-        t = np.linspace(0, 1, 24000, dtype=np.float32)
-        return 0.3 * np.sin(2 * np.pi * 220 * t), 24000
-
-
 @pytest.fixture()
 def engine_factory(tmp_path, monkeypatch):
     models = tmp_path / "models"
     models.mkdir()
     (models / "kokoro-v1.0.onnx").write_bytes(b"model")
     (models / "voices-v1.0.bin").write_bytes(b"voices")
-    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
-    FakeKokoro.calls = 0
+    kokoro_fake.install(monkeypatch)
     return lambda **kw: tts.SpeechEngine(Settings(models_dir=models, cache_dir=tmp_path / "cache"), **kw)
 
 
@@ -274,6 +260,7 @@ def test_fingerprint_tracks_relevant_content_not_head_only(fake_csb):
 def _prov(settings, mode, csb):
     p = Provenance.__new__(Provenance)
     p.s, p.mode, p.csb, p.hyperframes = settings, mode, csb, settings.hyperframes_version
+    p.renderer = {"ok": True, "problem": None}
     return p
 
 

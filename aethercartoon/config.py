@@ -40,8 +40,37 @@ def _find_winget_ffmpeg() -> str | None:
     return None
 
 
+def platform_tag() -> str | None:
+    """Platforms with pinned native tool builds (FFmpeg, Rhubarb)."""
+    import platform
+
+    if platform.machine().lower() not in ("amd64", "x86_64"):
+        return None
+    return {"win32": "windows-x64", "linux": "linux-x64"}.get(sys.platform)
+
+
+def pinned_ffmpeg_bin(root: Path = ROOT, lock: dict | None = None) -> Path | None:
+    """tools/ffmpeg/<version>-<platform>/bin when `aether install-ffmpeg` provisioned it (ffmpeg_tool verifies it)."""
+    try:
+        lock = lock or load_lock()
+        ver = lock["ffmpeg"]["version"]
+    except (OSError, KeyError, ValueError):
+        return None
+    tag = platform_tag()
+    d = root / "tools" / "ffmpeg" / f"{ver}-{tag}" / "bin"
+    exe = d / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+    return d if tag and exe.is_file() else None
+
+
 def ensure_tool_path() -> None:
-    """Make ffmpeg/ffprobe reachable in this process (and children) even from a shell opened before install."""
+    """Make ffmpeg/ffprobe reachable in this process (and children): the pinned project-local build first (A6),
+    else a winget install from a shell opened before the install. AETHER_SYSTEM_FFMPEG=1 skips the pinned build."""
+    pinned = None if os.environ.get("AETHER_SYSTEM_FFMPEG") == "1" else pinned_ffmpeg_bin()
+    if pinned is not None:
+        parts = os.environ.get("PATH", "").split(os.pathsep)
+        if not parts or os.path.normcase(parts[0]) != os.path.normcase(str(pinned)):
+            os.environ["PATH"] = os.pathsep.join([str(pinned), *parts])
+        return
     if sys.platform == "win32" and not shutil.which("ffmpeg"):
         found = _find_winget_ffmpeg()
         if found:
@@ -124,7 +153,7 @@ class Settings:
         extra = []
         if sys.platform == "win32":
             # Windows compatibility for the unmodified character-skill-build fork (see compat/win/README.md):
-            #  * sitecustomize.py: select() on pipes + PATHEXT resolution of 'npx' / 'sh' in subprocess
+            #  * sitecustomize.py: select() on pipes + PATHEXT resolution of bare npx / sh commands in subprocess (upstream tools)
             #  * bin/python3: upstream sh scripts call python3
             #  * Git for Windows provides sh.exe for tools/chrome.sh
             shim = str(self.root / "compat" / "win")
@@ -137,7 +166,7 @@ class Settings:
         if self.offline:
             env.update(
                 AETHER_OFFLINE="1",                 # compat/win shim: browsers get a dead proxy + no background networking
-                npm_config_offline="true",          # npx may only use the local npm cache
+                npm_config_offline="true",          # any npm a child runs may only use the local npm cache
                 npm_config_prefer_offline="true",
                 HF_HUB_OFFLINE="1",
                 # Any HTTP client that honours proxy variables fails fast instead of reaching the network.
@@ -146,12 +175,6 @@ class Settings:
                 NO_PROXY="127.0.0.1,localhost,::1", no_proxy="127.0.0.1,localhost,::1",
             )
         return env
-
-    def npx(self) -> str:
-        exe = shutil.which("npx.cmd" if sys.platform == "win32" else "npx")
-        if not exe:
-            raise AetherError("npx not found: install Node.js 22+ (see README.md)")
-        return exe
 
     def require_char_root(self) -> Path:
         if not (self.char_root / "tools" / "scene.py").is_file():

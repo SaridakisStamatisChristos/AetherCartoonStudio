@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from aethercartoon import screenplay
+from aethercartoon import renderer, screenplay
 from aethercartoon.config import Settings
 from aethercartoon.pipeline import Producer
 from aethercartoon.util import sha256_file
@@ -69,7 +69,11 @@ def test_hello_cold_then_warm(isolated):
     render_logs = list((gen / "logs").glob("*.render.log"))
     assert len(render_logs) == 1, "expected exactly one renderer invocation"
     render_log = render_logs[0].read_text(encoding="utf-8")
-    assert f"hyperframes@{s.hyperframes_version}" in render_log and " render " in render_log, "HyperFrames was not invoked"
+    entry = str(renderer.install_dir(s) / renderer.ENTRY)
+    assert entry in render_log and " render " in render_log, "the locked HyperFrames runtime was not invoked"
+    assert "npx" not in render_log.splitlines()[0], "rendered through npx (A6: locked runtime only)"
+    rt = cold["provenance"]["renderer"]
+    assert rt["ok"] and rt["lock_sha256"] == renderer.lock_sha256(s), "render not bound to the verified runtime"
     assert len(list((tmp / "cache" / "renders").glob("*.mp4"))) == 1
     assert len(list((tmp / "cache" / "speech").glob("*.wav"))) == 2
 
@@ -160,6 +164,36 @@ def test_selective_rebuild_corruption_recovery_and_force(isolated):
     assert all(not any(v.values()) for v in reused(forced).values())
     assert forced["speech_stats"]["synthesized"] == 4 and forced["speech_stats"]["reused"] == 0
     assert forced["release_qualified"] is True
+
+
+_SPEAK = """
+import sys
+from pathlib import Path
+from aethercartoon.config import Settings
+from aethercartoon.tts import SpeechEngine
+eng = SpeechEngine(Settings(cache_dir=Path(sys.argv[1])))
+print(eng.speak(sys.argv[-1], "af_heart").path.read_bytes().hex() if len(sys.argv) == 3 else
+      [eng.speak(t, "af_heart") for t in sys.argv[2:-1]] and eng.speak(sys.argv[-1], "af_heart").path.read_bytes().hex())
+"""
+
+
+def test_real_kokoro_speech_is_reproducible_across_processes_and_order(isolated):
+    """A6 / NEW-A5-06: the real Kokoro graph has random ops; the same request must give the same WAV bytes in a
+    fresh process and after other lines were synthesized in the same session (separate caches, no reuse)."""
+    s, tmp = isolated
+    line = "Reproducible speech, line one."
+
+    def run(cache, *texts):
+        p = subprocess.run([sys.executable, "-c", _SPEAK, str(tmp / cache), *texts], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", timeout=600)
+        assert p.returncode == 0, p.stderr[-2000:]
+        return p.stdout.strip().splitlines()[-1]
+
+    alone = run("c1", line)
+    after = run("c2", "A different line spoken first.", "And a second one.", line)
+    again = run("c3", line)
+    assert alone == again, "same request differs across processes"
+    assert alone == after, "a line's audio depends on what the session spoke before"
 
 
 def _cli(s: Settings, *args, wait=True):
