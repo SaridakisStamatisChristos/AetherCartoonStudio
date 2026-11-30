@@ -38,6 +38,7 @@ from .config import AetherError, Settings
 from .expect import scene_frames as _scene_frames
 from .locking import FileLock
 from .offline_audit import audit_composition
+from .perf import Perf
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
@@ -64,6 +65,15 @@ def normalize_cmd(raw: Path, info: dict, width: int, height: int, fps: int, out:
     vf = f"scale={width}:{height}:flags=lanczos,fps={fps},format=yuv420p"
     return cmd + ["-map", "0:v", "-map", "0:a" if info["audio"] else "1:a", "-vf", vf, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
                   "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-f", "mp4", out]
+
+
+def renderer_phases(phases: list, t_end: float) -> dict:
+    """Seconds per HyperFrames phase (from time-stamped `@hf-progress` codes) plus its settings lines (A7)."""
+    marks = [p for p in phases if "code" in p]
+    spans: dict = {}
+    for a, b in zip(marks, marks[1:] + [{"t": t_end}]):
+        spans[a["code"]] = round(spans.get(a["code"], 0.0) + b["t"] - a["t"], 3)
+    return {"phase_s": spans, "notes": [p["note"] for p in phases if "note" in p]}
 
 
 def log(msg: str) -> None:
@@ -105,17 +115,27 @@ class Producer:
         self.prov: Provenance | None = None
         self.lipsync: lipsync.Selection | None = None
         self.locks = settings.cache_dir / "locks"
+        self.perf = Perf()                  # A7 stage instrumentation (never changes outputs)
 
     def _lock(self, stage: str, key: str) -> FileLock:
         return FileLock(self.locks / f"{stage}-{key}.lock", what=f"{stage} {key[:10]}")
 
     # ------------------------------------------------------------------------------------------ #
     def produce(self, plan: FilmPlan, out_dir: Path | None = None) -> dict:
+        try:
+            return self._produce(plan, out_dir)
+        finally:
+            self.perf.flush_env()
+
+    def _produce(self, plan: FilmPlan, out_dir: Path | None) -> dict:
         t0 = time.perf_counter()
+        P = self.perf
         char_root = self.s.require_char_root()
         self.prov = Provenance(self.s, self.mode)
-        self.prov.check()
-        self.lipsync = lipsync.select(plan.lipsync, lipsync.identify(self.s), self.mode)
+        with P.stage("provenance"):
+            self.prov.check()
+        with P.stage("lipsync_select"):
+            self.lipsync = lipsync.select(plan.lipsync, lipsync.identify(self.s), self.mode)
         if self.lipsync.dev_problem:
             self.prov.problems.append(f"lipsync: {self.lipsync.dev_problem}")
         for p in self.prov.problems:
@@ -142,14 +162,27 @@ class Producer:
                 results = []
                 for sc in plan.scenes:
                     log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
-                    speech = self._speech(sc)
-                    comp, timings, ckey, c_reused, snap = self._compile(sc, plan, char_root, speech, logs)
-                    rkey, raw, r_reused = self._render(comp, ckey, plan, bool(sc.lines), logs)
-                    pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
+                    with P.stage("speech", scene=sc.id, lines=len(sc.lines)) as rec:
+                        speech = self._speech(sc)
+                        rec.update(cached=sum(bool(c["cached"]) for c in speech), audio_s=round(sum(c["duration_s"] or 0 for c in speech), 3))
+                    with P.stage("compile", scene=sc.id) as rec:
+                        comp, timings, ckey, c_reused, snap = self._compile(sc, plan, char_root, speech, logs)
+                        rec["cached"] = c_reused
+                    with P.stage("render", scene=sc.id, frames=scene_frames(timings.get("duration"), plan.fps), fps=plan.fps,
+                                 quality=plan.quality, canvas=list(plan.canvas)) as rec:
+                        rkey, raw, r_reused = self._render(comp, ckey, plan, bool(sc.lines), logs, rec)
+                        rec["cached"] = r_reused
+                    with P.stage("normalize", scene=sc.id) as rec:
+                        pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
+                        rec.update(cached=p_reused, bytes=part.stat().st_size)
                     results.append(SceneResult(sc.id, comp, timings, ckey, rkey, pkey, part, ffprobe(part)["duration"], speech,
                                                {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
-                    publish.copy_scene_evidence(comp, cand / "scenes" / sc.id, exclude={STAMP})
-                film = self._assemble(plan, results, cand, logs)
+                    with P.stage("evidence", scene=sc.id):
+                        publish.copy_scene_evidence(comp, cand / "scenes" / sc.id, exclude={STAMP})
+                with P.stage("assemble", scenes=len(results)) as rec:
+                    film = self._assemble(plan, results, cand, logs)
+                    rec.update(cached=film["reused"], bytes=(cand / "film.mp4").stat().st_size, frames=film["expected_frames"],
+                               duration_s=round(film["duration"], 3))
                 write_json(cand / "library.json", {"characters": plan.library})
                 if plan.source:
                     shutil.copy2(plan.source, cand / "screenplay.json")
@@ -157,6 +190,7 @@ class Producer:
                 write_json(cand / "manifest.json", manifest)
             except BaseException as exc:
                 (cand / "error.txt").write_text("".join(traceback.format_exception(exc))[-20000:], encoding="utf-8")
+                P.write(logs / "perf.json")
                 publish.settle(out_dir, gid, cand, "failed")
                 raise
 
@@ -164,11 +198,13 @@ class Producer:
             if self.verify:
                 from .verify import status_of, summary, verify_film
 
-                report = verify_film(cand, plan.library)
+                with P.stage("verify"):
+                    report = verify_film(cand, plan.library, perf=P)
                 log("verification:\n" + summary(report))
             # Only a PASS is published. A FAIL goes to failed/; UNVERIFIED (a required check could not be measured,
             # e.g. no Chrome for the DOM probe) and --no-verify go to unverified/. Neither replaces CURRENT.json.
             state = "unverified" if report is None else {"PASS": "verified", "FAIL": "failed"}.get(status_of(report), "unverified")
+            P.write(logs / "perf.json")
             dest = publish.settle(out_dir, gid, cand, state, film["sha256"])
         manifest["published"] = {"state": state, "generation": dest.relative_to(out_dir).as_posix(), "dir": str(dest)}
         manifest["verification"] = report
@@ -299,7 +335,7 @@ class Producer:
     def _cached(self, store: CacheStore, key: str) -> bool:
         return not self.force and store.lookup(key, media_meta_unchanged) is not None
 
-    def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path):
+    def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path, rec: dict | None = None):
         key = stable_hash({"v": STAGE_VERSION["render"], "compile": ckey, "fps": plan.fps, "quality": plan.quality,
                            "canvas": list(plan.canvas), "deps": self.prov.render_inputs()})
         if self._cached(self.renders, key):
@@ -319,15 +355,19 @@ class Producer:
             hfcache = _unique(comp, ".hfcache")
             t = time.perf_counter()
             log(f"    render  HyperFrames {self.s.hyperframes_version} ...")
+            phases: list = []
             try:
                 shutil.copytree(comp, stage, ignore=shutil.ignore_patterns(STAMP))
                 # Pinned local runtime + provisioned browser + a private, disposable CLI cache (A6): no npx, no downloads.
                 run([*renderer.command(self.s), "render", "--fps", str(plan.fps), "--quality", plan.quality,
                      "-o", tmp, "."], cwd=stage, env=renderer.render_env(self.s, self.env, hfcache), log=logs / f"{comp.name[:12]}.render.log",
-                    what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"])
+                    what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"], phases=phases)
                 meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
                 self.renders.publish(key, tmp, meta, {"compile": ckey})
             finally:
+                if rec is not None:
+                    rec["renderer"] = renderer_phases(phases, t_end=time.time())
+                    rec["gpu_mode_env"] = self.env.get("PRODUCER_BROWSER_GPU_MODE")
                 if tmp.exists():
                     tmp.unlink()
                 shutil.rmtree(stage, ignore_errors=True)

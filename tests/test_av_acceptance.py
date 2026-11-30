@@ -485,6 +485,22 @@ def test_report_is_unverified_without_probe_and_never_published(gen, monkeypatch
     assert V.status_of(rep) == "UNVERIFIED" and V.status_of({"pass": True}) == "PASS" and V.status_of({"pass": False}) == "FAIL"
 
 
+def test_perf_instrumentation_does_not_change_the_report(gen, monkeypatch):
+    """A7: sub-stage timing is observational only."""
+    from aethercartoon import probe
+    from aethercartoon.perf import Perf
+
+    monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
+    plain = V.verify_film(gen, sheet=False, write=False)
+    p = Perf()
+    timed = V.verify_film(gen, sheet=False, write=False, perf=p)
+    assert json.dumps(plain, sort_keys=True) == json.dumps(timed, sort_keys=True)
+    stages = [e["stage"] for e in p.events]
+    assert stages == ["verify.decode_video", "verify.decode_audio", "verify.audio", "verify.cues", "verify.dom_probe",
+                      "verify.crops", "verify.visual"]
+    assert p.events[0]["frames"] == plain["checks"]["decode"]["frames"]
+
+
 def test_truncated_film_fails_frames_and_duration(gen, tmp_path, monkeypatch):
     from aethercartoon import probe
     monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))

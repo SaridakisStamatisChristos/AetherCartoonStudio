@@ -1,0 +1,91 @@
+"""A7: stage instrumentation records what it measures and never changes behaviour or outputs."""
+import json
+import sys
+import time
+
+import pytest
+
+from aethercartoon import perf as perf_mod
+from aethercartoon.config import AetherError
+from aethercartoon.pipeline import renderer_phases
+from aethercartoon.util import run
+
+CHILD = r"""
+import sys, time
+print("   30fps . looks (CRF 16) . auto workers (4 cores usable)")
+print("   GPU: software")
+for code in ["compile", "compile", "capture", "capture", "encode"]:
+    print('@hf-progress {"code":"%s","pct":1}' % code, flush=True)
+    time.sleep(0.15)
+print("done")
+sys.exit(int(sys.argv[1]))
+"""
+
+
+def test_stage_records_wall_cpu_memory_nesting_and_errors(tmp_path, monkeypatch):
+    p = perf_mod.Perf()
+    with p.stage("outer", scene="s1") as rec:
+        rec["cached"] = False
+        with p.stage("inner"):
+            t = time.perf_counter()
+            while time.perf_counter() - t < 0.05:
+                pass
+    with pytest.raises(ValueError):
+        with p.stage("broken"):
+            raise ValueError("x")
+    inner, outer, broken = p.events
+    assert inner["stage"] == "inner" and inner["parent"] == "outer" and inner["wall_s"] >= 0.05 and inner["cpu_s"] > 0
+    assert outer["scene"] == "s1" and outer["cached"] is False and outer["wall_s"] >= inner["wall_s"] and "parent" not in outer
+    assert broken["error"] == "ValueError"
+    for e in p.events:
+        assert e["peak_rss_mb"] is not None and e["peak_rss_mb"] >= e["rss_mb"] > 0
+        assert (e["children_cpu_s"] is None) == (sys.platform == "win32")
+    p.write(tmp_path / "perf.json")
+    doc = json.loads((tmp_path / "perf.json").read_text(encoding="utf-8"))
+    assert doc["schema"] == 1 and [e["stage"] for e in doc["events"]] == ["inner", "outer", "broken"]
+
+    target = tmp_path / "env.jsonl"
+    monkeypatch.setenv("AETHER_PERF", str(target))
+    p.flush_env()
+    rows = [json.loads(x) for x in target.read_text(encoding="utf-8").splitlines()]
+    assert [r["stage"] for r in rows] == ["inner", "outer", "broken"] and all("pid" in r for r in rows)
+
+
+def test_null_recorder_is_inert():
+    with perf_mod.NULL.stage("x", a=1) as rec:
+        rec["b"] = 2
+    assert perf_mod.NULL.events == []
+
+
+@pytest.mark.parametrize("code", [0, 3])
+def test_run_phase_capture_keeps_log_bytes_and_tail(tmp_path, code):
+    """The opt-in reader must produce exactly the log and tail of the default path, plus phase timestamps."""
+    script = tmp_path / "child.py"
+    script.write_text(CHILD, encoding="utf-8")
+    results = {}
+    for mode in ("plain", "phases"):
+        log = tmp_path / f"{mode}.log"
+        phases = [] if mode == "phases" else None
+        try:
+            out = run([sys.executable, script, code], log=log, what="child", phases=phases)
+            results[mode] = ("ok", out.stdout, phases)
+        except AetherError as e:
+            results[mode] = ("err", str(e).replace(str(tmp_path / mode), "<log>"), phases)
+        body = log.read_text(encoding="utf-8").split("\n", 2)[2]          # drop the command/timing header
+        results[mode] += (body,)
+    assert results["plain"][0] == results["phases"][0] == ("ok" if code == 0 else "err")
+    assert results["plain"][1] == results["phases"][1] and results["plain"][3] == results["phases"][3]
+    phases = results["phases"][2]
+    assert [p["code"] for p in phases if "code" in p] == ["compile", "capture", "encode"]   # changes only
+    notes = [p["note"] for p in phases if "note" in p]
+    assert any("workers" in n for n in notes) and any("GPU" in n for n in notes)
+    ts = [p["t"] for p in phases if "code" in p]
+    assert ts == sorted(ts) and ts[1] - ts[0] >= 0.25
+
+
+def test_renderer_phase_spans():
+    ph = [{"note": "GPU: software", "t": 0.0}, {"code": "compile", "t": 10.0}, {"code": "capture", "t": 12.5},
+          {"code": "encode", "t": 40.0}, {"code": "capture", "t": 41.0}]
+    r = renderer_phases(ph, t_end=50.0)
+    assert r == {"phase_s": {"compile": 2.5, "capture": 36.5, "encode": 1.0}, "notes": ["GPU: software"]}
+    assert renderer_phases([], t_end=1.0) == {"phase_s": {}, "notes": []}

@@ -99,9 +99,15 @@ def cmd_status(a) -> int:
 
 def cmd_verify(a) -> int:
     from .screenplay import load_library
+    from .perf import Perf
     from .verify import summary, verify_film
 
-    report = verify_film(Path(a.out_dir), load_library(_settings(a)), write=False)
+    perf = Perf()                           # A7: sub-stage timings go to $AETHER_PERF when set; never into the report
+    try:
+        with perf.stage("verify"):
+            report = verify_film(Path(a.out_dir), load_library(_settings(a)), write=False, perf=perf)
+    finally:
+        perf.flush_env()
     print(summary(report) if not a.json else json.dumps(report, indent=2))
     return 0 if report["pass"] else 2
 
