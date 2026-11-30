@@ -29,6 +29,7 @@ import shutil
 import sys
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -168,25 +169,44 @@ class Producer:
             logs = cand / "logs"
             try:
                 results = []
-                for sc in plan.scenes:
-                    log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
+
+                def prepare(sc):
                     with P.stage("speech", scene=sc.id, lines=len(sc.lines)) as rec:
                         speech = self._speech(sc)
                         rec.update(cached=sum(bool(c["cached"]) for c in speech), audio_s=round(sum(c["duration_s"] or 0 for c in speech), 3))
                     with P.stage("compile", scene=sc.id) as rec:
                         comp, timings, ckey, c_reused, snap = self._compile(sc, plan, char_root, speech, logs)
                         rec["cached"] = c_reused
-                    with P.stage("render", scene=sc.id, frames=scene_frames(timings.get("duration"), plan.fps), fps=plan.fps,
-                                 quality=plan.quality, canvas=list(plan.canvas)) as rec:
-                        rkey, raw, r_reused = self._render(comp, ckey, plan, bool(sc.lines), logs, rec)
-                        rec["cached"] = r_reused
-                    with P.stage("normalize", scene=sc.id) as rec:
-                        pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
-                        rec.update(cached=p_reused, bytes=part.stat().st_size)
-                    results.append(SceneResult(sc.id, comp, timings, ckey, rkey, pkey, part, ffprobe(part)["duration"], speech,
-                                               {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
-                    with P.stage("evidence", scene=sc.id):
-                        publish.copy_scene_evidence(comp, cand / "scenes" / sc.id, exclude={STAMP})
+                    return speech, comp, timings, ckey, c_reused, snap
+
+                # A7: speech + compile of scene i+1 run on one helper thread while scene i renders (render is mostly
+                # browser/GPU time with spare CPU). Each thread holds at most one stage lock and never waits for a lock
+                # while holding one, so the A3 deadlock argument still holds. AETHER_PREPARE_AHEAD=0: strictly serial.
+                ahead = os.environ.get("AETHER_PREPARE_AHEAD", "1") != "0"
+                pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="prepare") if ahead else None
+                pending = pool.submit(prepare, plan.scenes[0]) if pool and plan.scenes else None
+                try:
+                    for i, sc in enumerate(plan.scenes):
+                        log(f"[{sc.index + 1}/{len(plan.scenes)}] scene {sc.id}")
+                        if pending is not None:
+                            speech, comp, timings, ckey, c_reused, snap = pending.result()
+                            pending = pool.submit(prepare, plan.scenes[i + 1]) if i + 1 < len(plan.scenes) else None
+                        else:
+                            speech, comp, timings, ckey, c_reused, snap = prepare(sc)
+                        with P.stage("render", scene=sc.id, frames=scene_frames(timings.get("duration"), plan.fps), fps=plan.fps,
+                                     quality=plan.quality, canvas=list(plan.canvas)) as rec:
+                            rkey, raw, r_reused = self._render(comp, ckey, plan, bool(sc.lines), logs, rec, rec["frames"])
+                            rec["cached"] = r_reused
+                        with P.stage("normalize", scene=sc.id) as rec:
+                            pkey, part, p_reused = self._normalize(raw, rkey, plan, logs)
+                            rec.update(cached=p_reused, bytes=part.stat().st_size)
+                        results.append(SceneResult(sc.id, comp, timings, ckey, rkey, pkey, part, ffprobe(part)["duration"], speech,
+                                                   {"compile": c_reused, "render": r_reused, "normalize": p_reused}, snap))
+                        with P.stage("evidence", scene=sc.id):
+                            publish.copy_scene_evidence(comp, cand / "scenes" / sc.id, exclude={STAMP})
+                finally:
+                    if pool is not None:
+                        pool.shutdown(wait=True, cancel_futures=True)   # a running compile finishes (or times out) first
                 with P.stage("assemble", scenes=len(results)) as rec:
                     film = self._assemble(plan, results, cand, logs)
                     rec.update(cached=film["reused"], bytes=(cand / "film.mp4").stat().st_size, frames=film["expected_frames"],
@@ -345,7 +365,7 @@ class Producer:
     def _cached(self, store: CacheStore, key: str) -> bool:
         return not self.force and store.lookup(key, media_meta_unchanged) is not None
 
-    def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path, rec: dict | None = None):
+    def _render(self, comp: Path, ckey: str, plan: FilmPlan, need_audio: bool, logs: Path, rec: dict | None = None, frames: int = 0):
         key = stable_hash({"v": STAGE_VERSION["render"], "compile": ckey, "fps": plan.fps, "quality": plan.quality,
                            "canvas": list(plan.canvas), "deps": self.prov.render_inputs()})
         if self._cached(self.renders, key):
@@ -371,13 +391,11 @@ class Producer:
                 # Pinned local runtime + provisioned browser + a private, disposable CLI cache (A6): no npx, no downloads.
                 env = renderer.render_env(self.s, self.env, hfcache)
                 avail = available_mb()
-                cap = None if env.get("PRODUCER_MAX_WORKERS") else renderer.worker_cap(plan.canvas, avail, env.get("AETHER_RENDER_WORKERS"))
-                if cap is not None:
-                    env["PRODUCER_MAX_WORKERS"] = str(cap)
+                workers = renderer.render_workers(frames, plan.canvas, avail, env.get("AETHER_RENDER_WORKERS"))
                 if rec is not None:
-                    rec.update(available_mb=None if avail is None else round(avail), worker_cap=env.get("PRODUCER_MAX_WORKERS"))
+                    rec.update(available_mb=None if avail is None else round(avail), workers_requested=workers)
                 run([*renderer.command(self.s), "render", "--fps", str(plan.fps), "--quality", plan.quality,
-                     "-o", tmp, "."], cwd=stage, env=env, log=logs / f"{comp.name[:12]}.render.log",
+                     *(["--workers", str(workers)] if workers else []), "-o", tmp, "."], cwd=stage, env=env, log=logs / f"{comp.name[:12]}.render.log",
                     what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"], phases=phases)
                 meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
                 self.renders.publish(key, tmp, meta, {"compile": ckey})

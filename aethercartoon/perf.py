@@ -3,7 +3,7 @@
 Standard library only. What this process can measure exactly is recorded here:
 
   wall_s           perf_counter interval
-  cpu_s            user+system CPU of THIS Python process during the stage (time.process_time)
+  cpu_s            user+system CPU of the thread running the stage (time.thread_time)
   children_cpu_s   POSIX only: user+system CPU of child processes reaped during the stage (RUSAGE_CHILDREN delta;
                    includes grandchildren their parents reaped). None on Windows, where no stdlib counter exists.
   rss_mb           resident set of this process at the end of the stage
@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -103,19 +104,28 @@ def _r(x, nd=3):
 
 
 class Perf:
-    """Collects stage events; `stage()` is re-entrant (nested stages are recorded with their parent's name)."""
+    """Collects stage events; `stage()` is re-entrant (nested stages are recorded with their parent's name) and
+    thread-aware (each thread nests separately; events from other than the main thread carry `thread`)."""
 
     def __init__(self) -> None:
         self.events: list[dict] = []
-        self._stack: list[str] = []
+        self._local = threading.local()
+
+    @property
+    def _stack(self) -> list[str]:
+        if not hasattr(self._local, "stack"):
+            self._local.stack = []
+        return self._local.stack
 
     @contextmanager
     def stage(self, name: str, **attrs):
         rec = {"stage": name, **attrs}
         if self._stack:
             rec["parent"] = self._stack[-1]
+        if threading.current_thread() is not threading.main_thread():
+            rec["thread"] = threading.current_thread().name
         self._stack.append(name)
-        t0, w0, c0, k0 = time.time(), time.perf_counter(), time.process_time(), _children_cpu()
+        t0, w0, c0, k0 = time.time(), time.perf_counter(), time.thread_time(), _children_cpu()
         try:
             yield rec
         except BaseException as exc:
@@ -125,7 +135,7 @@ class Perf:
             self._stack.pop()
             k1 = _children_cpu()
             rss, peak = _mem()
-            rec.update(t0=round(t0, 3), wall_s=_r(time.perf_counter() - w0), cpu_s=_r(time.process_time() - c0),
+            rec.update(t0=round(t0, 3), wall_s=_r(time.perf_counter() - w0), cpu_s=_r(time.thread_time() - c0),
                        children_cpu_s=None if k0 is None or k1 is None else _r(k1 - k0), rss_mb=_r(rss, 1), peak_rss_mb=_r(peak, 1))
             self.events.append(rec)
 

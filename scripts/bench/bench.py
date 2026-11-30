@@ -158,7 +158,7 @@ def run_one(cmd: list, env: dict, interval: float, perf_file: Path, log_file: Pa
         sm.join()
     events = [json.loads(x) for x in perf_file.read_text(encoding="utf-8").splitlines()] if perf_file.exists() else []
     s = sm.samples
-    top = sum(e["wall_s"] for e in events if "parent" not in e and not e["stage"].startswith("verify."))
+    top = sum(e["wall_s"] for e in events if "parent" not in e and "thread" not in e and not e["stage"].startswith("verify."))
     return {"unattributed_s": round(wall - top, 2) if events else None,"cmd": [str(c) for c in cmd], "exit": code, "t0": round(t0, 3), "wall_s": round(wall, 2),
             "tree_cpu_s": round(s[-1][2], 2) if s else None, "tree_peak_rss_mb": round(max(x[1] for x in s), 1) if s else None,
             "max_procs": sm.max_procs, "samples": len(s), "interval_s": interval,

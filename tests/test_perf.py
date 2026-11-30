@@ -93,18 +93,19 @@ def test_renderer_phase_spans():
     assert renderer_phases([{"workers": 4, "t": 1.0}], t_end=1.0) == {"phase_s": {}, "notes": [], "workers": 4}
 
 
-def test_render_worker_cap_follows_available_memory():
+def test_render_workers_follow_hyperframes_rule_and_available_memory():
     from aethercartoon import renderer
     from aethercartoon.perf import available_mb
 
-    hd = (1920, 1080)
-    assert renderer.worker_cap(hd, 4434) == 2                     # baseline laptop: (4434 - 1024) // 1400
-    assert renderer.worker_cap(hd, 900) == 1                      # never below one worker
-    assert renderer.worker_cap(hd, 64000) == renderer.MAX_WORKERS
-    assert renderer.worker_cap((1280, 720), 4434) == 5            # smaller canvas, smaller browsers
-    assert renderer.worker_cap(hd, None) is None                  # unknown memory: HyperFrames decides
-    assert renderer.worker_cap(hd, 4434, "3") == 3 and renderer.worker_cap(hd, 4434, "auto") is None
+    hd, w = (1920, 1080), renderer.render_workers
+    assert w(741, hd, 64000, cpus=24) == 6                       # HyperFrames' auto ceiling on 24 cores
+    assert w(741, hd, 4434, cpus=24) == 2                        # baseline laptop memory: (4434 - 1024) // 1400
+    assert w(741, hd, 900, cpus=24) == 1                         # memory wins over the 2-worker floor
+    assert w(100, hd, 64000, cpus=24) == 3 and w(59, hd, 64000, cpus=24) == 1 and w(130, hd, 64000, cpus=4) == 2
+    assert w(741, (1280, 720), 4434, cpus=24) == 5               # smaller canvas, smaller browsers
+    assert w(741, hd, None, cpus=24) == 6                        # memory unknown: HyperFrames' rule only
+    assert w(741, hd, 4434, "3") == 3 and w(741, hd, 4434, "auto") is None
     with pytest.raises(AetherError):
-        renderer.worker_cap(hd, 4434, "0")
+        w(741, hd, 4434, "0")
     a = available_mb()
     assert a is not None and a > 0
