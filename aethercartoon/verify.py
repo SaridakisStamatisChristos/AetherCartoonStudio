@@ -153,9 +153,11 @@ def cue_audio_agreement(pcm, sr: int, mouth_cues: list, hop: float = 0.01, neutr
     scan = np.array([phi(open_at(s)) for s in lags])
     best = float(scan.max())
     k = min((i for i in range(lags.size) if scan[i] >= best - 1e-9), key=lambda i: abs(lags[i]))   # ties: nearest to 0
-    far = scan[np.abs(lags) > CUE_PEAK_LAG_S + 1e-9]
+    farm = np.abs(lags) > CUE_PEAK_LAG_S + 1e-9
+    far = scan[farm]
+    far_lag = float(lags[farm][int(np.argmax(far))]) if far.size else None
     return {"phi": round(phi(open_at(0.0)), 3), "peak_lag_s": float(lags[k]), "peak_phi": round(best, 3),
-            "best_far_phi": round(float(far.max()), 3) if far.size else None}
+            "best_far_phi": round(float(far.max()), 3) if far.size else None, "best_far_lag_s": far_lag}
 
 
 def _cue_items_ok(mc) -> bool:
@@ -253,7 +255,7 @@ def _check_cues(exp, clips) -> dict:
                 if agreement["phi"] < CUE_PHI_MIN:
                     problems.append(f"open shapes do not follow the voiced audio (phi {agreement['phi']:.2f} < {CUE_PHI_MIN})")
                 if agreement["best_far_phi"] is not None and agreement["best_far_phi"] > agreement["phi"] + CUE_PHI_MARGIN:
-                    problems.append(f"cues fit the audio better displaced by {agreement['peak_lag_s']:+.2f} s (phi {agreement['best_far_phi']:.2f} "
+                    problems.append(f"cues fit the audio better displaced by {agreement['best_far_lag_s']:+.2f} s (phi {agreement['best_far_phi']:.2f} "
                                     f"vs {agreement['phi']:.2f} in place, beyond +-{CUE_PEAK_LAG_S} s)")
             lines.append({**base, "status": "FAIL" if problems else "PASS", "shapes": len(mc), "method": md.get("method"),
                           "audio_agreement": agreement, "problems": problems})

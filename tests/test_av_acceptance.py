@@ -340,6 +340,8 @@ def test_cue_audio_agreement_detects_displacement():
     bad = V.cue_audio_agreement(x, 16000, [{"start": 0, "end": 0.3, "value": "X"}] + [c for c in late if c["end"] > c["start"]])
     assert ok["phi"] > 0.8 and abs(ok["peak_lag_s"]) <= 0.04
     assert abs(bad["peak_lag_s"] - 0.3) <= 0.06 and bad["phi"] < ok["phi"]
+    # the reported far lag is where best_far_phi was found (A7: the message used to print peak_lag_s, inside +-0.15 s)
+    assert abs(bad["best_far_lag_s"]) > V.CUE_PEAK_LAG_S and abs(bad["best_far_lag_s"] - 0.3) <= 0.06
 
 
 @pytest.mark.parametrize("edit,needle", [

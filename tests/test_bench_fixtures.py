@@ -13,7 +13,7 @@ longform = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(longform)
 
 
-@pytest.mark.parametrize("minutes,name", [(5, "longform-5min.screenplay.json")])
+@pytest.mark.parametrize("minutes,name", [(2, "longform-2min.screenplay.json"), (5, "longform-5min.screenplay.json")])
 def test_committed_fixture_is_regenerated_byte_identically(minutes, name):
     committed = (ROOT / "examples" / "bench" / name).read_bytes().replace(b"\r\n", b"\n")
     assert longform.dumps(longform.build(minutes)).encode("utf-8") == committed
