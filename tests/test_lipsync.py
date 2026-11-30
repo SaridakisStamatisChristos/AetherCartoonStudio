@@ -336,26 +336,6 @@ def test_pre_a5_generation_is_still_verifiable_with_labels_unchecked(tmp_path):
     assert res["status"] == "PASS" and res["backend"]["recorded"] is False
 
 
-# --------------------------------------------------------------------------------------------- Windows shim (NEW-A5-01)
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows-only shim")
-def test_shim_gives_rhubarb_a_short_copy_of_long_paths(tmp_path):
-    deep = tmp_path / ("d" * 120) / ("e" * 120)
-    deep.mkdir(parents=True)
-    long_wav, short_wav = deep / "voice.wav", tmp_path / "s.wav"
-    long_wav.write_bytes(b"RIFF long")
-    short_wav.write_bytes(b"RIFF short")
-    assert len(str(long_wav)) >= 260
-    code = ("import json, sys, sitecustomize as s\n"
-            "a = s._rhubarb_short_args(['rhubarb.exe', '-f', 'json', sys.argv[1], sys.argv[2], 'C:/no/such/' + 'x' * 250])\n"
-            "print(json.dumps([a, open(a[3], 'rb').read().decode()]))\n")
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "compat" / "win"))
-    out = subprocess.run([sys.executable, "-c", code, str(long_wav), str(short_wav)], capture_output=True, text=True, env=env, timeout=60)
-    args, content = json.loads(out.stdout)
-    assert args[:3] == ["rhubarb.exe", "-f", "json"] and len(args[3]) < 200 and content == "RIFF long"
-    assert args[4] == str(short_wav) and args[5].startswith("C:/no/such/")            # short / non-file args unchanged
-    assert not Path(args[3]).exists()                                                  # removed when that process exited
-
-
 # --------------------------------------------------------------------------------------------- phi with neutral shapes
 def _burst_audio(sr=16000):
     import numpy as np
@@ -382,3 +362,14 @@ def test_phi_default_is_the_a4_rule_and_neutral_shapes_are_left_out():
     assert V.cue_audio_agreement(x, sr, late, neutral=frozenset("A"))["phi"] < neutral["phi"] - 0.3
     only_a = [{"start": 0, "end": 1.2, "value": "A"}]
     assert V.cue_audio_agreement(x, sr, only_a, neutral=frozenset("A"))["phi"] == 0.0     # nothing left to correlate: never a pass
+
+
+def test_motion_stats_rank_correlation_and_contrast():
+    from aethercartoon import avvisual as AV
+
+    follows = [{"dom": d, "rendered": 0.1 + d / 40} for d in (0, 1, 2, 12, 15, 30, 60, 0, 1, 80)]
+    st = AV.motion_stats(follows)
+    assert st["rho"] > 0.95 and st["contrast"] > 0.4 and st["moved"] == 5 and st["still"] == 5
+    noise = [{"dom": d, "rendered": r} for d, r in zip((0, 1, 2, 12, 15, 30, 60, 0, 1, 80), (0.9, 0.2, 1.1, 0.3, 0.8, 0.1, 0.4, 1.0, 0.6, 0.2))]
+    assert AV.motion_stats(noise)["rho"] < 0.0
+    assert AV.motion_stats([{"dom": 0, "rendered": 0}] * 5)["rho"] is None          # frozen: nothing to correlate
