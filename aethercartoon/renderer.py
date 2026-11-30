@@ -199,6 +199,32 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
     return env
 
 
+# A7: capture-worker memory. HyperFrames sizes its worker pool from cores and TOTAL memory; measured on a 16 GB laptop
+# (a-day-out, 1080p): 5 workers, process tree 7.9 GB, available RAM down to 33 MB (paging). Each capture worker (one
+# headless Chrome) needs about WORKER_MB at 1920x1080, scaled by canvas area. The engine caps the pool by the memory
+# AVAILABLE when the render starts, keeping RESERVE_MB free; HyperFrames still applies its own frame/CPU limits below
+# the cap. AETHER_RENDER_WORKERS=N forces a cap of N; AETHER_RENDER_WORKERS=auto leaves HyperFrames' own sizing.
+# The cap never changes the frames rendered (render keys ignore it; film identity is checked by the A7 benchmarks).
+WORKER_MB = 1400
+RESERVE_MB = 1024
+MAX_WORKERS = 16
+
+
+def worker_cap(canvas, available_mb: float | None, override: str | None = None) -> int | None:
+    """PRODUCER_MAX_WORKERS for one render, or None to leave HyperFrames' own sizing."""
+    if override:
+        if override.strip().lower() == "auto":
+            return None
+        n = int(override)
+        if n < 1:
+            raise AetherError(f"AETHER_RENDER_WORKERS={override!r}: must be a positive integer or 'auto'")
+        return min(n, MAX_WORKERS)
+    if available_mb is None:
+        return None
+    per = max(400.0, WORKER_MB * canvas[0] * canvas[1] / (1920 * 1080))
+    return max(1, min(MAX_WORKERS, int((available_mb - RESERVE_MB) // per)))
+
+
 def _default_hf_cache() -> Path:
     named = os.environ.get("HYPERFRAMES_CACHE_DIR")
     return Path(named) if named else Path.home() / ".cache" / "hyperframes"

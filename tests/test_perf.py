@@ -91,3 +91,20 @@ def test_renderer_phase_spans():
     r = renderer_phases(ph, t_end=50.0)
     assert r == {"phase_s": {"compile": 2.5, "capture": 36.5, "encode": 1.0}, "notes": ["GPU: software"], "workers": None}
     assert renderer_phases([{"workers": 4, "t": 1.0}], t_end=1.0) == {"phase_s": {}, "notes": [], "workers": 4}
+
+
+def test_render_worker_cap_follows_available_memory():
+    from aethercartoon import renderer
+    from aethercartoon.perf import available_mb
+
+    hd = (1920, 1080)
+    assert renderer.worker_cap(hd, 4434) == 2                     # baseline laptop: (4434 - 1024) // 1400
+    assert renderer.worker_cap(hd, 900) == 1                      # never below one worker
+    assert renderer.worker_cap(hd, 64000) == renderer.MAX_WORKERS
+    assert renderer.worker_cap((1280, 720), 4434) == 5            # smaller canvas, smaller browsers
+    assert renderer.worker_cap(hd, None) is None                  # unknown memory: HyperFrames decides
+    assert renderer.worker_cap(hd, 4434, "3") == 3 and renderer.worker_cap(hd, 4434, "auto") is None
+    with pytest.raises(AetherError):
+        renderer.worker_cap(hd, 4434, "0")
+    a = available_mb()
+    assert a is not None and a > 0

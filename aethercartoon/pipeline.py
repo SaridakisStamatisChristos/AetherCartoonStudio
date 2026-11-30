@@ -38,7 +38,7 @@ from .config import AetherError, Settings
 from .expect import scene_frames as _scene_frames
 from .locking import FileLock
 from .offline_audit import audit_composition
-from .perf import Perf
+from .perf import Perf, available_mb
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
@@ -363,8 +363,15 @@ class Producer:
             try:
                 shutil.copytree(comp, stage, ignore=shutil.ignore_patterns(STAMP))
                 # Pinned local runtime + provisioned browser + a private, disposable CLI cache (A6): no npx, no downloads.
+                env = renderer.render_env(self.s, self.env, hfcache)
+                avail = available_mb()
+                cap = None if env.get("PRODUCER_MAX_WORKERS") else renderer.worker_cap(plan.canvas, avail, env.get("AETHER_RENDER_WORKERS"))
+                if cap is not None:
+                    env["PRODUCER_MAX_WORKERS"] = str(cap)
+                if rec is not None:
+                    rec.update(available_mb=None if avail is None else round(avail), worker_cap=env.get("PRODUCER_MAX_WORKERS"))
                 run([*renderer.command(self.s), "render", "--fps", str(plan.fps), "--quality", plan.quality,
-                     "-o", tmp, "."], cwd=stage, env=renderer.render_env(self.s, self.env, hfcache), log=logs / f"{comp.name[:12]}.render.log",
+                     "-o", tmp, "."], cwd=stage, env=env, log=logs / f"{comp.name[:12]}.render.log",
                     what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"], phases=phases)
                 meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
                 self.renders.publish(key, tmp, meta, {"compile": ckey})

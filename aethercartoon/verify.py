@@ -33,6 +33,7 @@ import json
 import math
 import re
 import subprocess
+from contextlib import ExitStack
 from pathlib import Path
 
 from .config import AetherError
@@ -331,31 +332,29 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
                                  problems=dprob)
         checks["timeline"] = _st("FAIL" if exp.problems else "PASS", lines=len(exp.lines), scenes=len(exp.scenes), problems=exp.problems[:30])
 
-        clips, cerr = {}, []
-        with P.stage("verify.audio", lines=len(exp.lines), duration_s=round(float(exp.duration), 3)):
-            for ln in exp.lines:
-                if ln.wav is not None and ln.clip_src not in clips:
-                    try:
-                        clips[ln.clip_src] = avaudio.decode(ln.wav)
-                    except ValueError as e:
-                        cerr.append(str(e))
-            try:
-                film_pcm = avaudio.decode(film)
-                dlg, mix = avaudio.check_dialogue(exp, film_pcm, clips)
-            except ValueError as e:
-                dlg = mix = {"status": "FAIL", "problems": [str(e)]}
-        checks["dialogue"] = _st(dlg.pop("status"), **dlg)
-        checks["audio_mix"] = _st(mix.pop("status"), **mix)
+        # A7 / AC-14: film and clips are decoded to temporary 16 kHz WAVs and read in windows (bounded memory).
+        with ExitStack() as audio:
+            with P.stage("verify.audio_decode", lines=len(exp.lines), duration_s=round(float(exp.duration), 3)):
+                src, clips = audio.enter_context(avaudio.decoded(film, exp.lines))
+            with P.stage("verify.audio"):
+                try:
+                    if isinstance(src, ValueError):
+                        raise src
+                    dlg, mix = avaudio.check_dialogue(exp, src, clips)
+                except ValueError as e:
+                    dlg = mix = {"status": "FAIL", "problems": [str(e)]}
+            checks["dialogue"] = _st(dlg.pop("status"), **dlg)
+            checks["audio_mix"] = _st(mix.pop("status"), **mix)
 
-        entries = [(ln.start, ln.end, ln.text) for ln in exp.lines]
-        srt_path = out_dir / "film.srt"
-        if exp.subtitles:
-            checks["subtitles"] = _st(**srt.compare(srt_path, entries, exp.duration)) if srt_path.is_file() else _st("FAIL", problems=["film.srt missing"])
-        else:
-            checks["subtitles"] = _st("NOT_APPLICABLE" if not srt_path.exists() else "FAIL", reason="subtitles disabled",
-                                      problems=[] if not srt_path.exists() else ["film.srt exists although subtitles are disabled"])
-        with P.stage("verify.cues"):
-            checks["cues"] = _check_cues(exp, clips)
+            entries = [(ln.start, ln.end, ln.text) for ln in exp.lines]
+            srt_path = out_dir / "film.srt"
+            if exp.subtitles:
+                checks["subtitles"] = _st(**srt.compare(srt_path, entries, exp.duration)) if srt_path.is_file() else _st("FAIL", problems=["film.srt missing"])
+            else:
+                checks["subtitles"] = _st("NOT_APPLICABLE" if not srt_path.exists() else "FAIL", reason="subtitles disabled",
+                                          problems=[] if not srt_path.exists() else ["film.srt exists although subtitles are disabled"])
+            with P.stage("verify.cues"):
+                checks["cues"] = _check_cues(exp, clips)
 
         plans = {sc.id: avvisual.ScenePlan(exp, sc) for sc in exp.scenes}
         probes, perr = {}, {}
@@ -366,20 +365,21 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
                     probes[sc.id] = probe.probe_composition(sc.evidence, plans[sc.id].times(), chrome=chrome, pose=True)
                 except probe.ProbeError as e:
                     perr[sc.id] = str(e)
-        with P.stage("verify.crops") as rec:
+        # A7 / AC-14: crops are decoded on demand scene by scene (avvisual.StreamedCrops): memory follows the largest
+        # scene, not the film. A short film fails extraction for every scene, as with the former single-pass grab.
+        with P.stage("verify.visual") as rec:
+            req, index = avvisual.requests_for(exp, plans, probes)
+            crops = avvisual.StreamedCrops(film, req, index, exp.width, exp.height)
             try:
-                req, index = avvisual.requests_for(exp, plans, probes)
-                crops = avvisual.grab_crops(film, req, exp.width, exp.height)
-                rec.update(frames=len(crops), crops=sum(len(v) for v in crops.values()),
-                           crop_mb=round(sum(c.nbytes for v in crops.values() for c in v) / 2**20, 1))
+                results = _visual_checks(avvisual, exp, plans, probes, crops, index, perr)
             except ValueError as e:
-                crops, index = {}, {}
                 perr = {sc.id: f"frame extraction failed: {e}" for sc in exp.scenes}
-        with P.stage("verify.visual"):
-            for name, res in (("mouth", avvisual.check_mouth(exp, plans, probes, crops, index, perr)),
-                              ("motion", avvisual.check_motion(exp, plans, probes, crops, index, perr)),
-                              ("continuity", avvisual.check_continuity(exp, probes, perr)),
-                              ("captions", avvisual.check_captions(exp, plans, probes, perr))):
+                results = _visual_checks(avvisual, exp, plans, probes, {}, {}, perr)
+            finally:
+                crops.close()
+            rec.update(requested_frames=len(req), crops=sum(len(v) for v in req.values()), decoded_frames=crops.decoded_frames,
+                       restarts=crops.restarts, resident_peak_mb=round(crops.peak_bytes / 2**20, 1))
+            for name, res in results:
                 checks[name] = _st(res.pop("status"), **res)
         if checks["captions"]["status"] == "PASS":
             limitations.append(checks["captions"]["limitation"])
@@ -405,6 +405,13 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     if write:
         write_json(out_dir / "verify.json", report)
     return report
+
+
+def _visual_checks(avvisual, exp, plans, probes, crops, index, perr) -> list:
+    return [("mouth", avvisual.check_mouth(exp, plans, probes, crops, index, perr)),
+            ("motion", avvisual.check_motion(exp, plans, probes, crops, index, perr)),
+            ("continuity", avvisual.check_continuity(exp, probes, perr)),
+            ("captions", avvisual.check_captions(exp, plans, probes, perr))]
 
 
 def _audio_duration(film: Path) -> float | None:

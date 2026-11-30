@@ -496,8 +496,8 @@ def test_perf_instrumentation_does_not_change_the_report(gen, monkeypatch):
     timed = V.verify_film(gen, sheet=False, write=False, perf=p)
     assert json.dumps(plain, sort_keys=True) == json.dumps(timed, sort_keys=True)
     stages = [e["stage"] for e in p.events]
-    assert stages == ["verify.decode_video", "verify.decode_audio", "verify.audio", "verify.cues", "verify.dom_probe",
-                      "verify.crops", "verify.visual"]
+    assert stages == ["verify.decode_video", "verify.decode_audio", "verify.audio_decode", "verify.audio", "verify.cues", "verify.dom_probe",
+                      "verify.visual"]
     assert p.events[0]["frames"] == plain["checks"]["decode"]["frames"]
 
 

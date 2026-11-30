@@ -111,3 +111,25 @@ def test_lock_pins_present():
     assert len(lock["dependencies"]["hyperframes"]["commit"]) == 40
     assert lock["hyperframes_cli"].count(".") == 2
     assert len(lock["kokoro"]["model"]["sha256"]) == 64
+
+
+def test_voices_are_listed_without_loading_the_model(tmp_path, monkeypatch):
+    """A7: preflight of a fully cached production must not start an ONNX session (~400 MB, ~3 s)."""
+    import numpy as np
+
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "kokoro-v1.0.onnx").write_bytes(b"model")
+    np.savez(models / "voices.npz", bm_george=np.zeros(3), af_heart=np.zeros(3))
+    (models / "voices.npz").replace(models / "voices-v1.0.bin")
+    kokoro_fake.install(monkeypatch)
+    eng = tts.SpeechEngine(Settings(models_dir=models, cache_dir=tmp_path / "cache"))
+    assert eng.voices() == ["af_heart", "bm_george"] and eng._kokoro is None and kokoro_fake.FakeSession.built == 0
+
+
+@pytest.mark.skipif(not (Settings().voices_path.is_file() and Settings().model_path.is_file()), reason="Kokoro model not provisioned")
+def test_voice_index_equals_kokoro_get_voices():
+    from kokoro_onnx import Kokoro
+
+    s = Settings()
+    assert tts.SpeechEngine(s).voices() == sorted(Kokoro(str(s.model_path), str(s.voices_path)).get_voices())
