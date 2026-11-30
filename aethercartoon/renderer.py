@@ -211,7 +211,12 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
     env.update(HYPERFRAMES_BROWSER_PATH=str(d / rec["browser"]["path"]), HYPERFRAMES_CACHE_DIR=str(cache_dir),
                HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1",
                CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"),   # keep Chrome's log out of the provisioned tree
-               PRODUCER_BROWSER_GPU_MODE=gpu_mode(base))
+               PRODUCER_BROWSER_GPU_MODE=gpu_mode(base),
+               # A7 speed: HyperFrames' static-frame dedup predicts and verifies held frames before capture. Character
+               # scenes always move (idle breathing/blinks): it reused 14-16 frames per scene (~2 s of capture) but
+               # delayed the first worker by ~6 s and the second by ~13 s. Off, the frames are identical (framemd5 of
+               # a 1338-frame scene) and the render 9 s faster. An explicit HF_STATIC_DEDUP is respected.
+               HF_STATIC_DEDUP=base.get("HF_STATIC_DEDUP") or "false")
     env.pop("PRODUCER_HEADLESS_SHELL_PATH", None)
     return env
 
