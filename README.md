@@ -71,6 +71,10 @@ what changed. An edited line means one new WAV and one scene re-render; a differ
 re-scaling only. Caches live in `cache/` and are shared by all films. Delete the folder to reclaim
 space. Details: [docs/ARCHITECTURE.md#caching-and-resumability](docs/ARCHITECTURE.md#caching-and-resumability).
 
+Rendering dominates production time and is limited by free RAM: the number of capture browsers follows the memory
+available when each scene starts, so closing other applications speeds a production up. Time, memory and disk
+figures, the worker rule and the tuning variables: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
 ## Verification
 
 `produce` ends with automatic checks, written to the generation's `verify.json`. Each check is PASS,
