@@ -73,7 +73,8 @@ def renderer_phases(phases: list, t_end: float) -> dict:
     spans: dict = {}
     for a, b in zip(marks, marks[1:] + [{"t": t_end}]):
         spans[a["code"]] = round(spans.get(a["code"], 0.0) + b["t"] - a["t"], 3)
-    return {"phase_s": spans, "notes": [p["note"] for p in phases if "note" in p]}
+    workers = next((p["workers"] for p in phases if "workers" in p), None)
+    return {"phase_s": spans, "notes": [p["note"] for p in phases if "note" in p], "workers": workers}
 
 
 def log(msg: str) -> None:
@@ -141,7 +142,8 @@ class Producer:
         for p in self.prov.problems:
             log(f"  ! dev mode: {p}")
         out_dir = Path(out_dir or self.s.output_dir / plan.id)
-        self.preflight(plan)
+        with P.stage("preflight"):
+            self.preflight(plan)
         log(f"film {plan.id!r}: {len(plan.scenes)} scene(s) -> {out_dir}  [{plan.width}x{plan.height} @ {plan.fps} fps, quality {plan.quality}"
             f"{', OFFLINE' if self.s.offline else ''}{', DEV (not release-qualified)' if not self.prov.release_qualified else ''}]")
         ls = self.lipsync
@@ -186,8 +188,9 @@ class Producer:
                 write_json(cand / "library.json", {"characters": plan.library})
                 if plan.source:
                     shutil.copy2(plan.source, cand / "screenplay.json")
-                manifest = self._manifest(plan, results, film, gid, time.perf_counter() - t0)
-                write_json(cand / "manifest.json", manifest)
+                with P.stage("manifest"):
+                    manifest = self._manifest(plan, results, film, gid, time.perf_counter() - t0)
+                    write_json(cand / "manifest.json", manifest)
             except BaseException as exc:
                 (cand / "error.txt").write_text("".join(traceback.format_exception(exc))[-20000:], encoding="utf-8")
                 P.write(logs / "perf.json")
@@ -204,8 +207,9 @@ class Producer:
             # Only a PASS is published. A FAIL goes to failed/; UNVERIFIED (a required check could not be measured,
             # e.g. no Chrome for the DOM probe) and --no-verify go to unverified/. Neither replaces CURRENT.json.
             state = "unverified" if report is None else {"PASS": "verified", "FAIL": "failed"}.get(status_of(report), "unverified")
-            P.write(logs / "perf.json")
-            dest = publish.settle(out_dir, gid, cand, state, film["sha256"])
+            with P.stage("publish", state=state):
+                P.write(logs / "perf.json")                 # written before the move: complete up to publication
+                dest = publish.settle(out_dir, gid, cand, state, film["sha256"])
         manifest["published"] = {"state": state, "generation": dest.relative_to(out_dir).as_posix(), "dir": str(dest)}
         manifest["verification"] = report
         log(f"{'published' if state == 'verified' else state.upper() + ' (not published)'}: {dest / 'film.mp4'}  "

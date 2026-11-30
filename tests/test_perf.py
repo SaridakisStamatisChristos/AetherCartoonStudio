@@ -16,6 +16,7 @@ print("   30fps . looks (CRF 16) . auto workers (4 cores usable)")
 print("   GPU: software")
 for code in ["compile", "compile", "capture", "capture", "encode"]:
     print('@hf-progress {"code":"%s","pct":1}' % code, flush=True)
+    print("  ###---  25%%  Capturing frame 1/9 (3 workers)")
     time.sleep(0.15)
 print("done")
 sys.exit(int(sys.argv[1]))
@@ -78,7 +79,8 @@ def test_run_phase_capture_keeps_log_bytes_and_tail(tmp_path, code):
     phases = results["phases"][2]
     assert [p["code"] for p in phases if "code" in p] == ["compile", "capture", "encode"]   # changes only
     notes = [p["note"] for p in phases if "note" in p]
-    assert any("workers" in n for n in notes) and any("GPU" in n for n in notes)
+    assert any("workers" in n for n in notes) and any("GPU" in n for n in notes) and not any("%" in n for n in notes)
+    assert [p["workers"] for p in phases if "workers" in p] == [3]
     ts = [p["t"] for p in phases if "code" in p]
     assert ts == sorted(ts) and ts[1] - ts[0] >= 0.25
 
@@ -87,5 +89,5 @@ def test_renderer_phase_spans():
     ph = [{"note": "GPU: software", "t": 0.0}, {"code": "compile", "t": 10.0}, {"code": "capture", "t": 12.5},
           {"code": "encode", "t": 40.0}, {"code": "capture", "t": 41.0}]
     r = renderer_phases(ph, t_end=50.0)
-    assert r == {"phase_s": {"compile": 2.5, "capture": 36.5, "encode": 1.0}, "notes": ["GPU: software"]}
-    assert renderer_phases([], t_end=1.0) == {"phase_s": {}, "notes": []}
+    assert r == {"phase_s": {"compile": 2.5, "capture": 36.5, "encode": 1.0}, "notes": ["GPU: software"], "workers": None}
+    assert renderer_phases([{"workers": 4, "t": 1.0}], t_end=1.0) == {"phase_s": {}, "notes": [], "workers": 4}

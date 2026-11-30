@@ -171,7 +171,7 @@ Packages whose declared licence is not plainly permissive:
 
 </details>
 
-## Python distributions in the provisioned environment (23)
+## Python distributions in the provisioned environment (24)
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -197,6 +197,7 @@ Packages whose declared licence is not plainly permissive:
 | typing_extensions | 4.16.0 | PSF-2.0 | direct |
 | pip | 26.3 | MIT | tooling |
 | setuptools | 65.5.0 | MIT License | tooling |
+| psutil | 7.2.2 | BSD-3-Clause | dev/test |
 | pytest | 8.4.2 | MIT | dev/test |
 
 Undeclared licences: none.

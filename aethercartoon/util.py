@@ -91,7 +91,7 @@ def _pump(stream, out, phases: list, guard) -> None:
     """Copy child output to `out` line by line, time-stamping renderer phase changes (A7). Memory: one line."""
     import re
 
-    last, notes = None, 0
+    last, notes, workers = None, 0, None
     for raw in iter(lambda: stream.readline(1 << 16), b""):
         with guard["lock"]:
             if guard["stop"]:
@@ -103,6 +103,11 @@ def _pump(stream, out, phases: list, guard) -> None:
             if code and code != last:
                 phases.append({"code": code, "t": round(time.time(), 3)})
                 last = code
+        elif b"%" in raw:                                  # progress-bar line: only the capture worker count, once
+            m = None if workers else re.search(rb"\((\d+) workers?\)", raw)
+            if m:
+                workers = int(m.group(1))
+                phases.append({"workers": workers, "t": round(time.time(), 3)})
         elif notes < PHASE_NOTES and (b"workers" in raw or b"GPU" in raw or b"CRF" in raw):
             phases.append({"note": raw.decode("utf-8", errors="replace").strip()[:200], "t": round(time.time(), 3)})
             notes += 1
