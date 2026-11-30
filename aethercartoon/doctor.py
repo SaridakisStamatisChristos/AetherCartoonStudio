@@ -99,7 +99,7 @@ def checks(s: Settings, *, quick: bool = False, dev: bool = False) -> tuple[list
         rows.append(Row("ffmpeg", False, "ffmpeg/ffprobe not found (Windows: winget install --id Gyan.FFmpeg -e; Linux: see docs/PROVISIONING.md)"))
     else:
         found = parse_version(ffv)
-        version_ok = found is None or _at_least(found, ff.get("min_version", "6.0"))
+        version_ok = found is None or _at_least(found, ff.get("min_version", "9.1"))
         enc_p, fil_p = _run(["ffmpeg", "-hide_banner", "-encoders"]), _run(["ffmpeg", "-hide_banner", "-filters"])
         enc, fil = ffmpeg_capabilities(enc_p.stdout if enc_p else "", fil_p.stdout if fil_p else "")
         miss = sorted(set(ff.get("encoders", [])) - enc) + sorted(set(ff.get("filters", [])) - fil)

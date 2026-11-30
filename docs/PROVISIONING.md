@@ -10,7 +10,7 @@ Since A6, everything a production executes is provisioned explicitly, pinned in 
 |---|---|---|---|
 | Python packages | `pip install -r requirements.txt` (+ `requirements-dev.txt`), `pip check` | exact versions | `.venv/` |
 | Character compiler | `git clone` + `checkout <commit>` (only if absent; an existing checkout is never changed) | commit in `aether.lock.json`; doctor FAILs strict on another commit or dirty relevant files | `~/character-skill-build` or `AETHER_CHAR_ROOT` |
-| FFmpeg | `aether install-ffmpeg [--from-archive FILE]` | archive size + SHA-256 from the upstream release, checked **before** extracting; binary digests stamped | `tools/ffmpeg/9.0.2-<platform>/` (first on `PATH`) |
+| FFmpeg | `aether install-ffmpeg [--from-archive FILE]` | archive size + SHA-256 from the upstream release, checked **before** extracting; binary digests stamped | `tools/ffmpeg/9.1-<platform>/` (first on `PATH`) |
 | Kokoro model + voices | download | SHA-256 | `models/kokoro/` |
 | HyperFrames runtime | `aether install-renderer [--offline] [--force]` | `npm ci --ignore-scripts` from the committed lock (sha512 integrity of every package); CLI tree digest + browser tree digest stamped | `tools/hyperframes/0.9.52/` |
 | Render browser | (part of install-renderer) the CLI's managed chrome-headless-shell 152.0.7977.30 | trust-on-first-use tree digest (upstream publishes none) | `tools/hyperframes/0.9.52/hf-cache/` |

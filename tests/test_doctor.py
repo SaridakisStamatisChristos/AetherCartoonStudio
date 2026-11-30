@@ -56,7 +56,7 @@ def env(tmp_path, monkeypatch):
     chrome = tmp_path / "chrome.exe"
     chrome.write_bytes(b"chrome")
     monkeypatch.setattr(Settings, "chrome", lambda self: str(chrome))
-    versions = {"node": "v22.17.0", "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023", "ffprobe": "ffprobe version 6.1.1"}
+    versions = {"node": "v22.17.0", "ffmpeg": "ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026", "ffprobe": "ffprobe version 9.1"}
     caps = {"-encoders": ENCODERS, "-filters": FILTERS}
     monkeypatch.setattr(doctor, "_first_line", lambda cmd: versions.get(Path(cmd[0]).stem))
     monkeypatch.setattr(doctor, "_run", lambda cmd, timeout=60: SimpleNamespace(returncode=0, stdout=caps.get(cmd[-1], ""), stderr=""))
@@ -95,7 +95,7 @@ def test_missing_codec_or_filter_fails(env):
 
 
 def test_old_ffmpeg_or_node_fails(env):
-    env.versions["ffmpeg"] = "ffmpeg version 4.4.2-0ubuntu0.22.04.1"
+    env.versions["ffmpeg"] = "ffmpeg version 9.0.2-essentials_build-www.gyan.dev"
     env.versions["node"] = "v20.11.0"
     rows = doctor.checks(env.s)[0]
     assert not _row(rows, "ffmpeg").ok and not _row(rows, "node").ok
