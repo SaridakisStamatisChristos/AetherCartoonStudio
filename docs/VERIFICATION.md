@@ -27,7 +27,7 @@ scene frames = ⌈D·fps⌉, blend frames = transition·fps, film frames = ΣN�
 | duration | container and audio stream duration | within 1 frame; audio within 50 ms | — |
 | timeline | screenplay ↔ compiled schedule ↔ WAVs: count, text, speaker, library voice, speech-key binding, clip start/length, scene durations, no extra `<audio>` | no disagreement | — |
 | dialogue | per line: NCC of the film audio with the expected track (source clips mixed at the compiled schedule, linear crossfade over blends), lag search ±250 ms | NCC ≥ 0.90, offset ≤ 20 ms, audible (> −45 dBFS), gain within 3 dB of the film's dialogue gain | no spoken line |
-| audio_mix | residual film − gain·expected, 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
+| audio_mix | residual film − gain·expected on 0–5 kHz (both filtered identically; A5: the render chain attenuates 5–8 kHz by a content-dependent amount), 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
 | subtitles | strict SRT parse: count, numbering, order, text (line breaks significant), start **and** end, bounds | times within 1.5 ms | subtitles disabled (then `film.srt` must not exist) |
 | sidecars | `film.srt` / `film.jpg` exist exactly when this production made them | — | — |
 | cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line; (A5, schema ≥ 4) every cue file's backend label = the manifest's selected backend, and the record agrees with the screenplay's requested backend, `phoneme_based`, the fallback reason and the Rhubarb identity | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
@@ -55,6 +55,9 @@ compared against that. Without Chrome the visual checks are UNVERIFIED, so the f
 - The cue backend label is written by the cue generator. The verifier checks that it is consistent with the
   production record; it cannot prove from the cue file alone that Rhubarb really ran.
 - Caption legibility in pixels is not measured.
+- `audio_mix` looks at 0–5 kHz. Audio added only above 5 kHz (a pure high whistle) is not detected by it.
+- Kokoro speech is not bit-identical between processes on the CPU (NEW-A5-06): films of the same screenplay differ
+  byte-wise between runs, and every check compares the film with the clips it was actually made from.
 - Music and sound effects are rejected by the screenplay layer, and the audio oracle models dialogue only.
 - The pinned rig runtime always idles (breathing, drift), so a fully static authored shot cannot be
   produced. The static-shot ⇒ N/A path is tested with synthetic probe data.
