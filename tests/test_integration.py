@@ -265,6 +265,22 @@ def test_concurrency_kill_resume_failed_verification_portability(isolated, monke
 A4 = ROOT / "tests" / "fixtures" / "a4"
 
 
+def _keep_evidence(label: str, m: dict) -> None:
+    """Before any assertion: keep the verification report (and, for a film that was not published, the film itself) as
+    a CI artifact, so a failure on a fresh runner can be diagnosed afterwards."""
+    dest = os.environ.get("AETHER_E2E_ARTIFACTS")
+    if not dest:
+        return
+    d = Path(dest) / "productions"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{label}.verify.json").write_text(json.dumps(m.get("verification"), indent=1, default=str), encoding="utf-8")
+    if m["published"]["state"] != "verified":
+        gen = Path(m["published"]["dir"])
+        for f in ("film.mp4", "manifest.json"):
+            if (gen / f).is_file():
+                shutil.copy2(gen / f, d / f"{label}.{f}")
+
+
 def _statuses(report: dict) -> dict:
     return {k: v["status"] for k, v in report["checks"].items()}
 
@@ -280,6 +296,7 @@ def test_a4_positive_fixtures_and_negative_controls(isolated):
     films = {}
     for name, sp in (("hello", HELLO), ("acceptance", A4 / "acceptance.screenplay.json"), ("silent", A4 / "silent.screenplay.json")):
         m = Producer(s).produce(screenplay.load(sp, s), tmp / "out" / name)
+        _keep_evidence(f"a4-{name}", m)
         rep = m["verification"]
         assert m["published"]["state"] == "verified", (name, _statuses(rep))
         films[name] = (Path(m["published"]["dir"]), rep)
@@ -368,6 +385,7 @@ def test_a5_lipsync_backends(isolated):
                                   ("phonemes-spectral", A5 / "phonemes.screenplay.json", "spectral", s),
                                   ("acceptance-auto", A4 / "acceptance.screenplay.json", None, s)):
         m = Producer(st).produce(screenplay.load(sp, st, {"lipsync": backend}), tmp / "out" / name)
+        _keep_evidence(f"a5-{name}", m)
         if name == "phonemes-spectral" and m["published"]["state"] != "verified":
             # NEW-A5-04: spectral cues for "Yes!" open the mouth ~0.1 s of 0.8 s; a TRUE cue failure (never published).
             # Allowed only for that line and that reason; every other check must pass.
