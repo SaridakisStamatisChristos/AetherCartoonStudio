@@ -25,7 +25,6 @@ import copy
 import math
 import os
 from fractions import Fraction
-import re
 import shutil
 import sys
 import time
@@ -38,6 +37,7 @@ from .cache import CacheStore, media_meta_unchanged, validate_media
 from .config import AetherError, Settings
 from .expect import scene_frames as _scene_frames
 from .locking import FileLock
+from .offline_audit import audit_composition
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
@@ -237,8 +237,7 @@ class Producer:
                 for line in proc.stdout.splitlines():
                     if line.startswith("  !"):
                         log(f"    upstream note:{line[1:]}")
-                if self.s.offline:
-                    self._audit_offline(tmp_comp)
+                self._audit_composition(tmp_comp)
                 files = {f.relative_to(tmp_comp).as_posix(): sha256_file(f) for f in sorted(tmp_comp.rglob("*")) if f.is_file()}
                 if "index.html" not in files or "timings.json" not in files:
                     raise AetherError(f"scene.py ({sc.id}) produced no index.html/timings.json")
@@ -284,11 +283,18 @@ class Producer:
             return False
         return all(sha256_file(comp / rel) == digest for rel, digest in rec["files"].items())
 
-    def _audit_offline(self, comp: Path) -> None:
-        html = (comp / "index.html").read_text(encoding="utf-8")
-        ext = sorted(set(re.findall(r"""(?:src|href)\s*=\s*["'](https?://[^"']+)""", html)))
-        if ext:
-            raise AetherError(f"offline mode: {comp / 'index.html'} references network assets: {ext[:5]}")
+    def _audit_composition(self, comp: Path) -> None:
+        """Network references in what the renderer will load (offline_audit). Offline: refuse. Online: the film is
+        recorded as not release-qualified (its look could depend on a remote server)."""
+        findings = audit_composition(comp)
+        if not findings:
+            return
+        if self.s.offline:
+            raise AetherError(f"offline mode: composition {comp.name[:12]} references network resources: {findings[:5]}")
+        msg = f"composition {comp.name[:12]} references network resources: {findings[:5]}"
+        log(f"    warning: {msg}")
+        if msg not in self.prov.problems:
+            self.prov.problems.append(msg)
 
     def _cached(self, store: CacheStore, key: str) -> bool:
         return not self.force and store.lookup(key, media_meta_unchanged) is not None
@@ -303,6 +309,8 @@ class Producer:
             if self._cached(self.renders, key):
                 log(f"    render cached ({key[:10]}, built by another job)")
                 return key, self.renders.path(key), True
+            # Audit right before the renderer would load it: covers compositions reused from cache (A6).
+            self._audit_composition(comp)
             self.renders.dir.mkdir(parents=True, exist_ok=True)
             tmp = _unique(self.renders.path(key), ".partial.mp4")
             # The renderer writes its own work files into the project folder: render a disposable copy so the
