@@ -495,10 +495,12 @@ def test_perf_instrumentation_does_not_change_the_report(gen, monkeypatch):
     p = Perf()
     timed = V.verify_film(gen, sheet=False, write=False, perf=p)
     assert json.dumps(plain, sort_keys=True) == json.dumps(timed, sort_keys=True)
-    stages = [e["stage"] for e in p.events]
-    assert stages == ["verify.decode_video", "verify.decode_audio", "verify.audio_decode", "verify.audio", "verify.cues", "verify.dom_probe",
-                      "verify.visual"]
-    assert p.events[0]["frames"] == plain["checks"]["decode"]["frames"]
+    stages = sorted(e["stage"] for e in p.events)      # decode/probes run in worker threads (A7 speed): order varies
+    n = len(plain["checks"]["duration"]["scenes"])
+    assert stages == sorted(["verify.decode_video", "verify.decode_audio", "verify.audio_decode", "verify.audio", "verify.cues",
+                             "verify.dom_probe_wait", "verify.visual"] + ["verify.dom_probe"] * n)
+    dec = next(e for e in p.events if e["stage"] == "verify.decode_video")
+    assert dec["frames"] == plain["checks"]["decode"]["frames"] and dec["thread"].startswith("verify")
 
 
 def test_truncated_film_fails_frames_and_duration(gen, tmp_path, monkeypatch):

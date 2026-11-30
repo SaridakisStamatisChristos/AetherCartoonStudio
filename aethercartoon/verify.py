@@ -33,6 +33,7 @@ import json
 import math
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -271,8 +272,6 @@ def _check_cues(exp, clips) -> dict:
 def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, write: bool = True, perf=None) -> dict:
     """write=False: read-only re-verification (a published generation is never modified).
     perf: an optional perf.Perf that receives sub-stage timings (A7); it never changes the report."""
-    from . import avaudio, avvisual, expect, probe, srt
-    from .config import Settings
     from .perf import NULL
     from .publish import resolve
 
@@ -289,21 +288,45 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     checks: dict[str, dict] = {}
     limitations: list[str] = []
 
-    with P.stage("verify.decode_video") as rec:
-        frames, tb, verr = _framemd5(film)
-        rec["frames"] = len(frames)
+    # A7 speed: the independent slow parts run concurrently -- the full video decode (FFmpeg framemd5), the per-scene
+    # DOM probes (one headless Chrome each, own temporary profile) and the contact sheet run in worker threads while the
+    # audio checks run here. Results are collected in scene order, so the report is the same as a serial run.
+    with ThreadPoolExecutor(max_workers=1 + PROBE_JOBS, thread_name_prefix="verify") as pool:
+        return _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write)
+
+
+PROBE_JOBS = 3          # concurrent DOM-probe browsers (each ~0.3-0.5 GB, mostly waiting on page seeks)
+
+
+def _staged(P, name, fn, *args, **attrs):
+    def run():
+        with P.stage(name, **attrs) as rec:
+            return fn(rec, *args)
+    return run
+
+
+def _decode_video(rec, film):
+    out = _framemd5(film)
+    rec["frames"] = len(out[0])
+    return out
+
+
+def _probe_one(rec, probe, sc, times, chrome):
+    try:
+        return probe.probe_composition(sc.evidence, times, chrome=chrome, pose=True), None
+    except probe.ProbeError as e:
+        return None, str(e)
+
+
+def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> dict:
+    from . import avaudio, avvisual, expect, probe, srt
+    from .config import Settings
+
+    video = pool.submit(_staged(P, "verify.decode_video", _decode_video, film))
     with P.stage("verify.decode_audio"):
         aerr = _audio_decode_error(film)
-    checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
-
     info = ffprobe(film)
     want = mf["film"]
-    num, den = map(int, (info["video"]["fps"] or "0/1").split("/"))
-    hdr_fps = num / max(den, 1)
-    fmt_ok = info["video"]["width"] == want["width"] and info["video"]["height"] == want["height"] and abs(hdr_fps - want["fps"]) < 0.01 and info["audio"] is not None
-    checks["format"] = _st("PASS" if fmt_ok else "FAIL", width=info["video"]["width"], height=info["video"]["height"], fps=round(hdr_fps, 3), header_fps=round(hdr_fps, 3), frames=info["video"]["frames"],
-                           audio=info["audio"], bytes=film.stat().st_size)
-
     try:
         exp = expect.build(out_dir, mf)
         legacy = None
@@ -313,13 +336,29 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
         exp, legacy = None, None
         checks["timeline"] = _st("FAIL", problems=[f"cannot build the expected schedule: {exc}"])
 
+    probes_f, sheet_f, plans = {}, None, {}
+    if exp is not None:
+        plans = {sc.id: avvisual.ScenePlan(exp, sc) for sc in exp.scenes}
+        chrome = Settings().chrome()
+        for sc in exp.scenes:
+            probes_f[sc.id] = pool.submit(_staged(P, "verify.dom_probe", _probe_one, probe, sc, plans[sc.id].times(), chrome, scene=sc.id))
+        if sheet and write:
+            sheet_f = pool.submit(_staged(P, "verify.sheet", _contact_sheet, film, exp, out_dir))
+
+    num, den = map(int, (info["video"]["fps"] or "0/1").split("/"))
+    hdr_fps = num / max(den, 1)
+    fmt_ok = info["video"]["width"] == want["width"] and info["video"]["height"] == want["height"] and abs(hdr_fps - want["fps"]) < 0.01 and info["audio"] is not None
+    checks["format"] = _st("PASS" if fmt_ok else "FAIL", width=info["video"]["width"], height=info["video"]["height"], fps=round(hdr_fps, 3), header_fps=round(hdr_fps, 3), frames=info["video"]["frames"],
+                           audio=info["audio"], bytes=film.stat().st_size)
+
     if exp is None:
+        frames, tb, verr = video.result()
+        checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
         for name in REQUIRED:
             checks.setdefault(name, _st("UNVERIFIED", reason=legacy or "no expected schedule"))
         if legacy:
             limitations.append(f"legacy generation: {legacy}; re-produce it to verify against A4 oracles")
     else:
-        checks["frames"] = _check_frames(frames, tb, exp)
         cont = info["duration"]
         adur = _audio_duration(film)
         dprob = []
@@ -356,15 +395,21 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
             with P.stage("verify.cues"):
                 checks["cues"] = _check_cues(exp, clips)
 
-        plans = {sc.id: avvisual.ScenePlan(exp, sc) for sc in exp.scenes}
+        # the full decode ran beside the audio checks and the probes; it finishes before the visual checks start their
+        # own crop decoding (overlapping the two decoders slowed both: A7 measurement)
+        frames, tb, verr = video.result()
+        checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
+        checks["frames"] = _check_frames(frames, tb, exp)
+        del frames
+
         probes, perr = {}, {}
-        chrome = Settings().chrome()
-        with P.stage("verify.dom_probe", scenes=len(exp.scenes)):
-            for sc in exp.scenes:
-                try:
-                    probes[sc.id] = probe.probe_composition(sc.evidence, plans[sc.id].times(), chrome=chrome, pose=True)
-                except probe.ProbeError as e:
-                    perr[sc.id] = str(e)
+        with P.stage("verify.dom_probe_wait", scenes=len(exp.scenes)):
+            for sc in exp.scenes:                                     # scene order, as the serial loop
+                res, err = probes_f[sc.id].result()
+                if err is None:
+                    probes[sc.id] = res
+                else:
+                    perr[sc.id] = err
         # A7 / AC-14: crops are decoded on demand scene by scene (avvisual.StreamedCrops): memory follows the largest
         # scene, not the film. A short film fails extraction for every scene, as with the former single-pass grab.
         with P.stage("verify.visual") as rec:
@@ -392,12 +437,8 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     checks["sidecars"] = _st("FAIL" if stray or missing else "PASS", stray=stray, missing=missing)
     checks = {k: checks[k] for k in REQUIRED if k in checks}
 
-    if sheet and write and exp is not None:
-        with P.stage("verify.sheet"):
-            times = [sc.offset + float(sc.duration) * 0.5 for sc in exp.scenes]
-            sel = "+".join(f"eq(n\\,{int(t * exp.fps)})" for t in times)
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vf", f"select='{sel}',scale=640:-2,tile={len(times)}x1",
-                            "-frames:v", "1", "-fps_mode", "passthrough", str(out_dir / "continuity.png")], capture_output=True)
+    if sheet_f is not None:
+        sheet_f.result()
 
     st = [c["status"] for c in checks.values()]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else "PASS")
@@ -405,6 +446,13 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     if write:
         write_json(out_dir / "verify.json", report)
     return report
+
+
+def _contact_sheet(rec, film, exp, out_dir):
+    times = [sc.offset + float(sc.duration) * 0.5 for sc in exp.scenes]
+    sel = "+".join(f"eq(n\\,{int(t * exp.fps)})" for t in times)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vf", f"select='{sel}',scale=640:-2,tile={len(times)}x1",
+                    "-frames:v", "1", "-fps_mode", "passthrough", str(out_dir / "continuity.png")], capture_output=True)
 
 
 def _visual_checks(avvisual, exp, plans, probes, crops, index, perr) -> list:
