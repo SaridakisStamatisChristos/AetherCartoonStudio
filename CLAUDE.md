@@ -31,13 +31,15 @@ You are the implementation agent for the existing AetherCartoonStudio repository
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Dev
-.\aether.ps1 doctor
+.\aether.ps1 doctor            # strict; --json FILE writes the dependency snapshot; never installs
+.\aether.ps1 install-renderer  # locked HyperFrames runtime + pinned browser (explicit, online once)
+.\aether.ps1 install-ffmpeg    # pinned project-local FFmpeg 9.1 (explicit, online once)
 .\aether.ps1 produce examples\films\a-day-out.screenplay.json --offline
 .\aether.ps1 verify outputs\a-day-out
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Run installer only when needed; never replace the user's working environment gratuitously. The baseline uses Python 3.11, Node 22+, Kokoro ONNX on CPU, character compiler and HyperFrames npm CLI 0.9.52. The source HyperFrames fork is a separate optional development checkout, not the current production renderer. Record actual tools; preserve old valid screenplays and CLI exit behavior except explicitly documented correctness fixes. Use temporary output/cache directories in tests.
+Run installer only when needed; never replace the user's working environment gratuitously. The baseline uses Python 3.11, Node 22+, Kokoro ONNX on CPU, character compiler, the locked HyperFrames CLI 0.9.52 runtime in `tools/hyperframes` (never `npx`) and pinned FFmpeg 9.1 in `tools/ffmpeg` (see `docs/PROVISIONING.md`, `docs/OFFLINE.md`). The source HyperFrames fork is a separate optional development checkout, not the current production renderer. Record actual tools; preserve old valid screenplays and CLI exit behavior except explicitly documented correctness fixes. Use temporary output/cache directories in tests.
 
 ## Final milestone report
 

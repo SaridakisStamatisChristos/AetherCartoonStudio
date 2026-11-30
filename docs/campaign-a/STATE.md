@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a6-offline-provisioning   # from main 50b24c7 (main CI 46397761635: 4/4 success)
-head: (A6 branch; reconcile with git on resume)
+branch: main   # A6 merged (PR #6) with owner approval; A7 starts on a new branch campaign-a/a7-cpu-performance from main
+head: (main after the PR #6 merge; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: A5   # PRs #1-#5 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7 are ancestors of main)
-active_milestone: A6   # implementation complete, G6 PASS; PR awaiting owner merge decision
+last_accepted_milestone: A6   # PRs #1-#6 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b are ancestors of main)
+active_milestone: A7
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -77,7 +77,7 @@ findings:
   G6:
     status: PASS                 # CI 46423091834 on e90069b: 6/6 jobs; unit 306 (0 fail) both OS, real E2E 6/6 both OS, enforced offline isolation 1/1 (ubuntu), Windows monitoring 1/1
     tested_revision: e90069b
-    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/6 (base main; awaiting owner merge decision)
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/6 (base main; merged with owner approval)
     platform_boundary: "Linux x86-64 enforced (network namespace, loopback only); Windows UNVERIFIED (monitoring only)"
     evidence: docs/campaign-a/evidence/A6-offline-provisioning-20261130.md
     limitation: Windows offline enforcement needs an owner decision; chrome-headless-shell pinned TOFU; static audit cannot see run-time URLs
@@ -90,9 +90,9 @@ findings:
   AC-15: {state: static, owner: per CAMPAIGN-A table}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: A6 PR (campaign-a/a6-offline-provisioning, tested e90069b) awaits the owner's merge decision. On merge, start A7 (docs/CAMPAIGN-A.md section A7, gate G7: CPU performance and bounded resources) on a new branch from main. Owner decisions pending (non-blocking): Windows offline enforcement method (VM / adapter / scoped firewall rules), six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral. A7 candidates noted: NEW-A6-03 (install.ps1 Node PATH), hardware-GPU capture auto-selected by HyperFrames locally (determinism).
+next_action: Start A7 (docs/CAMPAIGN-A.md section A7, gate G7: CPU performance and bounded resources) on a new branch campaign-a/a7-cpu-performance from main. First: confirm main CI on the PR #6 merge commit is green; then MEASURE before optimizing (see 'A7 starting brief' below): stage instrumentation (wall/CPU/peak RSS of the process tree, disk, cache hits, frames), a reproducible baseline benchmark on fixed fixtures (cold and warm, 3 repeats, median + spread), then reproduce the bounded-memory findings (AC-14 verifier full-PCM decode) before fixing. Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral.
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A5 are merge commits on main; revert merge commits individually (#5, #4, #3, #2, #1) if needed. No user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commits individually (#6, #5, #4, #3, #2, #1) if needed. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
@@ -106,19 +106,50 @@ rollback: "v0.1 is 6175e18. A1-A5 are merge commits on main; revert merge commit
 4. Owner preference (2026-11-30): inside a milestone, decide oracle/threshold questions on labelled evidence and disclose
    them in the evidence file instead of asking; never merge on red CI (re-check the PR's own CI before merging).
 
-## Local environment facts (Windows dev machine, 2026-11-30)
+## A7 starting brief (written at the end of A6)
 
-- Python 3.11.9 venv `.venv`, Node 22.17.0, FFmpeg 9.1 (gyan full), Chrome 158, HyperFrames CLI 0.9.52 in the npm cache,
-  Kokoro model in `models/kokoro`, character-skill-build `59e01db` at `~/character-skill-build` (clean, read-only).
-- Rhubarb 1.14.0 installed with `aether install-rhubarb` in `tools/rhubarb/1.14.0-windows-x64` (git-ignored), so
-  `lipsync auto` selects Rhubarb on this machine.
-- Unit: `.venv/Scripts/python.exe -m pytest -q` (~30 s, 230 passed / 5 skipped). Full real E2E:
-  `AETHER_REQUIRE_E2E=1 .venv/Scripts/python.exe -m pytest tests/test_integration.py` (~25 min, 5 tests).
-- Calibration harnesses: `docs/campaign-a/evidence/A4-calibrate.py` (all negatives over real generations),
-  `A5-measure.py` (cue backends), `A5-motion-calibrate.py` (motion oracle).
+- Scope (CAMPAIGN-A A7): instrument stages (wall, CPU, peak RSS of the process tree, disk, cache hits/misses,
+  frames, encoder/browser settings); measure before optimizing; bounded memory in the verifier (AC-14: it still decodes
+  full-film PCM; stream/window it), bounded subprocess output (already streamed + tail since A3; re-check), no
+  full-frame-sequence or huge contact-sheet arrays in RAM; worker/thread limits and a documented safe default; profile
+  compile, frame capture, encode and verify separately. No speed claim without an equivalent workload; do not reduce
+  frames, quality or coverage. GPU only as a measured experiment; CPU stays mandatory.
+- Benchmarks: same machine and versions, fixed fixture hashes, cold and warm, 3 repeats, median + spread. Start with a
+  ~1-minute reference and a scalable 5-minute fixture (none exists yet: build a scripted one; no paid/remote generation).
+  Record actual CPU model, cores and usable RAM; never extrapolate to other machines.
+- Known facts from A6 that matter for A7:
+  - Render dominates wall time: the 38 s a-day-out cafe scene took ~1 m 40 s locally (capture 78 s, setup 20 s).
+  - HyperFrames auto-selected "hardware gpu" capture locally (CI runners have no GPU). A7 should record the mode and
+    measure `PRODUCER_BROWSER_GPU_MODE` software vs auto as an experiment; CPU/software must remain the qualified path.
+  - Kokoro: a fresh seeded ONNX session per synthesized line costs ~0.7 s (determinism, NEW-A5-06); a candidate is
+    reusing one session per line only if outputs stay byte-identical (they must: keep the A6 regression tests).
+  - Strict provenance re-hashes the renderer trees (~2.5 s per production) and models; candidates for caching by
+    (path, size, mtime) only with a test that tampering is still caught.
+  - Linux CI offline films are byte-identical run to run: use that as the correctness oracle for "no regression".
+  - The FFmpeg version changes audio fidelity (NEW-A5-07): any encoder/filter tuning must keep the `audio_mix`
+    margins (CI e90069b: 15.9-22.8 dB) and the A4/A5 oracles unchanged; never move a threshold to fit.
+- Open items carried: NEW-A6-03 (install.ps1 Refresh-Path selects the runner image Node on CI; low), Windows offline
+  enforcement UNVERIFIED (owner decision), FFmpeg 9.1 component behind NEW-A5-07 not isolated (informational).
+- Working lessons from A6: commit after each verified slice (a machine crash lost an uncommitted batch's commit step);
+  a push to the branch cancels the running CI (concurrency group), so batch pushes and wait for long E2E jobs that
+  carry evidence; per-file diagnostics beat single digests for CI-only failures.
+
+## Local environment facts (Windows dev machine, end of A6, 2026-11-30)
+
+- Python 3.11.9 venv `.venv`, Node 22.17.0, Chrome 158 (system, used by the compiler), character-skill-build `59e01db`
+  at `~/character-skill-build` (clean, read-only), Kokoro model in `models/kokoro`.
+- Provisioned project-local tools (git-ignored): `tools/ffmpeg/9.1-windows-x64` (pinned FFmpeg, first on PATH),
+  `tools/hyperframes/0.9.52` (locked CLI + chrome-headless-shell 152.0.7977.30, stamp `.aether-renderer.json`),
+  `tools/rhubarb/1.14.0-windows-x64` (so `lipsync auto` selects Rhubarb). `aether doctor` verifies all of them.
+- Unit: `.venv/Scripts/python.exe -m pytest -q` (~35 s, 297 passed / 9 skipped). Full real E2E + offline monitoring:
+  `AETHER_INTEGRATION=1 .venv/Scripts/python.exe -m pytest tests/test_integration.py tests/test_offline_isolation.py`
+  (~19 min, 7 tests + 1 Linux-only skip). The Linux enforced-isolation test runs only in CI (job `offline`).
+- CI jobs per push: unit (2 OS), e2e cold+warm render (2 OS, ~20-40 min), offline (ubuntu enforced / windows
+  monitoring). A required job missing, skipped or cancelled is not green.
+- Calibration harnesses: `docs/campaign-a/evidence/A4-calibrate.py`, `A5-measure.py`, `A5-motion-calibrate.py`;
+  raw local logs and CI artifact downloads live in `reports/a6/` (git-ignored).
 
 ## Notes for resuming
 
 - Forks are read-only. character-skill-build `59e01db2` and hyperframes `da8c087c` were both clean at the start of A1.
-- The local full-install E2E command is `AETHER_REQUIRE_E2E=1 .venv/Scripts/python.exe -m pytest tests/test_integration.py`, about 50 s.
 - Merging and releasing require owner approval. Campaign B is not authorized.
