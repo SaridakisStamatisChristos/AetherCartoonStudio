@@ -82,7 +82,7 @@ def make_gen(root: Path, scenes, *, transition=("cut", 0.0), subtitles=True) -> 
         for who, text, start, secs in lines:
             x = _speech(seed, secs); seed += 1
             lib = LIB[who]
-            key = stable_hash({"v": tts.STAGE_VERSION, "text": text, "voice": lib["voice"], "speed": repr(1.0), "lang": "en-us", "tts": IDENTITY})
+            key = tts.speech_key(text, lib["voice"], 1.0, "en-us", IDENTITY)
             name = f"{who}-{key[:24]}.wav"
             sf.write(str(ev / name), x, 24000, subtype="PCM_16")
             x = sf.read(str(ev / name))[0]

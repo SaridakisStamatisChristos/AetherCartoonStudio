@@ -162,6 +162,36 @@ def test_selective_rebuild_corruption_recovery_and_force(isolated):
     assert forced["release_qualified"] is True
 
 
+_SPEAK = """
+import sys
+from pathlib import Path
+from aethercartoon.config import Settings
+from aethercartoon.tts import SpeechEngine
+eng = SpeechEngine(Settings(cache_dir=Path(sys.argv[1])))
+print(eng.speak(sys.argv[-1], "af_heart").path.read_bytes().hex() if len(sys.argv) == 3 else
+      [eng.speak(t, "af_heart") for t in sys.argv[2:-1]] and eng.speak(sys.argv[-1], "af_heart").path.read_bytes().hex())
+"""
+
+
+def test_real_kokoro_speech_is_reproducible_across_processes_and_order(isolated):
+    """A6 / NEW-A5-06: the real Kokoro graph has random ops; the same request must give the same WAV bytes in a
+    fresh process and after other lines were synthesized in the same session (separate caches, no reuse)."""
+    s, tmp = isolated
+    line = "Reproducible speech, line one."
+
+    def run(cache, *texts):
+        p = subprocess.run([sys.executable, "-c", _SPEAK, str(tmp / cache), *texts], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", timeout=600)
+        assert p.returncode == 0, p.stderr[-2000:]
+        return p.stdout.strip().splitlines()[-1]
+
+    alone = run("c1", line)
+    after = run("c2", "A different line spoken first.", "And a second one.", line)
+    again = run("c3", line)
+    assert alone == again, "same request differs across processes"
+    assert alone == after, "a line's audio depends on what the session spoke before"
+
+
 def _cli(s: Settings, *args, wait=True):
     env = dict(os.environ, AETHER_CACHE=str(s.cache_dir), AETHER_BUILD=str(s.build_dir), PYTHONUTF8="1")
     kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
