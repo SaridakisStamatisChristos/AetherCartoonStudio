@@ -106,3 +106,14 @@ def test_film_decode_failure_and_tail_after_end(tmp_path):
     sf.write(str(tmp_path / "tail.wav"), tail, SR, subtype="FLOAT")
     _, mix = avaudio.check_film_audio(exp, tmp_path / "tail.wav")
     assert mix["status"] == "FAIL" and any("after the expected end" in p for p in mix["problems"])
+
+
+def test_unicode_paths(tmp_path):
+    """A7 checklist: film, clips and evidence under a non-ASCII folder (Greek, accents, CJK, spaces) go through the
+    FFmpeg/soundfile windowed path exactly like ASCII ones."""
+    d = tmp_path / "ταινία ünï 映画"
+    d.mkdir()
+    exp, clips = _exp(d, scene_s=3.0, n_scenes=2, every=1.0)
+    film = _film(d, exp, clips, "ü")
+    dlg, mix = avaudio.check_film_audio(exp, film)
+    assert dlg["status"] == "PASS" and mix["status"] == "PASS", (dlg.get("lines", [])[:1], mix.get("problems"))

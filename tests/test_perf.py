@@ -99,16 +99,34 @@ def test_render_workers_follow_hyperframes_rule_and_available_memory():
 
     hd, w = (1920, 1080), renderer.render_workers
     assert w(741, hd, 64000, cpus=24) == 6                       # HyperFrames' auto ceiling on 24 cores
-    assert w(741, hd, 4434, cpus=24) == 3                        # baseline laptop memory: (4434 - 1024 - 1200) // 700
-    assert w(741, hd, 3734, cpus=24) == 2 and w(741, hd, 3524, cpus=24) == 1   # A7 2-min run s02 (3734 MB): 1 worker under the old 1400 MB rule
-    assert w(741, hd, 3000, cpus=24) == 1                        # 2 workers would need 1024 + 1200 + 2 * 700 = 3624 MB
+    assert w(741, hd, 4434, cpus=24) == 2                        # baseline laptop memory: (4434 - 1024 - 1200) // 800
+    assert w(741, hd, 5000, cpus=24) == 3
+    assert w(741, hd, 3900, cpus=24) == 2 and w(741, hd, 3524, cpus=24) == 1   # 1 worker below 3824 MB under the old 1400 MB rule
+    assert w(741, hd, 3000, cpus=24) == 1                        # 2 workers need 1024 + 1200 + 2 * 800 = 3824 MB
     assert w(741, hd, 900, cpus=24) == 1                         # memory wins over the 2-worker floor
     assert w(100, hd, 64000, cpus=24) == 3 and w(59, hd, 64000, cpus=24) == 1 and w(130, hd, 64000, cpus=4) == 2
-    assert w(741, (1280, 720), 4434, cpus=24) == 6               # smaller canvas, smaller browsers: (4434-1024-533)//311 = 9 -> HF max 6
-    assert w(741, (1280, 720), 2500, cpus=24) == 3
+    assert w(741, (1280, 720), 4434, cpus=24) == 6               # smaller canvas, smaller browsers: (4434-1024-533)//356 = 8 -> HF max 6
+    assert w(741, (1280, 720), 2500, cpus=24) == 2
     assert w(741, hd, None, cpus=24) == 6                        # memory unknown: HyperFrames' rule only
     assert w(741, hd, 4434, "3") == 3 and w(741, hd, 4434, "auto") is None
     with pytest.raises(AetherError):
         w(741, hd, 4434, "0")
     a = available_mb()
     assert a is not None and a > 0
+
+
+def test_no_worker_oversubscription():
+    """A7 checklist: capture workers never exceed cores-2 (HyperFrames' rule), its safe max of 6, the 16-worker hard cap
+    or the memory available; tiny or memory-starved renders get one; an explicit override is still capped at 16."""
+    from aethercartoon import renderer
+
+    hd, w = (1920, 1080), renderer.render_workers
+    for cpus in (1, 2, 3, 4, 8, 24, 128):
+        for frames in (1, 59, 60, 119, 120, 600, 5000):
+            for avail in (None, 500, 2600, 3824, 8000, 64000):
+                n = w(frames, hd, avail, cpus=cpus)
+                assert 1 <= n <= renderer.HF_SAFE_MAX, (cpus, frames, avail, n)
+                assert n == 1 or n <= max(1, cpus - 2) or (frames >= 120 and n == 2), (cpus, frames, avail, n)
+                cap = renderer.memory_cap(hd, avail)
+                assert cap is None or n <= cap, (cpus, frames, avail, n, cap)
+    assert w(5000, hd, 64000, "999") == renderer.MAX_WORKERS

@@ -56,3 +56,18 @@ def test_short_film_raises_like_single_pass(film):
     with pytest.raises(ValueError, match="fewer frames"):
         sc[5]
     sc.close()
+
+
+def test_unicode_path_gives_the_same_crops(film, tmp_path):
+    """A7 checklist: a non-ASCII film path (Greek, accents, CJK, spaces) streams the same crops."""
+    d = tmp_path / "ταινία ünï 映画"
+    d.mkdir()
+    uni = d / "φιλμ é.mp4"
+    shutil.copyfile(film, uni)
+    req, index = _requests()
+    ref = avvisual.grab_crops(film, req, W, H)
+    sc = avvisual.StreamedCrops(uni, req, index, W, H)
+    try:
+        assert all(np.array_equal(a, b) for f in sorted(req) for a, b in zip(sc[f], ref[f]))
+    finally:
+        sc.close()

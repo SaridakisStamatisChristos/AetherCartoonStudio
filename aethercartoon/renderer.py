@@ -229,12 +229,14 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
 # forces N; =auto leaves sizing (and calibration) to HyperFrames.
 # Memory model (A7, software capture, 1080p, measured process trees on the 15 GB laptop): a render costs a fixed BASE_MB
 # (Node + HyperFrames' x264 encoder, ~0.85 GB alone since it runs one thread per logical CPU) plus WORKER_MB per capture
-# browser: 2 workers 2.1-2.6 GB, 3 workers 3.1 GB, 5 and 7 workers >= 4.5 / 5.5 GB while still starting (stopped by the
-# sweep's 1 GB guard). The A7 first cut charged 1400 MB per worker with no base, which left 1 worker at 2.9-3.7 GB free.
+# browser: 2 workers 2.1-2.6 GB, 3 workers 3.1-3.5 GB (dense 14-clip scene: 3.47 GB, free RAM down to 1006 MB from
+# ~4.5 GB at 700 MB/worker), 5 and 7 workers >= 4.5 / 5.5 GB while still starting (stopped by the sweep's 1 GB guard).
+# WORKER_MB = 800 covers every measurement. The A7 first cut charged 1400 MB per worker with no base, which left
+# 1 worker at 2.9-3.7 GB free.
 # Both terms scale with canvas area. Worker count never changes the frames rendered (software capture: identical films
 # with 2 and 3 workers, A7 evidence).
 BASE_MB = 1200
-WORKER_MB = 700
+WORKER_MB = 800
 RESERVE_MB = 1024
 MAX_WORKERS = 16
 HF_MIN_FRAMES_PER_WORKER, HF_SAFE_MAX, HF_MIN_PARALLEL_FRAMES = 30, 6, 120
