@@ -260,6 +260,7 @@ def test_fingerprint_tracks_relevant_content_not_head_only(fake_csb):
 def _prov(settings, mode, csb):
     p = Provenance.__new__(Provenance)
     p.s, p.mode, p.csb, p.hyperframes = settings, mode, csb, settings.hyperframes_version
+    p.renderer = {"ok": True, "problem": None}
     return p
 
 

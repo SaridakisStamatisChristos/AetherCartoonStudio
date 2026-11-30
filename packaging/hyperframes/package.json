@@ -1,0 +1,10 @@
+{
+  "name": "aether-hyperframes-runtime",
+  "version": "0.9.52",
+  "private": true,
+  "description": "Pinned HyperFrames CLI runtime for AetherCartoonStudio production renders (installed with npm ci; see docs/PROVISIONING.md)",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "hyperframes": "0.9.52"
+  }
+}

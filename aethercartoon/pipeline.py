@@ -33,7 +33,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, assets, lipsync, publish, srt
+from . import __version__, assets, lipsync, publish, renderer, srt
 from .cache import CacheStore, media_meta_unchanged, validate_media
 from .config import AetherError, Settings
 from .expect import scene_frames as _scene_frames
@@ -308,12 +308,14 @@ class Producer:
             # The renderer writes its own work files into the project folder: render a disposable copy so the
             # compiled composition stays byte-identical to its stamp.
             stage = _unique(comp, ".render")
+            hfcache = _unique(comp, ".hfcache")
             t = time.perf_counter()
             log(f"    render  HyperFrames {self.s.hyperframes_version} ...")
             try:
                 shutil.copytree(comp, stage, ignore=shutil.ignore_patterns(STAMP))
-                run([self.s.npx(), "--yes", f"hyperframes@{self.s.hyperframes_version}", "render", "--fps", str(plan.fps), "--quality", plan.quality,
-                     "-o", tmp, "."], cwd=stage, env=self.env, log=logs / f"{comp.name[:12]}.render.log",
+                # Pinned local runtime + provisioned browser + a private, disposable CLI cache (A6): no npx, no downloads.
+                run([*renderer.command(self.s), "render", "--fps", str(plan.fps), "--quality", plan.quality,
+                     "-o", tmp, "."], cwd=stage, env=renderer.render_env(self.s, self.env, hfcache), log=logs / f"{comp.name[:12]}.render.log",
                     what=f"HyperFrames render ({ckey[:10]})", tail=1200, timeout=TIMEOUTS["render"])
                 meta = validate_media(tmp, need_audio=need_audio, fps=plan.fps)
                 self.renders.publish(key, tmp, meta, {"compile": ckey})
@@ -321,6 +323,7 @@ class Producer:
                 if tmp.exists():
                     tmp.unlink()
                 shutil.rmtree(stage, ignore_errors=True)
+                shutil.rmtree(hfcache, ignore_errors=True)
         log(f"    render  done {time.perf_counter() - t:.0f}s")
         return key, self.renders.path(key), False
 

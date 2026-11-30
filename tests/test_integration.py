@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from aethercartoon import screenplay
+from aethercartoon import renderer, screenplay
 from aethercartoon.config import Settings
 from aethercartoon.pipeline import Producer
 from aethercartoon.util import sha256_file
@@ -69,7 +69,11 @@ def test_hello_cold_then_warm(isolated):
     render_logs = list((gen / "logs").glob("*.render.log"))
     assert len(render_logs) == 1, "expected exactly one renderer invocation"
     render_log = render_logs[0].read_text(encoding="utf-8")
-    assert f"hyperframes@{s.hyperframes_version}" in render_log and " render " in render_log, "HyperFrames was not invoked"
+    entry = str(renderer.install_dir(s) / renderer.ENTRY)
+    assert entry in render_log and " render " in render_log, "the locked HyperFrames runtime was not invoked"
+    assert "npx" not in render_log.splitlines()[0], "rendered through npx (A6: locked runtime only)"
+    rt = cold["provenance"]["renderer"]
+    assert rt["ok"] and rt["lock_sha256"] == renderer.lock_sha256(s), "render not bound to the verified runtime"
     assert len(list((tmp / "cache" / "renders").glob("*.mp4"))) == 1
     assert len(list((tmp / "cache" / "speech").glob("*.wav"))) == 2
 

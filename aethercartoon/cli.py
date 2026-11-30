@@ -8,6 +8,7 @@
   cast     list the character library
   doctor   check tools, pins, models and the npm cache (with --offline: what an offline run needs)
   install-rhubarb [--from-zip F]  provision the pinned Rhubarb Lip Sync (optional; checksum-verified, explicit)
+  install-renderer [--offline] [--force]  provision the locked HyperFrames runtime + its pinned browser (explicit)
 
 No command calls an LLM or a paid/cloud service.
 """
@@ -182,12 +183,17 @@ def cmd_doctor(a) -> int:
     rh_detail = (f"{ident['version'] or '?'} via {ident['origin']}, " + ("pinned build verified" if ident["pinned"] else ident["problem"])) if ident         else ("not installed (optional): aether install-rhubarb" if lipsync.platform_tag() else "no pinned build for this platform (optional)")
     row("rhubarb (optional)", bool(ident and ident["pinned"]), rh_detail, required=False)
     row("  lipsync auto ->", True, sel.selected + (f" (fallback: {sel.fallback})" if sel.fallback else ""), required=False)
-    env = s.env()
-    hf = subprocess.run([s.npx(), "--yes", f"hyperframes@{s.hyperframes_version}", "--version"], capture_output=True, text=True, env=env, timeout=300) \
-        if shutil.which("npx.cmd" if sys.platform == "win32" else "npx") else None
-    hf_ok = bool(hf and hf.returncode == 0)
-    row(f"hyperframes@{s.hyperframes_version}", hf_ok, ("in npm cache" if s.offline else "available") if hf_ok else
-        ("not in the npm cache: run install.ps1 online first" if s.offline else ((hf.stderr if hf else "npx missing").strip()[-200:])))
+    from . import renderer
+
+    # Never installs or fetches anything (v0.1 ran `npx --yes`, which could download the CLI in the background).
+    rend = renderer.identity(s, full=not a.quick)
+    if rend["ok"]:
+        b = rend["browser"]
+        detail = (f"{rend['dir']} lock {rend['lock_sha256'][:12]}, CLI tree {rend['cli_tree']['sha256'][:12]}"
+                  f"{'' if a.quick else ' (re-hashed)'}, browser chrome-headless-shell {b['version']} {b['tree']['sha256'][:12]}")
+    else:
+        detail = rend["problem"]
+    row(f"hyperframes {s.hyperframes_version}", rend["ok"], detail)
     print(f"AetherCartoon Studio {__version__} doctor{' (offline)' if s.offline else ''}\n" + "\n".join(rows))
     return 0 if ok else 1
 
@@ -196,6 +202,13 @@ def cmd_install_rhubarb(a) -> int:
     from . import lipsync
 
     lipsync.install(_settings(a), Path(a.from_zip) if a.from_zip else None)
+    return 0
+
+
+def cmd_install_renderer(a) -> int:
+    from . import renderer
+
+    renderer.install(_settings(a), offline=a.offline, force=a.force)
     return 0
 
 
@@ -262,6 +275,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("install-rhubarb", help="provision the pinned Rhubarb Lip Sync build (optional; explicit online step)")
     p.add_argument("--from-zip", metavar="FILE", help="use an already downloaded release archive (verified against the pin; no network)")
     p.set_defaults(fn=cmd_install_rhubarb)
+
+    p = sub.add_parser("install-renderer", help="provision the locked HyperFrames runtime and its pinned browser (explicit online step)")
+    p.add_argument("--offline", action="store_true", help="use only the npm cache and an existing chrome-headless-shell download")
+    p.add_argument("--force", action="store_true", help="reinstall even if the current install verifies")
+    p.set_defaults(fn=cmd_install_renderer)
     return ap
 
 

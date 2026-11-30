@@ -1,0 +1,259 @@
+"""Pinned, project-local HyperFrames runtime (A6 / AC-11): online provisioning separated from offline production.
+
+v0.1 rendered with `npx --yes hyperframes@<ver>`: npx resolved the CLI's 127-package dependency graph from caret ranges
+at first use on each machine (no committed lock, no integrity check of what ran), `doctor` itself could trigger that
+install, and the CLI then found or DOWNLOADED its own chrome-headless-shell and kept render history in ~/.cache.
+
+Now:
+  * `aether install-renderer` (run by install.ps1 / provision-linux.sh, online once) runs
+    `npm ci --ignore-scripts` from the committed packaging/hyperframes/package-lock.json (every package pinned with
+    an integrity hash) into tools/hyperframes/<ver>/, then provisions the CLI's managed chrome-headless-shell into the
+    same folder (`hyperframes browser ensure`, or a copy of an existing download with --offline), and writes a stamp
+    with the lock SHA-256 and the content digests of the installed CLI tree and of the browser tree. Nothing is
+    replaced unless it fails verification (or --force).
+  * production calls `node <dir>/node_modules/hyperframes/bin/hyperframes.mjs` with HYPERFRAMES_BROWSER_PATH set to
+    the provisioned browser (so the CLI's find-or-download logic never runs) and a per-render HYPERFRAMES_CACHE_DIR
+    that is discarded afterwards. No npx, no background installs.
+  * identity() verifies the stamp and (full=True) re-hashes both trees; the digests are part of every render key.
+
+Upstream @puppeteer/browsers publishes no checksums for chrome-headless-shell: its digest is trust-on-first-use,
+recorded in the stamp at provisioning time (like Rhubarb in A5).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .config import AetherError, Settings
+from .util import sha256_file, stable_hash
+
+STAMP = ".aether-renderer.json"
+STAMP_VERSION = 1
+ENTRY = Path("node_modules") / "hyperframes" / "bin" / "hyperframes.mjs"
+BROWSER_DIR = "hf-cache"          # HYPERFRAMES_CACHE_DIR used only while provisioning the browser
+
+
+def packaging_dir(s: Settings) -> Path:
+    return s.root / "packaging" / "hyperframes"
+
+
+def lock_sha256(s: Settings) -> str:
+    return sha256_file(packaging_dir(s) / "package-lock.json")
+
+
+def install_dir(s: Settings) -> Path:
+    override = os.environ.get("AETHER_HYPERFRAMES_DIR")
+    return Path(override) if override else s.root / "tools" / "hyperframes" / s.hyperframes_version
+
+
+def tree_digest(root: Path) -> dict:
+    """Content digest of every regular file under root (relative POSIX path + SHA-256), order-independent."""
+    files = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.is_symlink():
+            files[p.relative_to(root).as_posix()] = sha256_file(p)
+    return {"files": len(files), "bytes": sum((root / f).stat().st_size for f in files), "sha256": stable_hash(files)}
+
+
+def _browser_exe_name() -> str:
+    return "chrome-headless-shell.exe" if sys.platform == "win32" else "chrome-headless-shell"
+
+
+def find_browser(cache_root: Path, version: str) -> Path | None:
+    """The managed chrome-headless-shell <version> inside a HyperFrames cache dir (any platform folder)."""
+    base = cache_root / "chrome" / "chrome-headless-shell"
+    for d in sorted(base.glob(f"*-{version}")) if base.is_dir() else []:
+        for exe in d.rglob(_browser_exe_name()):
+            if exe.is_file():
+                return exe
+    return None
+
+
+def managed_browser_version(entry_root: Path) -> str:
+    """The chrome-headless-shell version the installed CLI pins (CHROME_VERSION in its dist bundle)."""
+    import re
+
+    for js in sorted((entry_root / "node_modules" / "hyperframes" / "dist").glob("*.js")):
+        m = re.search(r'var CHROME_VERSION = "([0-9.]+)"', js.read_text(encoding="utf-8", errors="replace"))
+        if m:
+            return m.group(1)
+    raise AetherError(f"cannot find the managed browser version in {entry_root} (unexpected HyperFrames build)")
+
+
+def _run(cmd: list, *, cwd: Path, env: dict, what: str, timeout: int = 1800) -> None:
+    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    if p.returncode != 0:
+        raise AetherError(f"{what} failed (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-1500:]}")
+
+
+def _npm() -> str:
+    exe = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
+    if not exe:
+        raise AetherError("npm not found: install Node.js 22+ (see README.md)")
+    return exe
+
+
+def _node() -> str:
+    exe = shutil.which("node")
+    if not exe:
+        raise AetherError("node not found: install Node.js 22+ (see README.md)")
+    return exe
+
+
+def read_stamp(d: Path) -> dict | None:
+    try:
+        rec = json.loads((d / STAMP).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) and rec.get("stamp_version") == STAMP_VERSION else None
+
+
+def identity(s: Settings, *, full: bool = True) -> dict:
+    """What will execute, and whether it matches the lock. Never installs anything.
+
+    Returns {ok, problem, dir, version, lock_sha256, cli_tree, browser: {version, path, tree}, ...}. full=True
+    re-hashes the CLI and browser trees instead of trusting the stamp.
+    """
+    d = install_dir(s)
+    out = {"ok": False, "problem": None, "dir": str(d), "version": s.hyperframes_version}
+    rec = read_stamp(d)
+    if rec is None:
+        out["problem"] = f"HyperFrames runtime not installed at {d}: run `aether install-renderer` (online once; see docs/PROVISIONING.md)"
+        return out
+    out.update(version=rec["version"], lock_sha256=rec["lock_sha256"], cli_tree=rec["cli_tree"], browser=rec["browser"], node=rec.get("node"))
+    entry = d / ENTRY
+    exe = d / rec["browser"]["path"]
+    problems = []
+    if rec["version"] != s.hyperframes_version:
+        problems.append(f"installed CLI {rec['version']} != requested {s.hyperframes_version}")
+    if rec["lock_sha256"] != lock_sha256(s):
+        problems.append("installed from a different package-lock.json than packaging/hyperframes (run aether install-renderer)")
+    if not entry.is_file():
+        problems.append(f"CLI entry missing: {entry}")
+    if not exe.is_file():
+        problems.append(f"provisioned browser missing: {exe}")
+    if full and not problems:
+        cli = tree_digest(d / "node_modules")
+        if cli["sha256"] != rec["cli_tree"]["sha256"]:
+            problems.append(f"installed CLI tree changed since provisioning ({cli['files']} files, digest {cli['sha256'][:12]} != {rec['cli_tree']['sha256'][:12]})")
+        broot = d / rec["browser"]["root"]
+        br = tree_digest(broot)
+        if br["sha256"] != rec["browser"]["tree"]["sha256"]:
+            problems.append(f"provisioned browser changed since provisioning (digest {br['sha256'][:12]} != {rec['browser']['tree']['sha256'][:12]})")
+    out["ok"] = not problems
+    out["problem"] = "; ".join(problems) or None
+    return out
+
+
+def key_inputs(ident: dict) -> dict:
+    """The part of the identity that changes rendered pixels/audio."""
+    return {"version": ident.get("version"), "lock": ident.get("lock_sha256"), "cli": (ident.get("cli_tree") or {}).get("sha256"),
+            "browser": (ident.get("browser") or {}).get("version"), "browser_tree": ((ident.get("browser") or {}).get("tree") or {}).get("sha256")}
+
+
+def command(s: Settings) -> list[str]:
+    d = install_dir(s)
+    entry = d / ENTRY
+    if not entry.is_file():
+        raise AetherError(f"HyperFrames runtime not installed at {d}: run `aether install-renderer` (see docs/PROVISIONING.md)")
+    return [_node(), str(entry)]
+
+
+def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
+    """Environment for one render: the provisioned browser, a private disposable CLI cache."""
+    d = install_dir(s)
+    rec = read_stamp(d)
+    if rec is None:
+        raise AetherError(f"HyperFrames runtime not installed at {d}: run `aether install-renderer`")
+    env = dict(base)
+    env.update(HYPERFRAMES_BROWSER_PATH=str(d / rec["browser"]["path"]), HYPERFRAMES_CACHE_DIR=str(cache_dir),
+               HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1")
+    env.pop("PRODUCER_HEADLESS_SHELL_PATH", None)
+    return env
+
+
+def _default_hf_cache() -> Path:
+    named = os.environ.get("HYPERFRAMES_CACHE_DIR")
+    return Path(named) if named else Path.home() / ".cache" / "hyperframes"
+
+
+def install(s: Settings, *, offline: bool = False, force: bool = False, log=print) -> dict:
+    """Provision the pinned runtime. Idempotent: a verified install is left untouched (unless force)."""
+    d = install_dir(s)
+    if s.hyperframes_version != s.lock["hyperframes_cli"]:
+        raise AetherError(f"install-renderer provisions only the pinned HyperFrames {s.lock['hyperframes_cli']} "
+                          f"(HYPERFRAMES_VERSION={s.hyperframes_version}); packaging/hyperframes holds that lock")
+    if not force:
+        cur = identity(s, full=True)
+        if cur["ok"]:
+            log(f"HyperFrames {cur['version']} runtime already provisioned and verified at {d}")
+            return cur
+    pkg = packaging_dir(s)
+    if json.loads((pkg / "package.json").read_text(encoding="utf-8"))["dependencies"].get("hyperframes") != s.hyperframes_version:
+        raise AetherError(f"{pkg / 'package.json'} does not pin hyperframes {s.hyperframes_version}")
+    stage = d.with_name(f"{d.name}.partial-{os.getpid()}-{time.monotonic_ns()}")
+    stage.mkdir(parents=True)
+    try:
+        for f in ("package.json", "package-lock.json"):
+            shutil.copyfile(pkg / f, stage / f)
+        env = dict(os.environ, HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", npm_config_fund="false", npm_config_audit="false",
+                   npm_config_update_notifier="false")
+        cmd = [_npm(), "ci", "--ignore-scripts", "--no-audit", "--no-fund"] + (["--offline"] if offline else [])
+        log(f"npm ci (locked: {len(json.loads((pkg / 'package-lock.json').read_text(encoding='utf-8'))['packages']) - 1} packages, "
+            f"integrity-checked){' from the npm cache only' if offline else ''} -> {stage.name}")
+        _run(cmd, cwd=stage, env=env, what="npm ci for the HyperFrames runtime" + (" (offline: needs the packages in the npm cache)" if offline else ""))
+        p = subprocess.run([_node(), str(stage / ENTRY), "--version"], capture_output=True, text=True, env=env, timeout=120)
+        if p.returncode != 0 or p.stdout.strip() != s.hyperframes_version:
+            raise AetherError(f"installed CLI reports {p.stdout.strip()!r} (exit {p.returncode}), expected {s.hyperframes_version}")
+        bversion = managed_browser_version(stage)
+        bcache = stage / BROWSER_DIR
+        src = find_browser(_default_hf_cache(), bversion)
+        if src is not None:
+            # Reuse an existing download of exactly the managed version (no network); it is hashed below.
+            plat_dir = src.parent
+            while plat_dir.parent.name != "chrome-headless-shell":
+                plat_dir = plat_dir.parent
+            log(f"browser: copying existing chrome-headless-shell {bversion} from {plat_dir}")
+            shutil.copytree(plat_dir, bcache / "chrome" / "chrome-headless-shell" / plat_dir.name)
+        elif offline:
+            raise AetherError(f"offline: chrome-headless-shell {bversion} is not in {_default_hf_cache()}; provision online once")
+        else:
+            log(f"browser: hyperframes browser ensure (chrome-headless-shell {bversion})")
+            _run([_node(), str(stage / ENTRY), "browser", "ensure"], cwd=stage, env=dict(env, HYPERFRAMES_CACHE_DIR=str(bcache)),
+                 what="hyperframes browser ensure")
+        exe = find_browser(bcache, bversion)
+        if exe is None:
+            raise AetherError(f"chrome-headless-shell {bversion} not found after provisioning")
+        p = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=60)
+        broot = exe.parent
+        while broot.parent.name != "chrome-headless-shell":
+            broot = broot.parent
+        rec = {
+            "stamp_version": STAMP_VERSION, "version": s.hyperframes_version, "lock_sha256": lock_sha256(s),
+            "cli_tree": tree_digest(stage / "node_modules"),
+            "browser": {"version": bversion, "reported": p.stdout.strip(), "path": exe.relative_to(stage).as_posix(),
+                        "root": broot.relative_to(stage).as_posix(), "exe_sha256": sha256_file(exe), "tree": tree_digest(broot),
+                        "pin_basis": "trust-on-first-use (upstream publishes no checksums)"},
+            "node": subprocess.run([_node(), "--version"], capture_output=True, text=True).stdout.strip(),
+            "installed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "offline_install": offline,
+        }
+        (stage / STAMP).write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+        if d.exists():
+            old = d.with_name(f"{d.name}.old-{os.getpid()}-{time.monotonic_ns()}")
+            d.rename(old)
+            shutil.rmtree(old, ignore_errors=True)
+        stage.rename(d)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+    ident = identity(s, full=True)
+    if not ident["ok"]:
+        raise AetherError(f"HyperFrames runtime failed verification right after provisioning: {ident['problem']}")
+    log(f"HyperFrames {ident['version']} runtime provisioned at {d}: CLI tree {rec['cli_tree']['files']} files "
+        f"{rec['cli_tree']['sha256'][:12]}, browser {bversion} {rec['browser']['tree']['sha256'][:12]}")
+    return ident

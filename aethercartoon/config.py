@@ -124,7 +124,7 @@ class Settings:
         extra = []
         if sys.platform == "win32":
             # Windows compatibility for the unmodified character-skill-build fork (see compat/win/README.md):
-            #  * sitecustomize.py: select() on pipes + PATHEXT resolution of 'npx' / 'sh' in subprocess
+            #  * sitecustomize.py: select() on pipes + PATHEXT resolution of bare npx / sh commands in subprocess (upstream tools)
             #  * bin/python3: upstream sh scripts call python3
             #  * Git for Windows provides sh.exe for tools/chrome.sh
             shim = str(self.root / "compat" / "win")
@@ -137,7 +137,7 @@ class Settings:
         if self.offline:
             env.update(
                 AETHER_OFFLINE="1",                 # compat/win shim: browsers get a dead proxy + no background networking
-                npm_config_offline="true",          # npx may only use the local npm cache
+                npm_config_offline="true",          # any npm a child runs may only use the local npm cache
                 npm_config_prefer_offline="true",
                 HF_HUB_OFFLINE="1",
                 # Any HTTP client that honours proxy variables fails fast instead of reaching the network.
@@ -146,12 +146,6 @@ class Settings:
                 NO_PROXY="127.0.0.1,localhost,::1", no_proxy="127.0.0.1,localhost,::1",
             )
         return env
-
-    def npx(self) -> str:
-        exe = shutil.which("npx.cmd" if sys.platform == "win32" else "npx")
-        if not exe:
-            raise AetherError("npx not found: install Node.js 22+ (see README.md)")
-        return exe
 
     def require_char_root(self) -> Path:
         if not (self.char_root / "tools" / "scene.py").is_file():
