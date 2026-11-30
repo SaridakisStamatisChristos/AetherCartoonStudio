@@ -77,6 +77,7 @@ findings:
   G6:
     status: PASS                 # CI 46423091834 on e90069b: 6/6 jobs; unit 306 (0 fail) both OS, real E2E 6/6 both OS, enforced offline isolation 1/1 (ubuntu), Windows monitoring 1/1
     tested_revision: e90069b
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/6 (base main; awaiting owner merge decision)
     platform_boundary: "Linux x86-64 enforced (network namespace, loopback only); Windows UNVERIFIED (monitoring only)"
     evidence: docs/campaign-a/evidence/A6-offline-provisioning-20261130.md
     limitation: Windows offline enforcement needs an owner decision; chrome-headless-shell pinned TOFU; static audit cannot see run-time URLs
