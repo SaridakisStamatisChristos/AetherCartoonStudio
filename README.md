@@ -73,11 +73,13 @@ space. Details: [docs/ARCHITECTURE.md#caching-and-resumability](docs/ARCHITECTUR
 
 ## Verification
 
-`produce` ends with automatic checks, written to the generation's `verify.json`:
-decode · format (size, fps, audio) · duration (scenes − transitions) · speech energy in every subtitle
-window · silence between lines · SRT ↔ script · lip-sync cues per line (open while speaking, closed
-at the end) · animation present in every scene · cast continuity (same rig and voice in every scene,
-rig present in each composition). Results of the reference run are in
+`produce` ends with automatic checks, written to the generation's `verify.json`. Each check is PASS,
+FAIL, UNVERIFIED (could not be measured) or NOT_APPLICABLE, and only a PASS film is published.
+Expectations come from the screenplay, the compiled scenes and the source recordings, never from the
+rendered output: exact frame count and timing · each line's own recording at its time in the film audio
+(cross-correlation) and nothing else in it · SRT text, start and end · mouth cues bound to their line ·
+the rendered mouth following the rig while each visible character speaks · characters moving where the
+scene moves them · the same rig per character in every scene. Details and thresholds:
 [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Tests

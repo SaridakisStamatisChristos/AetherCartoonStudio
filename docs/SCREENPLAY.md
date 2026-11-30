@@ -84,6 +84,7 @@ Working examples are in `examples/films/`.
 - `rig`: a character id registered in character-skill-build (`barista`, `boy`, `clerk`, `girl`,
   `grandpa`, `granny`, `manager`, `mother`, `owner_man`, `owner_woman`, `pharmacist`,
   `receptionist`, `vet`). `species`: `dog`, `cat`, `orange_cat`, `black_cat`, `white_cat`, `calico`.
-- Audio assets (`music`, `sounds`, a turn's `audio`) are rejected in v0.1.2 until they can be verified (Campaign A4); every spoken line is synthesized from `say`.
+- Audio assets (`music`, `sounds`, a turn's `audio`) are rejected: the verifier models the film audio as the synthesized dialogue only, so other sources could not be verified. Every spoken line is synthesized from `say`.
+- A film without any spoken line is valid: dialogue, cue and lip-sync checks are NOT_APPLICABLE and the audio must be silent.
 - `voice`: any Kokoro voice (`.\aether.ps1 voices`); `lang`: `en-us` or `en-gb`; `speed`: 0.5–2.0.
 - `narrator: true`: an off-screen voice with captions and no body.

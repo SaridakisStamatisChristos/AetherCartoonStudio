@@ -1,4 +1,73 @@
+# Verification
+
+## Current acceptance checks (Campaign A4)
+
+`produce` and `aether verify` run these checks on every generation. Each check reports a **status**
+(PASS, FAIL, UNVERIFIED = could not be measured, NOT_APPLICABLE = nothing to check) with its scope and
+measurements. A film is PASS only if no check FAILs and none is UNVERIFIED. Only a PASS film is published.
+FAIL goes to `failed/`, UNVERIFIED goes to `unverified/`, and `aether verify` exits 2 for anything but PASS.
+
+**Oracle.** Expectations are built before the rendered film is examined, from inputs the renderer does not
+control (`aethercartoon/expect.py`):
+
+- the generation's screenplay, re-validated against its library snapshot with the recorded CLI overrides;
+- each scene's compiled composition (authored `data-duration` and the `<audio>` clip schedule);
+- the compiler's `timings.json`;
+- the source WAVs, including their sample counts, SHA-256 and speech keys recomputed from the line's
+  text, voice, speed, language and the recorded TTS identity.
+
+Rendered part durations are never used as expectations. Frame counts use exact decimal arithmetic:
+scene frames = ⌈D·fps⌉, blend frames = transition·fps, film frames = ΣNᵢ − (n−1)·B.
+
+| Check | What it measures | PASS needs | N/A when |
+|---|---|---|---|
+| decode | full video and audio decode (`-xerror`) | no error | — |
+| format | size, header fps, an audio stream | as requested | — |
+| frames | decoded frame count and every frame timestamp (`framemd5`), independent of the header rate | count exact (±1 only for a non-integral blend), uniform 1/fps steps from 0 | — |
+| duration | container and audio stream duration | within 1 frame; audio within 50 ms | — |
+| timeline | screenplay ↔ compiled schedule ↔ WAVs: count, text, speaker, library voice, speech-key binding, clip start/length, scene durations, no extra `<audio>` | no disagreement | — |
+| dialogue | per line: NCC of the film audio with the expected track (source clips mixed at the compiled schedule, linear crossfade over blends), lag search ±250 ms | NCC ≥ 0.90, offset ≤ 20 ms, audible (> −45 dBFS), gain within 3 dB of the film's dialogue gain | no spoken line |
+| audio_mix | residual film − gain·expected, 250 ms windows | ≤ max(−50 dBFS, local expected level − 25 dB) everywhere; nothing after the end | — (a film without dialogue must be silent) |
+| subtitles | strict SRT parse: count, numbering, order, text (line breaks significant), start **and** end, bounds | times within 1.5 ms | subtitles disabled (then `film.srt` must not exist) |
+| sidecars | `film.srt` / `film.jpg` exist exactly when this production made them | — | — |
+| cues | per line: structure (contiguous, finite, known shapes, starts at 0, ends closed, length = WAV), bound to the line's WAV and text, φ correlation of open shapes with voiced 10 ms frames; no cue files that belong to no line | φ ≥ 0.45, and no displacement beyond ±150 ms fits better by > 0.05 | narrator lines without cues |
+| mouth | per visible spoken line: face-anchored mouth ROI from the DOM probe (follows camera pan/zoom), resampled to one size; v(t) = difference from the nearest closed-mouth frame (±2 px alignment) against the rig's mouth channel; the line's `speakCues` step must play this line's cues | r ≥ 0.8, open−closed contrast ≥ 5 grey levels, mouth channel moves (spread ≥ 0.15) | narrator; speaker not visible (UNVERIFIED if the ROI is < 10 px or < 8 frames are measurable) |
+| motion | per visible rig and scene: rendered body crops (3×3 blur, best shift ±6 px at 96 px height, so a pan over a frozen frame is compensated) on every 0.5 s sample pair where the DOM pose changes by ≥ 10 | largest change ≥ 2.4 and mean ≥ 1.9 grey levels | the rig's pose never changes by ≥ 10 (static shot) |
+| continuity | DOM rig identity per cast member and scene (host element → registered rig) and one runtime bundle digest across scenes; voices are bound by `timeline` | as in the library | — |
+| captions | burned-in captions: DOM caption visible at each line's midpoint, with words from a line spoken then | — | no scene burns in captions |
+
+**DOM probe** (`probe.py`, `probe.js`): headless Chrome opens a disposable copy of each scene's composition
+with a private profile, background networking off and a dead proxy. It seeks the composition's own GSAP
+timeline to the sampled frame times (as the renderer does) and reads each rig's face, mouth and body boxes,
+mouth channel and pose channels. It tells the verifier what the composition intends; the pixels are
+compared against that. Without Chrome the visual checks are UNVERIFIED, so the film is not published.
+
+**What these checks do not claim:**
+
+- Acoustic matching shows that the film carries *these recordings at these times*. It does not show that the
+  words are intelligible or correct, because there is no speech recognition (ASR).
+- The cue/audio φ test is coarse. It rejects cues displaced in time or made from audio with a different
+  rhythm, but it cannot tell apart two short utterances with similar envelopes. The binding check (sound
+  file, text, length) is what ties cues to their line.
+- The mouth check measures that the rendered mouth region changes when and only when the rig's mouth opens.
+  It is not a phoneme-accuracy or perceptual lip-sync score (A5).
+- Caption legibility in pixels is not measured.
+- Music and sound effects are rejected by the screenplay layer, and the audio oracle models dialogue only.
+- The pinned rig runtime always idles (breathing, drift), so a fully static authored shot cannot be
+  produced. The static-shot ⇒ N/A path is tested with synthetic probe data.
+- Generations produced before A4 (manifest schema < 3) lack the source clips and runtime. They verify as
+  UNVERIFIED; produce them again.
+
+Calibration, negative controls and holdout results:
+[campaign-a/evidence/A4-av-acceptance-20261129.md](campaign-a/evidence/A4-av-acceptance-20261129.md).
+
+---
+
 # Verification report — v0.1 (2026-11-29)
+
+*Historical baseline. Its "Engine checks" table describes the v0.1 verifier, which A4 replaced. The
+RMS speech/silence, cue-file-only lip-sync and whole-frame animation checks shown there were shown to accept
+counterexamples (AC-07/08/13/16).*
 
 Reference machine: Windows 11, AMD Ryzen 9 7845HX, 15 GB RAM, CPU only
 (`reports/environment.json`). Every result below comes from real commands on that machine. The

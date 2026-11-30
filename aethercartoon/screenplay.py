@@ -76,6 +76,7 @@ class FilmPlan:
     scenes: list[ScenePlan]
     library: dict
     source: Path | None = None
+    overrides: dict = field(default_factory=dict)   # effective CLI overrides (recorded so verification re-derives the same plan)
 
 
 # ---------------------------------------------------------------------------------------------- #
@@ -149,7 +150,7 @@ def _check_turn(t, p: str, nested: bool) -> None:
     S.get(t, "dur", p, S.number, lo=0, hi=600, lo_open=True)
     S.get(t, "mood", p, S.string, min_len=1, max_len=64)
     if "audio" in t:
-        S.fail(f"{p}.audio", "explicit audio files are not supported yet (no provenance/verification until A4); spoken lines are synthesized from 'say'")
+        S.fail(f"{p}.audio", "explicit audio files are not supported (the verifier only models synthesized dialogue); spoken lines are synthesized from 'say'")
     if "shot" in t and not isinstance(t["shot"], (str, list)):
         S.fail(f"{p}.shot", f"must be a string or an array, got {S.typename(t['shot'])}")
 
@@ -158,7 +159,9 @@ def _int_dim(v, path, hi):
     return S.integer(v, path, lo=128, hi=hi)
 
 
-def parse(data, settings: Settings, *, source: Path | None = None, overrides: dict | None = None) -> FilmPlan:
+def parse(data, settings: Settings | None, *, source: Path | None = None, overrides: dict | None = None,
+          library: dict | None = None) -> FilmPlan:
+    """library: an explicit cast (e.g. a generation's library.json snapshot) instead of the library file."""
     overrides = {k: v for k, v in (overrides or {}).items() if v is not None}
     S.obj(data, "", allowed=FILM_KEYS, required={"scenes"})
     S.get(data, "title", "", S.string, max_len=S.MAX_LABEL)
@@ -177,7 +180,7 @@ def parse(data, settings: Settings, *, source: Path | None = None, overrides: di
     lib_path = S.get(data, "library", "", S.string, min_len=1, max_len=512)
     if lib_path and source:
         lib_path = (source.parent / lib_path).resolve()
-    library = load_library(settings, lib_path)
+    library = validate_library({"characters": library}, "library snapshot") if library is not None else load_library(settings, lib_path)
 
     out = dict(S.get(data, "output", "", S.obj, {}, allowed=OUTPUT_KEYS))
     for k in ("width", "height", "fps", "quality"):
@@ -226,7 +229,7 @@ def parse(data, settings: Settings, *, source: Path | None = None, overrides: di
     return FilmPlan(
         id=film_id, title=data.get("title", film_id), width=width, height=height, canvas=(cw, ch), fps=fps,
         quality=quality, transition=TRANSITIONS[kind], transition_duration=tdur,
-        subtitles=subtitles, poster=poster, scenes=plans, library=library, source=source,
+        subtitles=subtitles, poster=poster, scenes=plans, library=library, source=source, overrides=overrides,
     )
 
 
@@ -241,7 +244,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     seen_ids.add(sid)
     for k in ("music", "musicVolume", "sounds"):
         if k in sc:
-            S.fail(f"{p}.{k}", "audio assets are not supported yet (no provenance/verification until A4)")
+            S.fail(f"{p}.{k}", "music and sound effects are not supported (the verifier only models synthesized dialogue: no stem provenance or mix check)")
     for k in SCENE_PASSTHROUGH:
         if k in sc and sc[k] is None:
             S.fail(f"{p}.{k}", "must not be null")

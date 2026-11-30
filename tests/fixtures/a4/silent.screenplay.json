@@ -1,0 +1,66 @@
+{
+  "id": "a4-silent",
+  "title": "A4 dialogue-free film",
+  "description": "No spoken line anywhere: dialogue and lip-sync gates are NOT_APPLICABLE and expected digital silence is verified. Scene 'still' holds one expression (no action): an intentionally static shot.",
+  "output": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "quality": "draft"
+  },
+  "transition": {
+    "kind": "cut"
+  },
+  "poster": false,
+  "subtitles": true,
+  "scenes": [
+    {
+      "id": "wave",
+      "background": {
+        "wall": "#2d4a3e",
+        "wallDark": "#12221b",
+        "floor": "#1b3128"
+      },
+      "characters": [
+        {
+          "name": "mia",
+          "x": 960
+        }
+      ],
+      "script": [
+        {
+          "who": "mia",
+          "do": [
+            "wave"
+          ],
+          "dur": 3.0
+        }
+      ],
+      "camera": false,
+      "captions": false
+    },
+    {
+      "id": "still",
+      "background": {
+        "wall": "#3d2f2a",
+        "wallDark": "#1d1512",
+        "floor": "#2c211c"
+      },
+      "characters": [
+        {
+          "name": "grandpa",
+          "x": 960
+        }
+      ],
+      "script": [
+        {
+          "who": "grandpa",
+          "mood": "happy",
+          "dur": 2.0
+        }
+      ],
+      "camera": false,
+      "captions": false
+    }
+  ]
+}

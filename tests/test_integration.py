@@ -259,3 +259,67 @@ def test_concurrency_kill_resume_failed_verification_portability(isolated, monke
     gen = Path(m["published"]["dir"])
     assert m["published"]["state"] == "verified" and not (gen / "film.srt").exists() and not (gen / "film.jpg").exists()
     assert m["verification"]["checks"]["sidecars"]["pass"]
+
+
+# ------------------------------------------------------------------------------------------ A4: audiovisual acceptance
+A4 = ROOT / "tests" / "fixtures" / "a4"
+
+
+def _statuses(report: dict) -> dict:
+    return {k: v["status"] for k, v in report["checks"].items()}
+
+
+def test_a4_positive_fixtures_and_negative_controls(isolated):
+    """Real renders: hello (two speakers), a4-acceptance (narrator, simultaneous speech, fade, quiet scene) and
+    a4-silent (no dialogue at all) must PASS with the right NOT_APPLICABLE scopes; then every negative control
+    (tests/a4_mutants.py), including a real mouth-disconnected re-render and a real wrong-voice recording, must FAIL
+    the checks it targets."""
+    import a4_mutants as M
+
+    s, tmp = isolated
+    films = {}
+    for name, sp in (("hello", HELLO), ("acceptance", A4 / "acceptance.screenplay.json"), ("silent", A4 / "silent.screenplay.json")):
+        m = Producer(s).produce(screenplay.load(sp, s), tmp / "out" / name)
+        rep = m["verification"]
+        assert m["published"]["state"] == "verified", (name, _statuses(rep))
+        films[name] = (Path(m["published"]["dir"]), rep)
+
+    st = _statuses(films["acceptance"][1])
+    assert all(v == "PASS" for v in st.values()), st
+    acc = films["acceptance"][1]["checks"]
+    assert {x["who"]: x["status"] for x in acc["mouth"]["lines"]}["narrator"] == "NOT_APPLICABLE"
+    assert sum(x["status"] == "PASS" for x in acc["mouth"]["lines"]) == 4
+    assert all(x["ncc"] >= 0.99 for x in acc["dialogue"]["lines"]), acc["dialogue"]["lines"]
+    st = _statuses(films["silent"][1])
+    assert st["dialogue"] == st["cues"] == st["mouth"] == "NOT_APPLICABLE" and st["audio_mix"] == "PASS", st
+    assert films["silent"][1]["checks"]["audio_mix"]["expected_silence"] is True
+    assert all(v in ("PASS", "NOT_APPLICABLE") for v in st.values()), st
+
+    results, missed = {}, []
+    hello_gen = films["hello"][0]
+    cases = [(n, hello_gen, ()) for n in M.MUTANTS]
+    cases += [("wrong_recording", hello_gen, (M.other_voice_recording(hello_gen, s),))]
+    cases += [("video_from", hello_gen, (M.disconnected_mouth_film(hello_gen, tmp / "dm", s),))]
+    cases += [(n, films["acceptance"][0], ()) for n in ("tone_added", "shifted", "srt_end_later", "truncated", "frozen_pan", "wrong_actor")]
+    cases += [(n, films["silent"][0], ()) for n in ("tone_added", "truncated", "frozen", "frozen_pan", "rig_changed", "wrong_fps")]
+    for n, gen, args in cases:
+        label = f"{gen.parent.parent.name}/{'disconnected_mouth' if n == 'video_from' else n}"
+        d = M.make(gen, tmp / "mut" / label.replace("/", "-"), n, *args)
+        rep = verify_film(d, sheet=False, write=False)
+        want = M.EXPECT_FAIL["disconnected_mouth" if n == "video_from" else n]
+        if "silent" in label:
+            want = want - {"mouth", "dialogue", "cues"}     # NOT_APPLICABLE without dialogue
+        failed = {k for k, v in rep["checks"].items() if v["status"] == "FAIL"}
+        results[label] = {"status": rep["status"], "failed": sorted(failed), "expected": sorted(want)}
+        if rep["status"] != "FAIL" or not want <= failed:
+            missed.append(label)
+    with pytest.raises(Exception, match="unreadable"):
+        verify_film(M.make(hello_gen, tmp / "mut" / "manifest", "manifest_corrupt"), write=False)
+
+    dest = os.environ.get("AETHER_E2E_ARTIFACTS")
+    if dest:
+        Path(dest).mkdir(parents=True, exist_ok=True)
+        (Path(dest) / "a4-negative-controls.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+        for name, (gen, rep) in films.items():
+            (Path(dest) / f"a4-{name}.verify.json").write_text(json.dumps(rep, indent=1, default=str), encoding="utf-8")
+    assert not missed, {k: results[k] for k in missed}
