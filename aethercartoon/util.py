@@ -83,18 +83,58 @@ def kill_tree(proc: subprocess.Popen) -> None:
         proc.kill()
 
 
+PHASE_MARK = b"@hf-progress"
+PHASE_NOTES = 12             # header lines kept per run (renderer settings: workers, GPU mode, CRF)
+
+
+def _pump(stream, out, phases: list, guard) -> None:
+    """Copy child output to `out` line by line, time-stamping renderer phase changes (A7). Memory: one line."""
+    import re
+
+    last, notes, workers = None, 0, None
+    for raw in iter(lambda: stream.readline(1 << 16), b""):
+        with guard["lock"]:
+            if guard["stop"]:
+                return
+            out.write(raw)
+        if PHASE_MARK in raw:
+            m = re.search(rb'"code"\s*:\s*"([A-Za-z0-9_]+)"', raw)
+            code = m.group(1).decode() if m else None
+            if code and code != last:
+                phases.append({"code": code, "t": round(time.time(), 3)})
+                last = code
+        elif b"%" in raw:                                  # progress-bar line: only the capture worker count, once
+            m = None if workers else re.search(rb"\((\d+) workers?\)", raw)
+            if m:
+                workers = int(m.group(1))
+                phases.append({"workers": workers, "t": round(time.time(), 3)})
+        elif notes < PHASE_NOTES and (b"workers" in raw or b"GPU" in raw or b"CRF" in raw):
+            phases.append({"note": raw.decode("utf-8", errors="replace").strip()[:200], "t": round(time.time(), 3)})
+            notes += 1
+
+
 def run(cmd, *, cwd=None, env=None, log: Path | None = None, what: str = "", tail: int = 1500,
-        timeout: float | None = None) -> subprocess.CompletedProcess:
+        timeout: float | None = None, phases: list | None = None) -> subprocess.CompletedProcess:
     """Run a supervised command (A3 / AC-14): output streams to a file (bounded memory), an optional timeout
     (scaled by AETHER_TIMEOUT_SCALE) and any interruption kill the whole child process tree. Raises AetherError
-    with a bounded tail on failure."""
+    with a bounded tail on failure.
+
+    `phases` (A7): a list that receives time-stamped renderer phase changes (`@hf-progress` codes) and settings
+    lines; output then passes through a reader thread instead of going straight to the file (same file, same tail)."""
     import tempfile
+    import threading
 
     started = time.perf_counter()
     args = [str(c) for c in cmd]
     kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     with tempfile.TemporaryFile() as out:
-        proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
+        reader, guard = None, {"lock": threading.Lock(), "stop": False}
+        if phases is None:
+            proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
+        else:
+            proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
+            reader = threading.Thread(target=_pump, args=(proc.stdout, out, phases, guard), daemon=True)
+            reader.start()
         limit = None if timeout is None else timeout * TIMEOUT_SCALE
         try:
             code = proc.wait(timeout=limit)
@@ -105,6 +145,13 @@ def run(cmd, *, cwd=None, env=None, log: Path | None = None, what: str = "", tai
         except BaseException:
             kill_tree(proc)                           # Ctrl+C / errors: never leave renderers or browsers behind
             raise
+        finally:
+            if reader is not None:
+                reader.join(timeout=30)               # a grandchild holding the pipe open must not hang us
+                with guard["lock"]:
+                    guard["stop"] = True
+                if not reader.is_alive():
+                    proc.stdout.close()
         size = out.seek(0, 2)
         out.seek(max(0, size - OUTPUT_CAP))
         text = out.read().decode("utf-8", errors="replace")

@@ -340,6 +340,8 @@ def test_cue_audio_agreement_detects_displacement():
     bad = V.cue_audio_agreement(x, 16000, [{"start": 0, "end": 0.3, "value": "X"}] + [c for c in late if c["end"] > c["start"]])
     assert ok["phi"] > 0.8 and abs(ok["peak_lag_s"]) <= 0.04
     assert abs(bad["peak_lag_s"] - 0.3) <= 0.06 and bad["phi"] < ok["phi"]
+    # the reported far lag is where best_far_phi was found (A7: the message used to print peak_lag_s, inside +-0.15 s)
+    assert abs(bad["best_far_lag_s"]) > V.CUE_PEAK_LAG_S and abs(bad["best_far_lag_s"] - 0.3) <= 0.06
 
 
 @pytest.mark.parametrize("edit,needle", [
@@ -485,6 +487,24 @@ def test_report_is_unverified_without_probe_and_never_published(gen, monkeypatch
     assert V.status_of(rep) == "UNVERIFIED" and V.status_of({"pass": True}) == "PASS" and V.status_of({"pass": False}) == "FAIL"
 
 
+def test_perf_instrumentation_does_not_change_the_report(gen, monkeypatch):
+    """A7: sub-stage timing is observational only."""
+    from aethercartoon import probe
+    from aethercartoon.perf import Perf
+
+    monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
+    plain = V.verify_film(gen, sheet=False, write=False)
+    p = Perf()
+    timed = V.verify_film(gen, sheet=False, write=False, perf=p)
+    assert json.dumps(plain, sort_keys=True) == json.dumps(timed, sort_keys=True)
+    stages = sorted(e["stage"] for e in p.events)      # decode/probes run in worker threads (A7 speed): order varies
+    n = len(plain["checks"]["duration"]["scenes"])
+    assert stages == sorted(["verify.decode_video", "verify.decode_audio", "verify.audio_decode", "verify.audio", "verify.cues",
+                             "verify.dom_probe_wait", "verify.visual"] + ["verify.dom_probe"] * n)
+    dec = next(e for e in p.events if e["stage"] == "verify.decode_video")
+    assert dec["frames"] == plain["checks"]["decode"]["frames"] and dec["thread"].startswith("verify")
+
+
 def test_truncated_film_fails_frames_and_duration(gen, tmp_path, monkeypatch):
     from aethercartoon import probe
     monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
@@ -514,3 +534,29 @@ def test_normalize_keeps_last_frame_of_silent_scene(tmp_path):
     n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert int(n) == 53
+
+
+@pytest.mark.parametrize("frames,fps", [(276, 30), (53, 24), (864, 30), (1, 30)])
+def test_silent_part_audio_is_exactly_as_long_as_its_video(tmp_path, frames, fps):
+    """NEW-A7-01: '-shortest' cut the added silence at an AAC packet boundary (9.2 s scene -> 9.194667 s of audio), so
+    every scene after a dialogue-free scene played 5.33 ms early (cumulative; audio_mix FAIL on longform-5min)."""
+    raw = tmp_path / "raw.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=320x180:rate={fps}", "-frames:v", str(frames),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(raw)], check=True)
+    from aethercartoon.util import ffprobe
+
+    out = tmp_path / "part.mp4"
+    subprocess.run([str(c) for c in pipeline.normalize_cmd(raw, ffprobe(raw), 320, 180, fps, out)], check=True)
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                         capture_output=True, check=True).stdout
+    n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
+                        "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
+    assert int(n) == frames
+    from aethercartoon import doctor
+
+    exact, got = frames * 48000 // fps, len(pcm) // 2
+    ver = doctor.parse_version(subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0])
+    if ver is not None and ver >= (9, 1):                               # production minimum (doctor): exact, no packet rounding
+        assert got == exact, (got, exact)
+    else:                                                               # older decoders keep AAC end padding (whole frames);
+        assert exact <= got < exact + 1024, (got, exact, ver)           # the defect made the audio SHORTER than the video

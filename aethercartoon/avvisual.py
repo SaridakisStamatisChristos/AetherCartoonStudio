@@ -29,6 +29,7 @@ import json
 import math
 import re
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -80,6 +81,74 @@ def grab_crops(film: Path, requests: dict[int, list[tuple[int, int, int, int]]],
     if len(out) != len(requests):
         raise ValueError(f"the film has fewer frames than expected: got {len(out)} of {len(requests)} requested (last {last})")
     return out
+
+
+class StreamedCrops(Mapping):
+    """crops[frame] -> the requested grey crops of that film frame (float64), decoded on demand (A7 / AC-14).
+
+    Same values as grab_crops (stored as the decoded uint8, converted on access). Frames are decoded forward in one
+    FFmpeg stream; on a miss the span [first, last] of the requests of the scene containing that frame is loaded and
+    everything outside it is dropped, so memory is bounded by the largest scene's crops instead of the film's. Going
+    back (the motion pass after the mouth pass) restarts the stream. A short film raises ValueError like grab_crops."""
+
+    def __init__(self, film: Path, requests: dict[int, list], index: dict, width: int, height: int):
+        self.film, self.req, self.w, self.h = film, requests, width, height
+        spans: dict[str, list[int]] = {}
+        for (_, scene, _, frame) in index:
+            spans.setdefault(scene, []).append(frame)
+        self.spans = sorted((min(v), max(v)) for v in spans.values())
+        self.resident: dict[int, list[np.ndarray]] = {}
+        self.proc, self.pos, self.decoded_frames, self.restarts, self.peak_bytes = None, 0, 0, 0, 0
+
+    def __iter__(self):
+        return iter(self.req)
+
+    def __len__(self) -> int:
+        return len(self.req)
+
+    def __contains__(self, f) -> bool:
+        return f in self.req
+
+    def __getitem__(self, f: int) -> list[np.ndarray]:
+        if f not in self.req:
+            raise KeyError(f)
+        if f not in self.resident:
+            self._load(f)
+        return [c.astype(np.float64) for c in self.resident[f]]
+
+    def _start(self) -> None:
+        self.close()
+        self.proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(self.film), "-map", "0:v:0", "-vf", "format=gray", "-fps_mode", "passthrough",
+                                      "-frames:v", str(max(self.req) + 1), "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.pos = 0
+
+    def _load(self, f: int) -> None:
+        lo, hi = next(((a, b) for a, b in self.spans if a <= f <= b), (f, f))
+        self.resident = {k: v for k, v in self.resident.items() if lo <= k <= hi}
+        if self.proc is None or self.pos > lo and any(k not in self.resident for k in self.req if lo <= k < self.pos):
+            if self.proc is not None:
+                self.restarts += 1
+            self.resident = {}
+            self._start()
+        size = self.w * self.h
+        while self.pos <= hi:
+            buf = self.proc.stdout.read(size)
+            if len(buf) < size:
+                self.close()
+                raise ValueError(f"the film has fewer frames than expected: got {self.pos} decoded, frame {f} requested (last {max(self.req)})")
+            n, self.pos = self.pos, self.pos + 1
+            self.decoded_frames += 1
+            if lo <= n and n in self.req:
+                img = np.frombuffer(buf, dtype=np.uint8).reshape(self.h, self.w)
+                self.resident[n] = [img[y:y + h, x:x + w].copy() for x, y, w, h in self.req[n]]
+        self.peak_bytes = max(self.peak_bytes, sum(c.nbytes for v in self.resident.values() for c in v))
+
+    def close(self) -> None:
+        if self.proc is not None:
+            self.proc.stdout.close()
+            self.proc.kill()
+            self.proc.wait()
+            self.proc = None
 
 
 def _resize(img: np.ndarray, h: int, w: int) -> np.ndarray:

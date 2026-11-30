@@ -107,7 +107,16 @@ class SpeechEngine:
             return create_session(str(self.settings.model_path))
 
     def voices(self) -> list[str]:
-        return sorted(self.kokoro().get_voices())
+        """Voice ids. Without a running session they are read from the voices archive's index, exactly what
+        kokoro_onnx.Kokoro.get_voices returns (sorted keys of np.load(voices_path)); A7: a fully cached production no
+        longer loads the ~400 MB ONNX model just to validate voices."""
+        if self._kokoro is not None:
+            return sorted(self._kokoro.get_voices())
+        self.identity()
+        import numpy as np
+
+        with np.load(str(self.settings.voices_path)) as z:
+            return sorted(z.keys())
 
     def provider(self) -> str:
         return self.kokoro().sess.get_providers()[0]

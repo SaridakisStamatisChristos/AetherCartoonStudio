@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: main   # A6 merged (PR #6) with owner approval; A7 starts on a new branch campaign-a/a7-cpu-performance from main
-head: (main after the PR #6 merge; reconcile with git on resume)
+branch: campaign-a/a7-cpu-performance   # from main c5820ff (A6 merge); A7 PR awaiting CI + owner merge decision
+head: (A7 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A6   # PRs #1-#6 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b are ancestors of main)
-active_milestone: A7
+active_milestone: A7   # G7 PASS (CI 46505872292); owner merge decision pending
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -87,12 +87,26 @@ findings:
   NEW-A6-01: {state: reproduced+repaired (fd0c4cb), note: "offline_probe.ps1 always exited 1 on PS 5.1 (null ExitCode); -Out collided with $out"}
   NEW-A6-02: {state: reproduced(CI)+repaired (5577c8d), note: "chrome-headless-shell writes debug.log next to its exe on Windows -> strict drift", regression: test_chrome_runtime_log_is_not_drift_but_other_files_are}
   NEW-A6-03: {state: open, low, note: "install.ps1 Refresh-Path makes CI use the image Node (22.23.5) instead of setup-node 22.17.0; Node actually used is recorded"}
-  AC-15: {state: static, owner: per CAMPAIGN-A table}
+  G7:
+    status: PASS                 # CI 46505872292 on ea1d123: 6/6 jobs; unit 332 (0 fail) both OS, real E2E 7/7 (0 skips) both OS, offline enforced 1/1 (ubuntu), Windows monitoring 1/1
+    tested_revision: ea1d123     # first CI run 46504947184 on 3a92d0e failed: ubuntu apt FFmpeg < 9.1 keeps AAC end padding (test made version-aware); a model-dependent unit skip (moved to integration)
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/7 (base main; awaiting owner merge decision)
+    evidence: docs/campaign-a/evidence/A7-cpu-performance-20261130.md; docs/PERFORMANCE.md
+    environment: local Windows 11, Ryzen 9 7845HX 12C/24T, 15.2 GB (3-7 GB free); unit 322 passed / 10 skipped locally
+    limitation: benchmarks n=1 by owner decision; one machine; 2- and 5-minute fixtures FAIL lip-sync checks (see A8 brief); no claim for other machines
+  AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
+  AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
+  NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
+  NEW-A7-02: {state: open, low, note: "DOM probe layout values vary in the 3rd decimal run to run (probe.js rounds boxes to 0.01 px); verdicts unaffected"}
+  NEW-A7-03: {state: open, owner priority, note: "mouth oracle confound: 2-min s02-dense dr_lee r=0.795<0.8 while gesturing/leaning; frames show correct lip motion; rest-pose reference attempt rejected (5/104 lines PASS->FAIL)"}
+  NEW-A7-04: {state: open, note: "Rhubarb cues on 2/91 lines fit better displaced >0.15 s (phi 0.57 vs 0.50, 0.63 vs 0.52); --dialog text does not change it (89/91 either way)"}
+  NEW-A7-05: {state: open, note: "5-min s12-dense sam mouth contrast 4.58 < 5.0; not analysed"}
+  NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: Start A7 (docs/CAMPAIGN-A.md section A7, gate G7: CPU performance and bounded resources) on a new branch campaign-a/a7-cpu-performance from main. First: confirm main CI on the PR #6 merge commit is green; then MEASURE before optimizing (see 'A7 starting brief' below): stage instrumentation (wall/CPU/peak RSS of the process tree, disk, cache hits, frames), a reproducible baseline benchmark on fixed fixtures (cold and warm, 3 repeats, median + spread), then reproduce the bounded-memory findings (AC-14 verifier full-PCM decode) before fixing. Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral.
+next_action: "A7 is complete (G7 PASS on ea1d123, PR #7). Wait for the owner's explicit \"merge\" of PR #7 (re-check the PR's own CI first). After the merge: confirm main CI on the merge commit, then start A8 on campaign-a/a8-long-form per the 'A8 starting brief' below (owner priority: lip-sync first). Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral."
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commits individually (#6, #5, #4, #3, #2, #1) if needed. No user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commits individually (#6, #5, #4, #3, #2, #1) if needed. A7 is unmerged on its branch. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
@@ -106,48 +120,54 @@ rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commit
 4. Owner preference (2026-11-30): inside a milestone, decide oracle/threshold questions on labelled evidence and disclose
    them in the evidence file instead of asking; never merge on red CI (re-check the PR's own CI before merging).
 
-## A7 starting brief (written at the end of A6)
+## A8 starting brief (written at the end of A7)
 
-- Scope (CAMPAIGN-A A7): instrument stages (wall, CPU, peak RSS of the process tree, disk, cache hits/misses,
-  frames, encoder/browser settings); measure before optimizing; bounded memory in the verifier (AC-14: it still decodes
-  full-film PCM; stream/window it), bounded subprocess output (already streamed + tail since A3; re-check), no
-  full-frame-sequence or huge contact-sheet arrays in RAM; worker/thread limits and a documented safe default; profile
-  compile, frame capture, encode and verify separately. No speed claim without an equivalent workload; do not reduce
-  frames, quality or coverage. GPU only as a measured experiment; CPU stays mandatory.
-- Benchmarks: same machine and versions, fixed fixture hashes, cold and warm, 3 repeats, median + spread. Start with a
-  ~1-minute reference and a scalable 5-minute fixture (none exists yet: build a scripted one; no paid/remote generation).
-  Record actual CPU model, cores and usable RAM; never extrapolate to other machines.
-- Known facts from A6 that matter for A7:
-  - Render dominates wall time: the 38 s a-day-out cafe scene took ~1 m 40 s locally (capture 78 s, setup 20 s).
-  - HyperFrames auto-selected "hardware gpu" capture locally (CI runners have no GPU). A7 should record the mode and
-    measure `PRODUCER_BROWSER_GPU_MODE` software vs auto as an experiment; CPU/software must remain the qualified path.
-  - Kokoro: a fresh seeded ONNX session per synthesized line costs ~0.7 s (determinism, NEW-A5-06); a candidate is
-    reusing one session per line only if outputs stay byte-identical (they must: keep the A6 regression tests).
-  - Strict provenance re-hashes the renderer trees (~2.5 s per production) and models; candidates for caching by
-    (path, size, mtime) only with a test that tampering is still caught.
-  - Linux CI offline films are byte-identical run to run: use that as the correctness oracle for "no regression".
-  - The FFmpeg version changes audio fidelity (NEW-A5-07): any encoder/filter tuning must keep the `audio_mix`
-    margins (CI e90069b: 15.9-22.8 dB) and the A4/A5 oracles unchanged; never move a threshold to fit.
-- Open items carried: NEW-A6-03 (install.ps1 Refresh-Path selects the runner image Node on CI; low), Windows offline
-  enforcement UNVERIFIED (owner decision), FFmpeg 9.1 component behind NEW-A5-07 not isolated (informational).
-- Working lessons from A6: commit after each verified slice (a machine crash lost an uncommitted batch's commit step);
-  a push to the branch cancels the running CI (concurrency group), so batch pushes and wait for long E2E jobs that
-  carry evidence; per-file diagnostics beat single digests for CI-only failures.
+- Owner priority (2026-11-30): **lip-sync quality and its verification first**; run-to-run reproducibility is secondary.
+  Long-form qualification (CAMPAIGN-A A8, gate G8) requires every duration fixture to render AND pass the gates; the
+  scalable fixtures currently fail only lip-sync checks, so fixing those is the first A8 work item.
+- Open lip-sync items (A7 evidence section 8; thresholds MOUTH_R_MIN 0.8, MOUTH_CONTRAST_MIN 5.0, CUE_PHI_* unchanged):
+  - NEW-A7-03: `examples/bench/longform-2min.screenplay.json` fails one line, s02-dense dr_lee "That old clock is
+    faster than it looks." (r 0.795). The speaker gestures and leans (face width 211 -> 226 px); inspected frames show
+    correct lip motion. Rejected fix: rest-pose-only closed references (made 5/104 lines worse, this line r 0.63).
+    Ideas to test on labelled evidence: per-sample exclusion of head/pose changes (from the DOM probe's pose and face
+    box), predicting the rendered mouth from all mouth channels (mieng + chum/cuoi pucker/smile) instead of mieng alone,
+    or a ROI anchored to the probe's mouth box per frame. Calibrate on the A5 labelled set (`evidence/A5-measure.py`,
+    `A4-calibrate.py`) plus the 2- and 5-minute films; negatives (frozen/disconnected/shifted mouths, A4/A5 mutants)
+    must still fail.
+  - NEW-A7-04: Rhubarb cues on 2/91 lines (5-minute s11-chat "... fits in my backpack.") fit better displaced beyond
+    +-0.15 s. Rhubarb's `--dialog` text does not help (89/91 either way, `evidence/A7-rhubarb-dialog.py`). Decide on
+    evidence whether the cues or the coarse envelope test (CUE_PHI) is wrong, e.g. with a local forced aligner as an
+    independent oracle (no cloud, no paid service).
+  - NEW-A7-05: 5-minute s12-dense sam mouth contrast 4.58 < 5.0, not analysed.
+- Fast loop for lip-sync work: produce the 2-minute fixture once (~6-9 min cold here), then re-run only `verify` on the
+  kept generation (~35 s; `evidence/A7-mouth-compare.py` compares an oracle change across kept films). Keep generations
+  with `bench.py ... --keep`; never edit engine code while a benchmark runs (A7 lesson).
+- Owner preferences: ONE benchmark run per measurement (cold + warm), disclose n=1; prefer 1- and 2-minute films over
+  5-minute ones; decide oracle questions on labelled evidence and disclose; ask at milestone end; merge only on "merge".
+- Then the rest of A8 per CAMPAIGN-A: 1/5/10/30-minute fixtures (`scripts/bench/longform.py --minutes N`), resume,
+  batch, edits, concurrent jobs. Budget on this laptop: ~3-5 min of production per film minute (3 workers need
+  >= 4.6 GB free RAM at 1080p; docs/PERFORMANCE.md); a 30-minute cold run is ~2-3 hours and needs ~1.4 GB disk plus
+  ~1 GB transient. Close other applications first.
+- Machine safety: an analysis script that decoded whole 1080p renders into RAM froze this laptop once (A7). Stream
+  frames; reuse the 1 GB free-RAM guard of `evidence/A7-worker-sweep.py` for render experiments.
 
-## Local environment facts (Windows dev machine, end of A6, 2026-11-30)
+## Local environment facts (Windows dev machine, end of A6, updated end of A7, 2026-11-30)
 
 - Python 3.11.9 venv `.venv`, Node 22.17.0, Chrome 158 (system, used by the compiler), character-skill-build `59e01db`
   at `~/character-skill-build` (clean, read-only), Kokoro model in `models/kokoro`.
 - Provisioned project-local tools (git-ignored): `tools/ffmpeg/9.1-windows-x64` (pinned FFmpeg, first on PATH),
   `tools/hyperframes/0.9.52` (locked CLI + chrome-headless-shell 152.0.7977.30, stamp `.aether-renderer.json`),
   `tools/rhubarb/1.14.0-windows-x64` (so `lipsync auto` selects Rhubarb). `aether doctor` verifies all of them.
-- Unit: `.venv/Scripts/python.exe -m pytest -q` (~35 s, 297 passed / 9 skipped). Full real E2E + offline monitoring:
+- Unit: `.venv/Scripts/python.exe -m pytest -q` (~50 s, 323 passed / 9 skipped at the end of A7). Full real E2E + offline monitoring:
   `AETHER_INTEGRATION=1 .venv/Scripts/python.exe -m pytest tests/test_integration.py tests/test_offline_isolation.py`
   (~19 min, 7 tests + 1 Linux-only skip). The Linux enforced-isolation test runs only in CI (job `offline`).
 - CI jobs per push: unit (2 OS), e2e cold+warm render (2 OS, ~20-40 min), offline (ubuntu enforced / windows
   monitoring). A required job missing, skipped or cancelled is not green.
 - Calibration harnesses: `docs/campaign-a/evidence/A4-calibrate.py`, `A5-measure.py`, `A5-motion-calibrate.py`;
-  raw local logs and CI artifact downloads live in `reports/a6/` (git-ignored).
+  raw local logs and CI artifact downloads live in `reports/a6/` and `reports/a7/` (git-ignored; A7 keeps the 1-, 2-
+  and 5-minute work trees with their generations under `reports/a7/work/`).
+- Benchmarks (A7): `. .\scripts\env.ps1` first, then `python scripts\bench\bench.py produce <screenplay> --label L
+  --repeats 1 --keep`; renders default to software capture, workers from free RAM (docs/PERFORMANCE.md).
 
 ## Notes for resuming
 

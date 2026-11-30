@@ -185,8 +185,24 @@ def command(s: Settings) -> list[str]:
     return [_node(), str(entry)]
 
 
+# A7: browser capture mode. HyperFrames' default ("auto") probes for a GPU and uses it when found. On a Windows laptop
+# with an AMD iGPU, two GPU renders of byte-identical compositions differed in 18-22% of frames (max |d| 61 of 255),
+# enough to move borderline A5 mouth measurements; software (SwiftShader) capture gave bit-identical renders run to
+# run (reports: A7 evidence, determinism). The qualified default is therefore software; PRODUCER_BROWSER_GPU_MODE=
+# hardware|auto opts into the GPU (faster on CPU time, not reproducible). The mode is part of the render cache key.
+GPU_MODES = ("software", "hardware", "auto")
+DEFAULT_GPU_MODE = "software"
+
+
+def gpu_mode(base: dict) -> str:
+    mode = (base.get("PRODUCER_BROWSER_GPU_MODE") or DEFAULT_GPU_MODE).strip().lower()
+    if mode not in GPU_MODES:
+        raise AetherError(f"PRODUCER_BROWSER_GPU_MODE={mode!r}: must be one of {GPU_MODES}")
+    return mode
+
+
 def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
-    """Environment for one render: the provisioned browser, a private disposable CLI cache."""
+    """Environment for one render: the provisioned browser, a private disposable CLI cache, the capture GPU mode."""
     d = install_dir(s)
     rec = read_stamp(d)
     if rec is None:
@@ -194,9 +210,62 @@ def render_env(s: Settings, base: dict, cache_dir: Path) -> dict:
     env = dict(base)
     env.update(HYPERFRAMES_BROWSER_PATH=str(d / rec["browser"]["path"]), HYPERFRAMES_CACHE_DIR=str(cache_dir),
                HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1", HYPERFRAMES_SKIP_SKILLS="1",
-               CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"))   # keep Chrome's log out of the provisioned tree
+               CHROME_LOG_FILE=str(Path(cache_dir) / "chrome_debug.log"),   # keep Chrome's log out of the provisioned tree
+               PRODUCER_BROWSER_GPU_MODE=gpu_mode(base),
+               # A7 speed: HyperFrames' static-frame dedup predicts and verifies held frames before capture. Character
+               # scenes always move (idle breathing/blinks): it reused 14-16 frames per scene (~2 s of capture) but
+               # delayed the first worker by ~6 s and the second by ~13 s. Off, the frames are identical (framemd5 of
+               # a 1338-frame scene) and the render 9 s faster. An explicit HF_STATIC_DEDUP is respected.
+               HF_STATIC_DEDUP=base.get("HF_STATIC_DEDUP") or "false")
     env.pop("PRODUCER_HEADLESS_SHELL_PATH", None)
     return env
+
+
+# A7: capture workers. HyperFrames sizes its pool from cores and TOTAL memory (16 GB laptop, a-day-out 1080p: 5 workers,
+# process tree 7.9 GB, available RAM down to 33 MB, paging), and before every scene launches an extra browser for ~10 s
+# to "measure capture speed" -- unless the worker count is given explicitly. The engine therefore passes --workers N:
+# HyperFrames' own auto rule (0.9.52 computeWorkerSizing: min(cores-2, frames/30, 6), floor 2 from 120 frames, 1 below
+# 60 frames), additionally capped by the memory AVAILABLE at render start, keeping RESERVE_MB free. AETHER_RENDER_WORKERS=N
+# forces N; =auto leaves sizing (and calibration) to HyperFrames.
+# Memory model (A7, software capture, 1080p, measured process trees on the 15 GB laptop): a render costs a fixed BASE_MB
+# (Node + HyperFrames' x264 encoder, ~0.85 GB alone since it runs one thread per logical CPU) plus WORKER_MB per capture
+# browser: 2 workers 2.1-2.6 GB, 3 workers 3.1-3.5 GB (dense 14-clip scene: 3.47 GB, free RAM down to 1006 MB from
+# ~4.5 GB at 700 MB/worker), 5 and 7 workers >= 4.5 / 5.5 GB while still starting (stopped by the sweep's 1 GB guard).
+# WORKER_MB = 800 covers every measurement. The A7 first cut charged 1400 MB per worker with no base, which left
+# 1 worker at 2.9-3.7 GB free.
+# Both terms scale with canvas area. Worker count never changes the frames rendered (software capture: identical films
+# with 2 and 3 workers, A7 evidence).
+BASE_MB = 1200
+WORKER_MB = 800
+RESERVE_MB = 1024
+MAX_WORKERS = 16
+HF_MIN_FRAMES_PER_WORKER, HF_SAFE_MAX, HF_MIN_PARALLEL_FRAMES = 30, 6, 120
+
+
+def memory_cap(canvas, available_mb: float | None) -> int | None:
+    if available_mb is None:
+        return None
+    area = canvas[0] * canvas[1] / (1920 * 1080)
+    base, per = max(400.0, BASE_MB * area), max(250.0, WORKER_MB * area)
+    return max(1, min(MAX_WORKERS, int((available_mb - RESERVE_MB - base) // per)))
+
+
+def render_workers(frames: int, canvas, available_mb: float | None, override: str | None = None, cpus: int | None = None) -> int | None:
+    """--workers for one render, or None to let HyperFrames size the pool itself (and calibrate)."""
+    if override:
+        if override.strip().lower() == "auto":
+            return None
+        n = int(override)
+        if n < 1:
+            raise AetherError(f"AETHER_RENDER_WORKERS={override!r}: must be a positive integer or 'auto'")
+        return min(n, MAX_WORKERS)
+    cpus = cpus or os.cpu_count() or 1
+    if frames < 2 * HF_MIN_FRAMES_PER_WORKER:
+        n = 1
+    else:
+        n = max(2 if frames >= HF_MIN_PARALLEL_FRAMES else 1, min(max(1, cpus - 2), frames // HF_MIN_FRAMES_PER_WORKER, HF_SAFE_MAX))
+    cap = memory_cap(canvas, available_mb)
+    return n if cap is None else max(1, min(n, cap))
 
 
 def _default_hf_cache() -> Path:

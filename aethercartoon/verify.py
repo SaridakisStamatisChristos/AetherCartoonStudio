@@ -33,6 +33,8 @@ import json
 import math
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from pathlib import Path
 
 from .config import AetherError
@@ -151,9 +153,11 @@ def cue_audio_agreement(pcm, sr: int, mouth_cues: list, hop: float = 0.01, neutr
     scan = np.array([phi(open_at(s)) for s in lags])
     best = float(scan.max())
     k = min((i for i in range(lags.size) if scan[i] >= best - 1e-9), key=lambda i: abs(lags[i]))   # ties: nearest to 0
-    far = scan[np.abs(lags) > CUE_PEAK_LAG_S + 1e-9]
+    farm = np.abs(lags) > CUE_PEAK_LAG_S + 1e-9
+    far = scan[farm]
+    far_lag = float(lags[farm][int(np.argmax(far))]) if far.size else None
     return {"phi": round(phi(open_at(0.0)), 3), "peak_lag_s": float(lags[k]), "peak_phi": round(best, 3),
-            "best_far_phi": round(float(far.max()), 3) if far.size else None}
+            "best_far_phi": round(float(far.max()), 3) if far.size else None, "best_far_lag_s": far_lag}
 
 
 def _cue_items_ok(mc) -> bool:
@@ -251,7 +255,7 @@ def _check_cues(exp, clips) -> dict:
                 if agreement["phi"] < CUE_PHI_MIN:
                     problems.append(f"open shapes do not follow the voiced audio (phi {agreement['phi']:.2f} < {CUE_PHI_MIN})")
                 if agreement["best_far_phi"] is not None and agreement["best_far_phi"] > agreement["phi"] + CUE_PHI_MARGIN:
-                    problems.append(f"cues fit the audio better displaced by {agreement['peak_lag_s']:+.2f} s (phi {agreement['best_far_phi']:.2f} "
+                    problems.append(f"cues fit the audio better displaced by {agreement['best_far_lag_s']:+.2f} s (phi {agreement['best_far_phi']:.2f} "
                                     f"vs {agreement['phi']:.2f} in place, beyond +-{CUE_PEAK_LAG_S} s)")
             lines.append({**base, "status": "FAIL" if problems else "PASS", "shapes": len(mc), "method": md.get("method"),
                           "audio_agreement": agreement, "problems": problems})
@@ -267,11 +271,13 @@ def _check_cues(exp, clips) -> dict:
                      "(not phoneme accuracy)")
 
 
-def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, write: bool = True) -> dict:
-    """write=False: read-only re-verification (a published generation is never modified)."""
-    from . import avaudio, avvisual, expect, probe, srt
-    from .config import Settings
+def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, write: bool = True, perf=None) -> dict:
+    """write=False: read-only re-verification (a published generation is never modified).
+    perf: an optional perf.Perf that receives sub-stage timings (A7); it never changes the report."""
+    from .perf import NULL
     from .publish import resolve
+
+    P = perf or NULL
 
     out_dir = resolve(Path(out_dir))
     try:
@@ -284,18 +290,45 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     checks: dict[str, dict] = {}
     limitations: list[str] = []
 
-    frames, tb, verr = _framemd5(film)
-    aerr = _audio_decode_error(film)
-    checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
+    # A7 speed: the independent slow parts run concurrently -- the full video decode (FFmpeg framemd5), the per-scene
+    # DOM probes (one headless Chrome each, own temporary profile) and the contact sheet run in worker threads while the
+    # audio checks run here. Results are collected in scene order, so the report is the same as a serial run.
+    with ThreadPoolExecutor(max_workers=1 + PROBE_JOBS, thread_name_prefix="verify") as pool:
+        return _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write)
 
+
+PROBE_JOBS = 3          # concurrent DOM-probe browsers (each ~0.3-0.5 GB, mostly waiting on page seeks)
+
+
+def _staged(P, name, fn, *args, **attrs):
+    def run():
+        with P.stage(name, **attrs) as rec:
+            return fn(rec, *args)
+    return run
+
+
+def _decode_video(rec, film):
+    out = _framemd5(film)
+    rec["frames"] = len(out[0])
+    return out
+
+
+def _probe_one(rec, probe, sc, times, chrome):
+    try:
+        return probe.probe_composition(sc.evidence, times, chrome=chrome, pose=True), None
+    except probe.ProbeError as e:
+        return None, str(e)
+
+
+def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> dict:
+    from . import avaudio, avvisual, expect, probe, srt
+    from .config import Settings
+
+    video = pool.submit(_staged(P, "verify.decode_video", _decode_video, film))
+    with P.stage("verify.decode_audio"):
+        aerr = _audio_decode_error(film)
     info = ffprobe(film)
     want = mf["film"]
-    num, den = map(int, (info["video"]["fps"] or "0/1").split("/"))
-    hdr_fps = num / max(den, 1)
-    fmt_ok = info["video"]["width"] == want["width"] and info["video"]["height"] == want["height"] and abs(hdr_fps - want["fps"]) < 0.01 and info["audio"] is not None
-    checks["format"] = _st("PASS" if fmt_ok else "FAIL", width=info["video"]["width"], height=info["video"]["height"], fps=round(hdr_fps, 3), header_fps=round(hdr_fps, 3), frames=info["video"]["frames"],
-                           audio=info["audio"], bytes=film.stat().st_size)
-
     try:
         exp = expect.build(out_dir, mf)
         legacy = None
@@ -305,13 +338,29 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
         exp, legacy = None, None
         checks["timeline"] = _st("FAIL", problems=[f"cannot build the expected schedule: {exc}"])
 
+    probes_f, sheet_f, plans = {}, None, {}
+    if exp is not None:
+        plans = {sc.id: avvisual.ScenePlan(exp, sc) for sc in exp.scenes}
+        chrome = Settings().chrome()
+        for sc in exp.scenes:
+            probes_f[sc.id] = pool.submit(_staged(P, "verify.dom_probe", _probe_one, probe, sc, plans[sc.id].times(), chrome, scene=sc.id))
+        if sheet and write:
+            sheet_f = pool.submit(_staged(P, "verify.sheet", _contact_sheet, film, exp, out_dir))
+
+    num, den = map(int, (info["video"]["fps"] or "0/1").split("/"))
+    hdr_fps = num / max(den, 1)
+    fmt_ok = info["video"]["width"] == want["width"] and info["video"]["height"] == want["height"] and abs(hdr_fps - want["fps"]) < 0.01 and info["audio"] is not None
+    checks["format"] = _st("PASS" if fmt_ok else "FAIL", width=info["video"]["width"], height=info["video"]["height"], fps=round(hdr_fps, 3), header_fps=round(hdr_fps, 3), frames=info["video"]["frames"],
+                           audio=info["audio"], bytes=film.stat().st_size)
+
     if exp is None:
+        frames, tb, verr = video.result()
+        checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
         for name in REQUIRED:
             checks.setdefault(name, _st("UNVERIFIED", reason=legacy or "no expected schedule"))
         if legacy:
             limitations.append(f"legacy generation: {legacy}; re-produce it to verify against A4 oracles")
     else:
-        checks["frames"] = _check_frames(frames, tb, exp)
         cont = info["duration"]
         adur = _audio_duration(film)
         dprob = []
@@ -324,49 +373,61 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
                                  problems=dprob)
         checks["timeline"] = _st("FAIL" if exp.problems else "PASS", lines=len(exp.lines), scenes=len(exp.scenes), problems=exp.problems[:30])
 
-        clips, cerr = {}, []
-        for ln in exp.lines:
-            if ln.wav is not None and ln.clip_src not in clips:
+        # A7 / AC-14: film and clips are decoded to temporary 16 kHz WAVs and read in windows (bounded memory).
+        with ExitStack() as audio:
+            with P.stage("verify.audio_decode", lines=len(exp.lines), duration_s=round(float(exp.duration), 3)):
+                src, clips = audio.enter_context(avaudio.decoded(film, exp.lines))
+            with P.stage("verify.audio"):
                 try:
-                    clips[ln.clip_src] = avaudio.decode(ln.wav)
+                    if isinstance(src, ValueError):
+                        raise src
+                    dlg, mix = avaudio.check_dialogue(exp, src, clips)
                 except ValueError as e:
-                    cerr.append(str(e))
-        try:
-            film_pcm = avaudio.decode(film)
-            dlg, mix = avaudio.check_dialogue(exp, film_pcm, clips)
-        except ValueError as e:
-            dlg = mix = {"status": "FAIL", "problems": [str(e)]}
-        checks["dialogue"] = _st(dlg.pop("status"), **dlg)
-        checks["audio_mix"] = _st(mix.pop("status"), **mix)
+                    dlg = mix = {"status": "FAIL", "problems": [str(e)]}
+            checks["dialogue"] = _st(dlg.pop("status"), **dlg)
+            checks["audio_mix"] = _st(mix.pop("status"), **mix)
 
-        entries = [(ln.start, ln.end, ln.text) for ln in exp.lines]
-        srt_path = out_dir / "film.srt"
-        if exp.subtitles:
-            checks["subtitles"] = _st(**srt.compare(srt_path, entries, exp.duration)) if srt_path.is_file() else _st("FAIL", problems=["film.srt missing"])
-        else:
-            checks["subtitles"] = _st("NOT_APPLICABLE" if not srt_path.exists() else "FAIL", reason="subtitles disabled",
-                                      problems=[] if not srt_path.exists() else ["film.srt exists although subtitles are disabled"])
-        checks["cues"] = _check_cues(exp, clips)
+            entries = [(ln.start, ln.end, ln.text) for ln in exp.lines]
+            srt_path = out_dir / "film.srt"
+            if exp.subtitles:
+                checks["subtitles"] = _st(**srt.compare(srt_path, entries, exp.duration)) if srt_path.is_file() else _st("FAIL", problems=["film.srt missing"])
+            else:
+                checks["subtitles"] = _st("NOT_APPLICABLE" if not srt_path.exists() else "FAIL", reason="subtitles disabled",
+                                          problems=[] if not srt_path.exists() else ["film.srt exists although subtitles are disabled"])
+            with P.stage("verify.cues"):
+                checks["cues"] = _check_cues(exp, clips)
 
-        plans = {sc.id: avvisual.ScenePlan(exp, sc) for sc in exp.scenes}
+        # the full decode ran beside the audio checks and the probes; it finishes before the visual checks start their
+        # own crop decoding (overlapping the two decoders slowed both: A7 measurement)
+        frames, tb, verr = video.result()
+        checks["decode"] = _st("FAIL" if (verr or aerr) else "PASS", frames=len(frames), video_error=verr, audio_error=aerr)
+        checks["frames"] = _check_frames(frames, tb, exp)
+        del frames
+
         probes, perr = {}, {}
-        chrome = Settings().chrome()
-        for sc in exp.scenes:
-            try:
-                probes[sc.id] = probe.probe_composition(sc.evidence, plans[sc.id].times(), chrome=chrome, pose=True)
-            except probe.ProbeError as e:
-                perr[sc.id] = str(e)
-        try:
+        with P.stage("verify.dom_probe_wait", scenes=len(exp.scenes)):
+            for sc in exp.scenes:                                     # scene order, as the serial loop
+                res, err = probes_f[sc.id].result()
+                if err is None:
+                    probes[sc.id] = res
+                else:
+                    perr[sc.id] = err
+        # A7 / AC-14: crops are decoded on demand scene by scene (avvisual.StreamedCrops): memory follows the largest
+        # scene, not the film. A short film fails extraction for every scene, as with the former single-pass grab.
+        with P.stage("verify.visual") as rec:
             req, index = avvisual.requests_for(exp, plans, probes)
-            crops = avvisual.grab_crops(film, req, exp.width, exp.height)
-        except ValueError as e:
-            crops, index = {}, {}
-            perr = {sc.id: f"frame extraction failed: {e}" for sc in exp.scenes}
-        for name, res in (("mouth", avvisual.check_mouth(exp, plans, probes, crops, index, perr)),
-                          ("motion", avvisual.check_motion(exp, plans, probes, crops, index, perr)),
-                          ("continuity", avvisual.check_continuity(exp, probes, perr)),
-                          ("captions", avvisual.check_captions(exp, plans, probes, perr))):
-            checks[name] = _st(res.pop("status"), **res)
+            crops = avvisual.StreamedCrops(film, req, index, exp.width, exp.height)
+            try:
+                results = _visual_checks(avvisual, exp, plans, probes, crops, index, perr)
+            except ValueError as e:
+                perr = {sc.id: f"frame extraction failed: {e}" for sc in exp.scenes}
+                results = _visual_checks(avvisual, exp, plans, probes, {}, {}, perr)
+            finally:
+                crops.close()
+            rec.update(requested_frames=len(req), crops=sum(len(v) for v in req.values()), decoded_frames=crops.decoded_frames,
+                       restarts=crops.restarts, resident_peak_mb=round(crops.peak_bytes / 2**20, 1))
+            for name, res in results:
+                checks[name] = _st(res.pop("status"), **res)
         if checks["captions"]["status"] == "PASS":
             limitations.append(checks["captions"]["limitation"])
         limitations.append("dialogue: acoustic correspondence with the source recordings, not word intelligibility (no ASR)")
@@ -378,11 +439,8 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     checks["sidecars"] = _st("FAIL" if stray or missing else "PASS", stray=stray, missing=missing)
     checks = {k: checks[k] for k in REQUIRED if k in checks}
 
-    if sheet and write and exp is not None:
-        times = [sc.offset + float(sc.duration) * 0.5 for sc in exp.scenes]
-        sel = "+".join(f"eq(n\\,{int(t * exp.fps)})" for t in times)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vf", f"select='{sel}',scale=640:-2,tile={len(times)}x1",
-                        "-frames:v", "1", "-fps_mode", "passthrough", str(out_dir / "continuity.png")], capture_output=True)
+    if sheet_f is not None:
+        sheet_f.result()
 
     st = [c["status"] for c in checks.values()]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else "PASS")
@@ -390,6 +448,20 @@ def verify_film(out_dir: Path, library: dict | None = None, sheet: bool = True, 
     if write:
         write_json(out_dir / "verify.json", report)
     return report
+
+
+def _contact_sheet(rec, film, exp, out_dir):
+    times = [sc.offset + float(sc.duration) * 0.5 for sc in exp.scenes]
+    sel = "+".join(f"eq(n\\,{int(t * exp.fps)})" for t in times)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vf", f"select='{sel}',scale=640:-2,tile={len(times)}x1",
+                    "-frames:v", "1", "-fps_mode", "passthrough", str(out_dir / "continuity.png")], capture_output=True)
+
+
+def _visual_checks(avvisual, exp, plans, probes, crops, index, perr) -> list:
+    return [("mouth", avvisual.check_mouth(exp, plans, probes, crops, index, perr)),
+            ("motion", avvisual.check_motion(exp, plans, probes, crops, index, perr)),
+            ("continuity", avvisual.check_continuity(exp, probes, perr)),
+            ("captions", avvisual.check_captions(exp, plans, probes, perr))]
 
 
 def _audio_duration(film: Path) -> float | None:
