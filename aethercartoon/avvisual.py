@@ -537,7 +537,7 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                                                          f"with the pose {stats['rho']} < {MOTION_RHO_MIN} "
                                                          f"over {len(moved)} pairs)"]})})
         st = [c["status"] for c in chars]
-        status = "FAIL" if "FAIL" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE")
+        status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
         scenes.append({"scene": sc.id, "status": status, "characters": chars, **({"reason": "intentionally static shot"} if status == "NOT_APPLICABLE" else {})})
     st = [s["status"] for s in scenes]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))

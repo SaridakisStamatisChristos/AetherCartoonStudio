@@ -11,7 +11,8 @@ published, against expectations written here BEFORE the run (independent of the 
   edit-early one line of the FIRST scene changed: 1 speech, 1 compile, 1 render; other scenes cached
   edit-late  one line of the LAST scene changed: the same, for the last scene
   asset      the background image's bytes changed: 0 speech, 1 compile, 1 render (last scene)
-  interrupt  lines changed in three middle scenes; the process tree is killed right after the FIRST new render
+  sound-asset (A8) one sound file's bytes changed: only the scenes whose "sounds" use it are compiled and rendered
+  interrupt  a line changed in every scene that has one; the process tree is killed right after the FIRST new render
              finishes. The published generation must be unchanged and every published file still verifies.
   resume     the same command again: the scene rendered before the kill is a cache hit, the rest are rendered,
              the film verifies and is published
@@ -65,6 +66,9 @@ class Ops:
             if comps.is_dir():
                 shutil.copytree(comps, self.work / "build" / "compositions")
         self.base = json.loads(fixture.read_text(encoding="utf-8"))
+        self.sfx_dir = fixture.parent / "sfx"                  # A8 fixtures reference sfx/<name>.wav
+        if self.sfx_dir.is_dir() and not (self.src / "sfx").exists():
+            shutil.copytree(self.sfx_dir, self.src / "sfx")
         self.results: list[dict] = []
 
     # ----------------------------------------------------------------- inputs
@@ -173,10 +177,24 @@ class Ops:
         self.write_svg("#e8c8a8")
         r = self.run("asset", prod(sp)); timings["asset"] = r["seconds"]
         self.expect_counts("asset", r, speech_new=0, compile_new=1, render_new=1, render_cached=n - 1)
+
+        # A8: one sound file's bytes change -> exactly the scenes whose "sounds" use that file rebuild
+        uses = {}
+        for i, sc in enumerate(doc["scenes"]):
+            for spec in (sc.get("sounds") or {}).values():
+                uses.setdefault(spec if isinstance(spec, str) else spec["file"], set()).add(i)
+        if uses:
+            f, scenes_using = max(uses.items(), key=lambda kv: (len(kv[1]), kv[0]))
+            import soundfile as sf
+            x, rate = sf.read(str(self.src / f), dtype="int16")
+            sf.write(str(self.src / f), (x.astype("int32") * 4 // 5).astype("int16"), rate, subtype="PCM_16")
+            r = self.run("sound-asset", prod(sp)); timings["sound-asset"] = r["seconds"]
+            k = len(scenes_using)
+            self.expect_counts("sound-asset", r, speech_new=0, compile_new=k, render_new=k, render_cached=n - k)
         g_before, gen_before = self.current(fid)
         before_files = {p.relative_to(gen_before).as_posix(): sha(p) for p in gen_before.rglob("*") if p.is_file()}
 
-        mids = [i for i in range(1, last) if any("say" in t for t in doc["scenes"][i]["script"])]
+        mids = [i for i in range(n) if any("say" in t for t in doc["scenes"][i]["script"])]   # every scene with a line
         for i in mids:
             self.edit_line(doc, i, "as everyone knows")
         sp = self.screenplay(fid, doc)
@@ -189,7 +207,9 @@ class Ops:
         self.check("interrupt", "published generation still verifies", self.verify(gen_after) == "PASS", None)
 
         r = self.run("resume", prod(sp)); timings["resume"] = r["seconds"]
-        c = self.expect_counts("resume", r, speech_new=0)
+        c = self.expect_counts("resume", r)
+        # speech not yet synthesized when the job was killed is synthesized now (a correct resume); never more than edited
+        self.check("resume", "speech: only lines not finished before the kill", c["speech_new"] <= len(mids), c["speech_new"])
         self.check("resume", "renders: the pre-kill one is cached", c["render_new"] == len(mids) - 1 and c["render_cached"] == n - len(mids) + 1,
                    {"render_new": c["render_new"], "render_cached": c["render_cached"]})
         g_res, gen_res = self.current(fid)
@@ -200,6 +220,8 @@ class Ops:
         good = json.loads(sp.read_text(encoding="utf-8"))
         good["id"] = f"{fid}-batch"
         shutil.copy(self.src / "bg.svg", bdir / "bg.svg")
+        if (self.src / "sfx").is_dir() and not (bdir / "sfx").exists():
+            shutil.copytree(self.src / "sfx", bdir / "sfx")
         (bdir / "a-good.screenplay.json").write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
         bad = copy.deepcopy(good)
         bad["id"] = f"{fid}-invalid"

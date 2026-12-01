@@ -56,6 +56,8 @@ def main():
         for name in names + ["wrong_recording", "disconnected_mouth"]:
             if name in needs_lines and not has_lines:
                 continue                       # not applicable: the film has no spoken line to mutate
+            if name.startswith("sfx_") and not M.has_sfx(gen):
+                continue                       # A8: not applicable: the film has no sound effect to mutate
             work = scratch / "mut" / label.replace(":", "-") / name
             try:
                 if name == "wrong_recording":

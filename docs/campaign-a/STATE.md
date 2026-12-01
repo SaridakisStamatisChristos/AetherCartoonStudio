@@ -8,7 +8,7 @@ head: (A8 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A7   # PRs #1-#7 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123 are ancestors of main)
-active_milestone: A8   # slice 1 (lip-sync oracle) done at 63c8138; G8 not started
+active_milestone: A8   # implemented; G8 (owner-amended: 1-/2-minute) assessed PASS with open NEW-A8-05, pending CI on the candidate SHA
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -94,6 +94,12 @@ findings:
     evidence: docs/campaign-a/evidence/A7-cpu-performance-20261130.md; docs/PERFORMANCE.md
     environment: local Windows 11, Ryzen 9 7845HX 12C/24T, 15.2 GB (3-7 GB free); unit 322 passed / 10 skipped locally
     limitation: benchmarks n=1 by owner decision; one machine; 2- and 5-minute fixtures FAIL lip-sync checks (see A8 brief); no claim for other machines
+  G8:
+    status: PASS (amended scope) pending CI   # owner amendment 2026-12-01: 1- and 2-minute fixtures only; 5/10/30-minute runs removed for now (no claim)
+    tested_revision: b3b231f (1-minute A8 fixture cold+warm PASS; calibration 164/166, 2 N/A) ; d0533a4 (2-minute fixture cold+warm PASS)
+    evidence: docs/campaign-a/evidence/A8-long-form-20261201.md; docs/campaign-a/evidence/A8-lipsync-20261201.md
+    environment: local Windows 11, Ryzen 9 7845HX, 15.2 GB (1.4-3.5 GB free during runs); unit 363 passed / 10 skipped locally
+    limitation: NEW-A8-05 open (motion false failure after an edit; fails safe); n=1; one machine; 2-minute fixture not re-run after the A8 oracle changes (owner 1-minute rule)
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
@@ -102,11 +108,15 @@ findings:
   NEW-A7-04: {state: reproduced (clip level), closed - no action (owner decision 2026-12-01), note: "two independent timing oracles both FAIL their own validation; no change to cues or rule; no forced aligner; the 2 lines are in the 5-min fixture, now outside G8"}
   NEW-A7-05: {state: deferred (owner amendment 2026-12-01), note: "5-min only; 5/10/30-min work removed from A8 for now"}
   NEW-A8-01: {state: repaired (63c8138), note: "tests/a4_mutants.disconnected_mouth_film wrote raw.mp4 inside the composition copy for a relative work path (harness only; CI uses absolute tmp_path)"}
-  NEW-A8-02: {state: open, owner decision, note: "A8 fixtures must include SFX, but screenplays reject music/sounds since A4 (verifier cannot model them); supporting SFX = verifier feature (provenance + expected mix)"}
+  NEW-A8-02: {state: implemented+verified (820a487, b3b231f), note: "scene sounds supported: validation, content-hashed assets, required check sfx (binding + schedule vs probe action steps + per-sound audio), mix model incl. sounds; 1-min A8 fixture PASS; 8/8 SFX negatives caught", regression: tests/test_sfx.py, tests/a4_mutants.py SFX_MUTANTS}
+  NEW-A8-03: {state: reproduced+repaired (820a487), note: "mouth closed references from the lowest quarter could be half-open (edited lines with a pause, r 0.758); now also within 0.1 of the line's minimum: positives 204 -> 211/211, min r 0.953", regression: test_closed_references_are_near_the_lines_minimum_opening}
+  NEW-A8-04: {state: reproduced+repaired (820a487), note: "continuity reported an idle cast member (no action steps) missing; probe rig registry", regression: tests/test_continuity_registry.py}
+  NEW-A8-05: {state: open, fails safe, owner decision, note: "motion false FAIL for a thin arm gesture of a small character after an edit (frames show the motion); 2 repairs measured and rejected (camera-cut pair exclusion: breaks 2 positives; top-5% statistic: 19/66 frozen negatives pass); principled fix = limb-level measurement"}
+  NEW-A8-06: {state: fixture defect repaired (820a487), note: "full-scale clipped whoosh was limited again in the render chain -> audio_mix (correct verdict); fixture sounds now -6 dBFS peak; docs: keep sounds <= -6 dBFS"}
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A8: slice 1 (lip-sync) committed 63c8138/d0533a4. Owner amendment 2026-12-01: G8 drops the 5/10/30-minute runs for now (assessed on 1- and 2-minute fixtures; no long-film claim). In flight: evidence/A8-operations.py on the 2-min fixture (edits, asset, interrupt+resume, batch, concurrency). Owner: NEW-A7-04 no action (2026-12-01). Pending owner answer: NEW-A8-02 SFX checker (build in A8 or drop SFX from G8)."
+next_action: "A8 implemented (head after b3b231f: evidence + STATE). Check CI on the candidate SHA (a slow apt FFmpeg step timed out the ubuntu unit job on b3b231f: infrastructure; retry once, then diagnose). Then open the A8 PR and ASK THE OWNER at milestone end: NEW-A8-05 (limb-level motion measurement, new oracle work) and merge. Owner rules: test films <= 1 minute; n=1; merge only on 'merge'."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch. No user files or forks modified."
 ```

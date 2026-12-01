@@ -85,7 +85,15 @@ Working examples are in `examples/films/`.
 - `rig`: a character id registered in character-skill-build (`barista`, `boy`, `clerk`, `girl`,
   `grandpa`, `granny`, `manager`, `mother`, `owner_man`, `owner_woman`, `pharmacist`,
   `receptionist`, `vet`). `species`: `dog`, `cat`, `orange_cat`, `black_cat`, `white_cat`, `calico`.
-- Audio assets (`music`, `sounds`, a turn's `audio`) are rejected: the verifier models the film audio as the synthesized dialogue only, so other sources could not be verified. Every spoken line is synthesized from `say`.
-- A film without any spoken line is valid: dialogue, cue and lip-sync checks are NOT_APPLICABLE and the audio must be silent.
+- Sound effects (A8): a scene's `"sounds"` table plays a WAV each time a matching action step starts:
+  `"sounds": { "wave": "sfx/whoosh.wav", "bella.bark": { "file": "sfx/bark.wav", "volume": 0.8, "at": 0.1 } }`.
+  A key is an action name (any character) or `who.action` (one character; wins over the plain action). `volume` is
+  linear, 0 < v ≤ 1 (default 1); `at` is a delay in seconds after the step starts, 0–10 (default 0). Files are WAV,
+  mono or stereo, at most 30 s, inside the screenplay folder or an `--asset-root`, and are copied by value and
+  content-hashed (a changed file rebuilds only its scene). At most 32 sounds per scene. Leave headroom: keep files at
+  ≤ −6 dBFS peak (full-scale sounds are limited in the render chain and then fail `audio_mix`).
+- Music (`music`, `musicVolume`) and a turn's `audio` file are rejected: the verifier cannot model them. Every
+  spoken line is synthesized from `say`.
+- A film without any spoken line is valid: dialogue, cue and lip-sync checks are NOT_APPLICABLE and the audio must be silent (apart from declared sound effects).
 - `voice`: any Kokoro voice (`.\aether.ps1 voices`); `lang`: `en-us` or `en-gb`; `speed`: 0.5–2.0.
 - `narrator: true`: an off-screen voice with captions and no body.
