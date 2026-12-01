@@ -311,6 +311,100 @@ def other_voice_recording(gen: Path, settings, line: int = 0) -> Path:
     return SpeechEngine(settings).speak(sp["text"], voice).path
 
 
+# --------------------------------------------------------------------------------------------- A8: sound effects
+_SFX_TAG = re.compile(r'<audio id="(sound-\d+)"[^>]*?src="([^"]+)"[^>]*?data-start="([\d.]+)"[^>]*?data-volume="([\d.]+)"')
+
+
+def _sfx(d: Path):
+    """[(film_start_s, pcm48k, volume, scene_evidence_dir, clip_id, src)] of the compiled sound-effect clips."""
+    mf, out = _mf(d), []
+    for sc, off in zip(mf["scenes"], mf["output"]["scene_offsets"]):
+        ev = d / sc["evidence"]
+        for cid, src, start, vol in _SFX_TAG.findall((ev / "index.html").read_text(encoding="utf-8")):
+            tmp = d / "s.mut.wav"
+            _ff("-i", ev / src, "-ac", "1", "-ar", 48000, "-c:a", "pcm_f32le", tmp)
+            x, _ = sf.read(str(tmp), dtype="float64")
+            tmp.unlink()
+            out.append((off + float(start), x, float(vol), ev, cid, src))
+    return out
+
+
+def has_sfx(d: Path) -> bool:
+    mf = _mf(d)
+    return any(_SFX_TAG.search((d / sc["evidence"] / "index.html").read_text(encoding="utf-8")) for sc in mf["scenes"])
+
+
+def _sfx_edit(d, fn):
+    """Film audio = fn(film audio, the first sound clip, film gain)."""
+    x, s = _film_pcm(d), _sfx(d)
+    g = _gain(x, _clips(d)) if _lines(d) else 1.0
+    _replace_audio(d, _write(d, fn(x.copy(), s, g)))
+
+
+def _add(y, at, clip, scale):
+    i = int(round(at * 48000))
+    seg = clip[: max(0, y.size - i)]
+    y[i:i + seg.size] += scale * seg
+    return y
+
+
+def sfx_dropped(d):
+    _sfx_edit(d, lambda y, s, g: _add(y, s[0][0], s[0][1], -g * s[0][2]))
+
+
+def sfx_shifted(d, seconds=0.25):
+    _sfx_edit(d, lambda y, s, g: _add(_add(y, s[0][0], s[0][1], -g * s[0][2]), s[0][0] + seconds, s[0][1], g * s[0][2]))
+
+
+def sfx_quiet(d):
+    """The first sound at a quarter of its level (-12 dB)."""
+    _sfx_edit(d, lambda y, s, g: _add(y, s[0][0], s[0][1], -0.75 * g * s[0][2]))
+
+
+def sfx_replaced(d):
+    """The first sound replaced by another declared file (or a tone burst if the film has only one sound file)."""
+    def fn(y, s, g):
+        other = next((c for c in s if c[5] != s[0][5]), None)
+        rep = other[1] if other else 0.3 * np.sin(2 * np.pi * 440 * np.arange(s[0][1].size) / 48000)
+        return _add(_add(y, s[0][0], s[0][1], -g * s[0][2]), s[0][0], rep, g * s[0][2])
+    _sfx_edit(d, fn)
+
+
+def sfx_extra(d):
+    """One more copy of the first sound, 1.5 s after it (no action asked for it)."""
+    _sfx_edit(d, lambda y, s, g: _add(y, s[0][0] + 1.5, s[0][1], g * s[0][2]))
+
+
+def sfx_clip_moved(d, seconds=0.3):
+    """The composition's first sound clip starts 0.3 s later (film audio unchanged)."""
+    _, _, _, ev, cid, _ = _sfx(d)[0]
+    html = (ev / "index.html").read_text(encoding="utf-8")
+    m = re.search(rf'(<audio id="{cid}"[^>]*?data-start=")([\d.]+)', html)
+    (ev / "index.html").write_text(html[:m.start(2)] + f"{float(m.group(2)) + seconds:.2f}" + html[m.end(2):], encoding="utf-8")
+
+
+def sfx_file_swapped(d):
+    """The first sound clip's file bytes replaced (an undeclared recording under the declared name)."""
+    _, x, _, ev, _, src = _sfx(d)[0]
+    sf.write(str(ev / src), (0.3 * np.sin(2 * np.pi * 440 * np.arange(x.size) / 48000)).astype("float32"), 48000, subtype="PCM_16")
+
+
+def sfx_undeclared_clip(d):
+    """An extra sound clip in the composition, 1 s after the first one (no action step plays it)."""
+    _, _, vol, ev, cid, src = _sfx(d)[0]
+    html = (ev / "index.html").read_text(encoding="utf-8")
+    m = re.search(rf'<audio id="{cid}"[^>]*?></audio>', html)
+    tag = m.group(0)
+    start = float(re.search(r'data-start="([\d.]+)"', tag).group(1))
+    extra = tag.replace(f'id="{cid}"', 'id="sound-99"').replace(f'data-start="{start:.2f}"', f'data-start="{start + 1.0:.2f}"')
+    (ev / "index.html").write_text(html[:m.end()] + "\n  " + extra + html[m.end():], encoding="utf-8")
+
+
+SFX_MUTANTS = {"sfx_dropped": sfx_dropped, "sfx_shifted": sfx_shifted, "sfx_quiet": sfx_quiet, "sfx_replaced": sfx_replaced,
+               "sfx_extra": sfx_extra, "sfx_clip_moved": sfx_clip_moved, "sfx_file_swapped": sfx_file_swapped,
+               "sfx_undeclared_clip": sfx_undeclared_clip}
+
+
 MUTANTS = {
     "tone_gated": tone_gated, "tone_added": tone_added, "muted": muted, "shifted": shifted, "swapped": swapped,
     "srt_end_later": srt_end_later, "srt_missing_entry": srt_missing_entry, "srt_text_changed": srt_text_changed,
@@ -318,6 +412,7 @@ MUTANTS = {
     "frozen_pan": frozen_pan, "frozen": frozen, "truncated": truncated, "wrong_fps": wrong_fps,
     "stale_cue_file": stale_cue_file, "cues_delayed": cues_delayed, "rig_changed": rig_changed, "wrong_actor": wrong_actor,
     "cue_backend_relabelled": cue_backend_relabelled, "lipsync_record_claims_phonemes": lipsync_record_claims_phonemes,
+    **SFX_MUTANTS,
 }
 EXPECT_FAIL = {
     "tone_gated": {"dialogue", "audio_mix"}, "tone_added": {"audio_mix"}, "muted": {"dialogue"}, "shifted": {"dialogue"},
@@ -328,6 +423,8 @@ EXPECT_FAIL = {
     "disconnected_mouth": {"mouth"},
     "stale_cue_file": {"cues"}, "cues_delayed": {"cues"}, "rig_changed": {"continuity"}, "wrong_actor": {"timeline"},
     "cue_backend_relabelled": {"cues"}, "lipsync_record_claims_phonemes": {"cues"},
+    "sfx_dropped": {"sfx"}, "sfx_shifted": {"sfx"}, "sfx_quiet": {"sfx"}, "sfx_replaced": {"sfx"}, "sfx_extra": {"audio_mix"},
+    "sfx_clip_moved": {"sfx"}, "sfx_file_swapped": {"sfx"}, "sfx_undeclared_clip": {"sfx"},
 }
 
 
