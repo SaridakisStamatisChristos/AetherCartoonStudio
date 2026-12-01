@@ -8,7 +8,7 @@ head: (A8 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A7   # PRs #1-#7 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123 are ancestors of main)
-active_milestone: A8   # implemented; G8 (owner-amended: 1-/2-minute) assessed PASS with open NEW-A8-05, pending CI on the candidate SHA
+active_milestone: A8   # G8 PASS (amended scope) on 1e73b7a, CI 46724190218 6/6; PR #8 awaiting the owner's merge decision
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -95,8 +95,10 @@ findings:
     environment: local Windows 11, Ryzen 9 7845HX 12C/24T, 15.2 GB (3-7 GB free); unit 322 passed / 10 skipped locally
     limitation: benchmarks n=1 by owner decision; one machine; 2- and 5-minute fixtures FAIL lip-sync checks (see A8 brief); no claim for other machines
   G8:
-    status: PASS (amended scope) pending CI   # owner amendment 2026-12-01: 1- and 2-minute fixtures only; 5/10/30-minute runs removed for now (no claim)
-    tested_revision: b3b231f (1-minute A8 fixture cold+warm PASS; calibration 164/166, 2 N/A) ; d0533a4 (2-minute fixture cold+warm PASS)
+    status: PASS (amended scope)   # owner amendment 2026-12-01: 1- and 2-minute fixtures only; 5/10/30-minute runs removed for now (no claim)
+    tested_revision: 1e73b7a   # CI 46724190218 (push): 6/6 jobs; unit 363/11 skips (win), 358/16 (ubuntu), 0 fail; real E2E 8/8 (0 skips) both OS incl. the real sound-effects film + 8 SFX negatives; offline 1/1 + 1/1. Local: 1-minute A8 fixture cold+warm PASS at b3b231f; calibration 164/166 (2 N/A); 2-minute fixture PASS at d0533a4
+    ci_history: 56897dc E2E failed both OS (stale all-PASS assertion: sfx N/A on the acceptance film; fixed in 1e73b7a); PR runs on b3b231f and 1e73b7a cancelled by a stalled apt FFmpeg step (infrastructure; bounded retries in 7f068b3, CI-only)
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/8
     evidence: docs/campaign-a/evidence/A8-long-form-20261201.md; docs/campaign-a/evidence/A8-lipsync-20261201.md
     environment: local Windows 11, Ryzen 9 7845HX, 15.2 GB (1.4-3.5 GB free during runs); unit 363 passed / 10 skipped locally
     limitation: NEW-A8-05 open (motion false failure after an edit; fails safe); n=1; one machine; 2-minute fixture not re-run after the A8 oracle changes (owner 1-minute rule)
@@ -116,9 +118,9 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A8 implemented (head after b3b231f: evidence + STATE). Check CI on the candidate SHA (a slow apt FFmpeg step timed out the ubuntu unit job on b3b231f: infrastructure; retry once, then diagnose). Then open the A8 PR and ASK THE OWNER at milestone end: NEW-A8-05 (limb-level motion measurement, new oracle work) and merge. Owner rules: test films <= 1 minute; n=1; merge only on 'merge'."
+next_action: "A8 complete (G8 PASS, amended scope, tested code 1e73b7a). Owner decisions pending: merge PR #8 (merge only on 'merge'; re-check the PR's CI on its head first), and NEW-A8-05 (limb-level motion measurement: build in A9 or record as a known limit). Then A9 per CAMPAIGN-A. Owner rules: test films <= 1 minute (renders and re-verification); n=1; lip-sync first."
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch. No user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch (PR #8). No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
