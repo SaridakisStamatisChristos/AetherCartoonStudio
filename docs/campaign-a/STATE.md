@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a7-cpu-performance   # from main c5820ff (A6 merge); A7 PR awaiting CI + owner merge decision
-head: (A7 branch head; reconcile with git on resume)
+branch: campaign-a/a8-long-form   # from main 2cc6dc2 (A7 merge, owner-approved; main CI 46536376093 6/6 success)
+head: (A8 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: A6   # PRs #1-#6 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b are ancestors of main)
-active_milestone: A7   # G7 PASS (CI 46505872292); owner merge decision pending
+last_accepted_milestone: A7   # PRs #1-#7 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123 are ancestors of main)
+active_milestone: A8   # slice 1 (lip-sync oracle) done at 63c8138; G8 not started
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -98,15 +98,17 @@ findings:
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
   NEW-A7-02: {state: open, low, note: "DOM probe layout values vary in the 3rd decimal run to run (probe.js rounds boxes to 0.01 px); verdicts unaffected"}
-  NEW-A7-03: {state: open, owner priority, note: "mouth oracle confound: 2-min s02-dense dr_lee r=0.795<0.8 while gesturing/leaning; frames show correct lip motion; rest-pose reference attempt rejected (5/104 lines PASS->FAIL)"}
-  NEW-A7-04: {state: open, note: "Rhubarb cues on 2/91 lines fit better displaced >0.15 s (phi 0.57 vs 0.50, 0.63 vs 0.52); --dialog text does not change it (89/91 either way)"}
-  NEW-A7-05: {state: open, note: "5-min s12-dense sam mouth contrast 4.58 < 5.0; not analysed"}
+  NEW-A7-03: {state: reproduced+repaired (63c8138), note: "ROI slid off the mouth while the speaker leaned; ROI now anchored to the probed mouth-group origin. Calibration 79/79 lines PASS (was 78/79), worst loss -0.010; negatives 156/158 (2 N/A); 2-min fixture publishes (cold+warm PASS at d0533a4)", regression: test_mouth_roi_follows_the_mouth_group_while_the_speaker_leans, evidence: evidence/A8-lipsync-20261201.md}
+  NEW-A7-04: {state: reproduced (clip level, without the 5-min film), open, note: "two independent timing oracles built (Kokoro durations, stop-consonant dips) both FAIL their own validation; no change; local forced aligner = new dependency -> owner decision"}
+  NEW-A7-05: {state: open, not reproduced, note: "5-min only; owner scoped A8 lip-sync work to 1-/2-min films -> owner decision"}
+  NEW-A8-01: {state: repaired (63c8138), note: "tests/a4_mutants.disconnected_mouth_film wrote raw.mp4 inside the composition copy for a relative work path (harness only; CI uses absolute tmp_path)"}
+  NEW-A8-02: {state: open, owner decision, note: "A8 fixtures must include SFX, but screenplays reject music/sounds since A4 (verifier cannot model them); supporting SFX = verifier feature (provenance + expected mix)"}
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A7 is complete (G7 PASS on ea1d123, PR #7). Wait for the owner's explicit \"merge\" of PR #7 (re-check the PR's own CI first). After the merge: confirm main CI on the merge commit, then start A8 on campaign-a/a8-long-form per the 'A8 starting brief' below (owner priority: lip-sync first). Owner decisions pending (non-blocking): Windows offline enforcement method, six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution, A5 human review of a5-phonemes rhubarb vs spectral."
+next_action: "A8: slice 1 (lip-sync) committed 63c8138/d0533a4, branch CI pending. Next: A8 operations on the 2-min fixture (edit early/late line, change one background asset, interrupt + resume, batch with one invalid screenplay, concurrent jobs). Ask the owner at milestone end: NEW-A7-04 forced aligner, NEW-A7-05 (5-min), NEW-A8-02 SFX support, and when to run the 5/10/30-minute qualification (hours of machine time; needs free RAM)."
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A6 are merge commits on main; revert merge commits individually (#6, #5, #4, #3, #2, #1) if needed. A7 is unmerged on its branch. No user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
