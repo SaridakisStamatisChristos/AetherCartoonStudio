@@ -21,6 +21,14 @@
     var r = el.getBoundingClientRect();
     return [+(r.left - rr.left).toFixed(2), +(r.top - rr.top).toFixed(2), +r.width.toFixed(2), +r.height.toFixed(2)];
   }
+  // Screen position (composition pixels) of an element's local origin: for the mouth group this follows the head and
+  // the camera but not the drawn mouth shape (the rig redraws paths inside it), unlike its bounding box.
+  function origin(el, rr) {
+    if (!el || !el.getScreenCTM) return null;
+    var m = el.getScreenCTM();
+    if (!m) return null;
+    return [+(m.e - rr.left).toFixed(2), +(m.f - rr.top).toFixed(2)];
+  }
   function shown(el) {
     for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
       var cs = getComputedStyle(e);
@@ -66,7 +74,7 @@
         if (!rig || !rig.el) return { host: null };
         var host = rig.host || rig.svg;
         return { host: rig.host ? rig.host.id : null, visible: host ? shown(host) : false,
-                 body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(rig.el.momG, rr),
+                 body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(rig.el.momG, rr), mouth_origin: origin(rig.el.momG, rr),
                  mieng: +(+(rig.s && rig.s.mieng) || 0).toFixed(4), pose: cfg.pose ? pose(rig) : undefined };
       });
       return { t: t, chars: chars,

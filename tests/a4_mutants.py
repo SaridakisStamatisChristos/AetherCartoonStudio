@@ -280,6 +280,7 @@ def disconnected_mouth_film(gen: Path, work: Path, settings) -> Path:
     mf = _mf(gen)
     if len(mf["scenes"]) != 1:
         raise ValueError("disconnected_mouth_film needs a single-scene generation")
+    work = Path(work).resolve()    # A8: the renderer runs in `comp`; a relative -o path landed inside it (FFmpeg then found nothing)
     comp = work / "comp"
     if comp.exists():
         shutil.rmtree(comp)

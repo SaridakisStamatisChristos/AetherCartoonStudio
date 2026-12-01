@@ -274,7 +274,7 @@ def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> t
                 c = _char(smap[k], ln.who)
                 if not c or not c.get("visible") or not c.get("face"):
                     continue
-                box = _out_box(_roi_box(roi, c["face"]), sx, sy, exp.width, exp.height)
+                box = _out_box(_roi_box(roi, c), sx, sy, exp.width, exp.height)
                 if box:
                     add("mouth", sc.id, ln.index, sc.offset_frames + k, box)
         for host in _rig_hosts(probe):
@@ -306,10 +306,14 @@ def _rig_hosts(probe: dict) -> list[str]:
 
 
 def _mouth_roi(ks, smap, who):
-    """Mouth ROI in FACE units (offset of its centre from the face centre and its size, both / face width), so it
-    follows camera zooms and pans: the probe's face box already includes the camera transform. Mouth-shape changes
-    do not move it (the face box does not depend on the mouth)."""
-    offs, ws, hs = [], [], []
+    """Mouth ROI of one line: (centre offset from the face centre, size, centre offset from the mouth group's origin),
+    all in FACE-WIDTH units, so it follows camera zooms and pans (the probe's boxes include the camera transform).
+
+    A8 / NEW-A7-03: when the probe reports the mouth group's origin (``mouth_origin``: where the rig's mouth frame sits
+    on screen; the rig redraws the mouth shape inside that group, so the origin does not move with the shape), the ROI
+    is centred on that origin plus the line's median offset, frame by frame. Anchored to the face box only, the ROI
+    slid off the mouth while a speaker leaned (mouth-to-face-box offset drifted ~0.03 face widths, ~7 px at 1080p)."""
+    offs, ws, hs, org = [], [], [], []
     for k in ks:
         c = _char(smap[k], who)
         if c and c.get("visible") and c.get("face") and c.get("mouth") and c["face"][2] > 0:
@@ -318,16 +322,27 @@ def _mouth_roi(ks, smap, who):
             offs.append(((mx + mw / 2 - (fx + fw / 2)) / fw, (my + mh / 2 - (fy + fh / 2)) / fw))
             ws.append(mw / fw)
             hs.append(mh / fw)
+            if c.get("mouth_origin"):
+                ox, oy = c["mouth_origin"]
+                org.append(((mx + mw / 2 - ox) / fw, (my + mh / 2 - oy) / fw))
     if not offs:
         return None
     o = (float(np.median([p[0] for p in offs])), float(np.median([p[1] for p in offs])))
-    return o, (max(ws) * 1.5, max(hs) * 2.0)
+    oo = (float(np.median([p[0] for p in org])), float(np.median([p[1] for p in org]))) if org and len(org) == len(offs) else None
+    return o, (max(ws) * 1.5, max(hs) * 2.0), oo
 
 
-def _roi_box(roi, face):
-    (ox, oy), (rw, rh) = roi
-    fx, fy, fw, fh = face
-    cx, cy = fx + fw / 2 + ox * fw, fy + fh / 2 + oy * fw
+MOUTH_ANCHOR = "origin"   # "face": the A4-A7 face-box anchor (kept to reproduce earlier measurements in evidence)
+
+
+def _roi_box(roi, c):
+    """ROI box (composition pixels) of one frame for the ROI of ``_mouth_roi``."""
+    (ox, oy), (rw, rh), oo = roi
+    fx, fy, fw, fh = c["face"]
+    if MOUTH_ANCHOR == "origin" and oo is not None and c.get("mouth_origin"):
+        cx, cy = c["mouth_origin"][0] + oo[0] * fw, c["mouth_origin"][1] + oo[1] * fw
+    else:
+        cx, cy = fx + fw / 2 + ox * fw, fy + fh / 2 + oy * fw
     return (cx - rw * fw / 2, cy - rh * fw / 2, rw * fw, rh * fw)
 
 

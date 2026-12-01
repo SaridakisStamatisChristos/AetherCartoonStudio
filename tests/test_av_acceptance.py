@@ -381,7 +381,7 @@ def test_stale_cue_file_fails_and_narrator_without_cues_is_na(gen, tmp_path):
 
 # ------------------------------------------------------------------------------------------ visual oracle (synthetic probe)
 def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.0}, face_w=200.0, visible=True, narrator=False,
-                 zoom_fn=lambda t: 1.0):
+                 zoom_fn=lambda t: 1.0, drift_fn=lambda t: 0.0):
     """One scene, one line by mia (or the narrator) from 0.5 to 2.5 s; synthetic probe + synthetic rendered frames."""
     who = "narrator" if narrator else "mia"
     g = make_gen(tmp_path, [("v", "4.0", [(who, "Hello there, Grandpa.", 0.5, 2.0)], False)])
@@ -394,8 +394,10 @@ def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.
         t = k / FPS
         fw = face_w * zoom_fn(t)
         face = [800.0, 300.0, fw, fw]
-        mouth = [800 + fw * 0.35, 300 + fw * 0.7, fw * 0.3, fw * 0.1]
+        d = drift_fn(t)                       # the mouth moves inside the face box (a lean / head tilt)
+        mouth = [800 + fw * 0.35, 300 + fw * 0.7 + d, fw * 0.3, fw * 0.1]
         samples.append({"t": t, "caption": None, "chars": [{"host": "mia", "visible": visible, "face": face, "mouth": mouth,
+                                                             "mouth_origin": [800 + fw * 0.5, 300 + fw * 0.75 + d],
                                                              "body": [700.0, 250.0, 400.0, 700.0], "mieng": mieng_fn(t), "pose": pose_fn(t)}]})
     probe = {"sequences": [{"rig": "girl", "host": "mia", "steps": [{"name": "speakCues", "start": 0.5, "sound": name, "duration": 2.5}]}],
              "samples": samples}
@@ -409,7 +411,7 @@ def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.
     return mouth, motion
 
 
-def _frame(open_amount: float, arm: float = 0.0, pan: float = 0.0, zoom: float = 1.0) -> np.ndarray:
+def _frame(open_amount: float, arm: float = 0.0, pan: float = 0.0, zoom: float = 1.0, drift: float = 0.0) -> np.ndarray:
     """A synthetic 640x360 frame: textured face with a mouth whose height follows open_amount, an arm at angle `arm`.
     `zoom` scales the face about its top-left corner (800, 300) in composition pixels, like a camera push-in."""
     yy, xx = np.mgrid[0:H, 0:W]
@@ -417,7 +419,7 @@ def _frame(open_amount: float, arm: float = 0.0, pan: float = 0.0, zoom: float =
     u, v = (xx - ox - pan) / zoom, (yy - oy) / zoom                                   # face coordinates
     img = (100 + 40 * np.sin(u / 7.0) * np.cos(v / 9.0)).astype(float)               # rigid pan: everything moves by +pan
     h = 1 + 6 * open_amount
-    img[(abs(u - 200 / 3 * 0.5) < 8) & (abs(v - 200 / 3 * 0.75) < h)] = 20
+    img[(abs(u - 200 / 3 * 0.5) < 8) & (abs(v - (200 * 0.75 + drift) / 3) < h)] = 20
     ax = int(300 + 50 * math.cos(arm) + pan); ay = int(270 + 30 * math.sin(arm))            # on the body, below the face
     img[max(0, ay - 15):ay + 15, max(0, ax - 15):ax + 15] = 240
     return img
@@ -442,6 +444,22 @@ def test_mouth_follows_through_camera_zoom(tmp_path):
     assert ok["status"] == "PASS", ok
     frozen, _ = _visual_case(tmp_path / "b", mieng_fn=talk, render_fn=lambda t: _frame(0.0, zoom=zoom(t)), zoom_fn=zoom)
     assert frozen["status"] == "FAIL", frozen
+
+
+def test_mouth_roi_follows_the_mouth_group_while_the_speaker_leans(tmp_path, monkeypatch):
+    """A8 / NEW-A7-03 (2-minute fixture, dr_lee leaning): the mouth moved ~0.03 face widths inside the face box, so a
+    face-anchored ROI slid off it and a correctly animated line measured r 0.795. The ROI now follows the probed origin
+    of the rig's mouth group; a frozen mouth during the same lean must still fail."""
+    talk = lambda t: max(0.0, math.sin(2 * math.pi * 3 * t)) if 0.6 < t < 2.3 else 0.0
+    lean = lambda t: 15.0 * math.sin(2 * math.pi * 1.1 * t)               # composition px; the face box does not move
+    case = lambda d, fn: _visual_case(tmp_path / d, mieng_fn=talk, render_fn=fn, drift_fn=lean)[0]
+    ok = case("a", lambda t: _frame(talk(t), drift=lean(t)))
+    assert ok["status"] == "PASS", ok
+    assert case("b", lambda t: _frame(0.0, drift=lean(t)))["status"] == "FAIL"
+    assert case("c", lambda t: _frame(0.0, drift=lean(t), pan=12 * t))["status"] == "FAIL"
+    monkeypatch.setattr(avvisual, "MOUTH_ANCHOR", "face")                  # the A4-A7 anchor reproduces the failure
+    old = case("d", lambda t: _frame(talk(t), drift=lean(t)))
+    assert old["status"] == "FAIL" and old["lines"][0]["r"] < ok["lines"][0]["r"], (old, ok)
 
 
 def test_probe_host_ids_map_back_to_cast_names():
