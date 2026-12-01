@@ -100,13 +100,13 @@ findings:
   NEW-A7-02: {state: open, low, note: "DOM probe layout values vary in the 3rd decimal run to run (probe.js rounds boxes to 0.01 px); verdicts unaffected"}
   NEW-A7-03: {state: reproduced+repaired (63c8138), note: "ROI slid off the mouth while the speaker leaned; ROI now anchored to the probed mouth-group origin. Calibration 79/79 lines PASS (was 78/79), worst loss -0.010; negatives 156/158 (2 N/A); 2-min fixture publishes (cold+warm PASS at d0533a4)", regression: test_mouth_roi_follows_the_mouth_group_while_the_speaker_leans, evidence: evidence/A8-lipsync-20261201.md}
   NEW-A7-04: {state: reproduced (clip level, without the 5-min film), open, note: "two independent timing oracles built (Kokoro durations, stop-consonant dips) both FAIL their own validation; no change; local forced aligner = new dependency -> owner decision"}
-  NEW-A7-05: {state: open, not reproduced, note: "5-min only; owner scoped A8 lip-sync work to 1-/2-min films -> owner decision"}
+  NEW-A7-05: {state: deferred (owner amendment 2026-12-01), note: "5-min only; 5/10/30-min work removed from A8 for now"}
   NEW-A8-01: {state: repaired (63c8138), note: "tests/a4_mutants.disconnected_mouth_film wrote raw.mp4 inside the composition copy for a relative work path (harness only; CI uses absolute tmp_path)"}
   NEW-A8-02: {state: open, owner decision, note: "A8 fixtures must include SFX, but screenplays reject music/sounds since A4 (verifier cannot model them); supporting SFX = verifier feature (provenance + expected mix)"}
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A8: slice 1 (lip-sync) committed 63c8138/d0533a4, branch CI pending. Next: A8 operations on the 2-min fixture (edit early/late line, change one background asset, interrupt + resume, batch with one invalid screenplay, concurrent jobs). Ask the owner at milestone end: NEW-A7-04 forced aligner, NEW-A7-05 (5-min), NEW-A8-02 SFX support, and when to run the 5/10/30-minute qualification (hours of machine time; needs free RAM)."
+next_action: "A8: slice 1 (lip-sync) committed 63c8138/d0533a4. Owner amendment 2026-12-01: G8 drops the 5/10/30-minute runs for now (assessed on 1- and 2-minute fixtures; no long-film claim). In flight: evidence/A8-operations.py on the 2-min fixture (edits, asset, interrupt+resume, batch, concurrency). Ask the owner at milestone end: NEW-A7-04 forced aligner, NEW-A8-02 SFX support."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch. No user files or forks modified."
 ```
