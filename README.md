@@ -61,7 +61,8 @@ dependencies exist.
 - **Examples**: [examples/films/a-day-out.screenplay.json](examples/films/a-day-out.screenplay.json)
   is two scenes with 6 characters, a narrator and a recurring character, with fade transition,
   captions and camera cuts. [examples/films/hello.screenplay.json](examples/films/hello.screenplay.json)
-  is a 720p draft smoke test.
+  is a 720p draft smoke test. [examples/bench/longform-a8-1min.screenplay.json](examples/bench/longform-a8-1min.screenplay.json)
+  adds per-action sound effects (`"sounds"`, verified by the `sfx` check).
 
 ## Caching, resume and batch
 

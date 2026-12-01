@@ -11,6 +11,7 @@ reports/hf-check-*/
 *.mov
 *.webm
 *.wav
+!examples/bench/sfx/*.wav
 *.onnx
 *.bin
 *.partial.*
@@ -21,4 +22,5 @@ tools/rhubarb/
 tools/hyperframes/
 reports/a6/
 reports/a7/
+reports/a8/
 tools/ffmpeg/

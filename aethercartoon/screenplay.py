@@ -39,6 +39,9 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")        # no '-': speech files are named <who>-<key>.wav
 VOICE_RE = re.compile(r"^[a-z]{2}_[a-z0-9]+$")
 MAX_SCENES, MAX_TURNS, MAX_CHARS = 200, 500, 24
+# A8: per-action sound effects (upstream "sounds"): "action" for any character, "who.action" for one.
+SOUND_KEY_RE = re.compile(r"^(?:([a-z][a-z0-9_]{0,31})\.)?([A-Za-z][A-Za-z0-9]{0,63})$")
+MAX_SOUNDS = 32
 
 
 @dataclass
@@ -59,6 +62,7 @@ class ScenePlan:
     upstream: dict              # scene.json for tools/scene.py, "audio" filled in later
     lines: list[Line] = field(default_factory=list)
     cast: dict = field(default_factory=dict)   # name -> {rig, voice}
+    sounds: dict = field(default_factory=dict)  # A8: key -> {"file", "volume", "at"} as declared (file as written)
 
 
 @dataclass
@@ -247,9 +251,9 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     if sid in seen_ids:
         S.fail(f"{p}.id", f"duplicate scene id {sid!r}")
     seen_ids.add(sid)
-    for k in ("music", "musicVolume", "sounds"):
+    for k in ("music", "musicVolume"):
         if k in sc:
-            S.fail(f"{p}.{k}", "music and sound effects are not supported (the verifier only models synthesized dialogue: no stem provenance or mix check)")
+            S.fail(f"{p}.{k}", "music is not supported (the verifier models dialogue and per-action sound effects only: no music stem provenance or mix check)")
     for k in SCENE_PASSTHROUGH:
         if k in sc and sc[k] is None:
             S.fail(f"{p}.{k}", "must not be null")
@@ -304,6 +308,9 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
         chars.append(entry)
         cast[name] = {"rig": lib.get("rig") or lib.get("species") or "narrator", "voice": lib.get("voice")}
     up["characters"] = chars
+    sounds = _sounds(sc["sounds"], f"{p}.sounds", cast) if "sounds" in sc else {}
+    if sounds:
+        up["sounds"] = copy.deepcopy(sounds)
 
     script_src = S.arr(sc["script"], f"{p}.script", min_len=1, max_len=MAX_TURNS)
     for n, turn in enumerate(script_src):
@@ -321,7 +328,33 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             turn["say"] = turn["say"].strip()
             lines.append(Line(sid, who, turn["say"], lib["voice"], float(lib.get("speed", 1.0)), lib.get("lang", "en-us"), turn))
     up["script"] = script
-    return ScenePlan(sid, index, up, lines, cast)
+    return ScenePlan(sid, index, up, lines, cast, sounds)
+
+
+def _sounds(v, p: str, cast: dict) -> dict:
+    """A8: validate a scene's "sounds" table and normalise every entry to {"file", "volume", "at"}. The compiler plays
+    the file each time a matching action step starts (+ "at" s) at "volume" (linear, as HyperFrames' data-volume)."""
+    S.obj(v, p)
+    if not v:
+        S.fail(p, "must not be empty (leave \"sounds\" out instead)")
+    if len(v) > MAX_SOUNDS:
+        S.fail(p, f"at most {MAX_SOUNDS} sounds per scene")
+    out = {}
+    for key, spec in v.items():
+        kp = f"{p}.{key}"
+        m = SOUND_KEY_RE.match(key) if isinstance(key, str) else None
+        if not m:
+            S.fail(kp, "the key must be an action name (\"bark\") or \"who.action\" (\"bella.bark\")")
+        if m.group(1) is not None and m.group(1) not in cast:
+            S.fail(kp, f"{m.group(1)!r} is not in this scene's characters")
+        if isinstance(spec, str):
+            spec = {"file": spec}
+        S.obj(spec, kp, allowed={"file", "volume", "at"}, required={"file"})
+        f = S.string(spec["file"], f"{kp}.file", min_len=1, max_len=512)
+        vol = S.get(spec, "volume", kp, S.number, 1.0, lo=0.0, hi=1.0, lo_open=True)
+        at = S.get(spec, "at", kp, S.number, 0.0, lo=0.0, hi=10.0)
+        out[key] = {"file": f, "volume": float(vol), "at": float(at)}
+    return out
 
 
 def load(path: str | Path, settings: Settings, overrides: dict | None = None) -> FilmPlan:

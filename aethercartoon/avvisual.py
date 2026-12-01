@@ -3,9 +3,10 @@
 The probe (probe.py) says where each rig's face/mouth/body is and what its mouth-open channel (`mieng`) and pose
 channels are at frame times. These checks compare that intent with the PIXELS of the rendered film:
 
-  mouth      per spoken line of a visible rig: crop a fixed-size mouth ROI anchored on the FACE box (so mouth-shape
-             changes cannot move the crop), measure v(t) = mean |ROI(t) - closed reference|, and require it to follow
-             mieng(t): Pearson r >= MOUTH_R_MIN and open-minus-closed contrast >= MOUTH_CONTRAST_MIN grey levels.
+  mouth      per spoken line of a visible rig: crop a fixed-size mouth ROI anchored on the rig's mouth-group origin
+             (A8; the face box before; mouth-shape changes cannot move the crop), measure v(t) = mean |ROI(t) - its
+             nearest closed reference| (closed: lowest-opening frames near the line's minimum, A8), and require it to
+             follow mieng(t): Pearson r >= MOUTH_R_MIN and open-minus-closed contrast >= MOUTH_CONTRAST_MIN grey levels.
              Also: the rig's mieng must actually move during the line (DOM follows the cues), and the line's
              speakCues step must use this line's own cue file. Off-screen/hidden speakers and narrators: N/A.
              ROI smaller than MIN_ROI_PX in the output: UNVERIFIED (too small to measure), never PASS.
@@ -274,7 +275,7 @@ def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> t
                 c = _char(smap[k], ln.who)
                 if not c or not c.get("visible") or not c.get("face"):
                     continue
-                box = _out_box(_roi_box(roi, c["face"]), sx, sy, exp.width, exp.height)
+                box = _out_box(_roi_box(roi, c), sx, sy, exp.width, exp.height)
                 if box:
                     add("mouth", sc.id, ln.index, sc.offset_frames + k, box)
         for host in _rig_hosts(probe):
@@ -306,10 +307,14 @@ def _rig_hosts(probe: dict) -> list[str]:
 
 
 def _mouth_roi(ks, smap, who):
-    """Mouth ROI in FACE units (offset of its centre from the face centre and its size, both / face width), so it
-    follows camera zooms and pans: the probe's face box already includes the camera transform. Mouth-shape changes
-    do not move it (the face box does not depend on the mouth)."""
-    offs, ws, hs = [], [], []
+    """Mouth ROI of one line: (centre offset from the face centre, size, centre offset from the mouth group's origin),
+    all in FACE-WIDTH units, so it follows camera zooms and pans (the probe's boxes include the camera transform).
+
+    A8 / NEW-A7-03: when the probe reports the mouth group's origin (``mouth_origin``: where the rig's mouth frame sits
+    on screen; the rig redraws the mouth shape inside that group, so the origin does not move with the shape), the ROI
+    is centred on that origin plus the line's median offset, frame by frame. Anchored to the face box only, the ROI
+    slid off the mouth while a speaker leaned (mouth-to-face-box offset drifted ~0.03 face widths, ~7 px at 1080p)."""
+    offs, ws, hs, org = [], [], [], []
     for k in ks:
         c = _char(smap[k], who)
         if c and c.get("visible") and c.get("face") and c.get("mouth") and c["face"][2] > 0:
@@ -318,16 +323,33 @@ def _mouth_roi(ks, smap, who):
             offs.append(((mx + mw / 2 - (fx + fw / 2)) / fw, (my + mh / 2 - (fy + fh / 2)) / fw))
             ws.append(mw / fw)
             hs.append(mh / fw)
+            if c.get("mouth_origin"):
+                ox, oy = c["mouth_origin"]
+                org.append(((mx + mw / 2 - ox) / fw, (my + mh / 2 - oy) / fw))
     if not offs:
         return None
     o = (float(np.median([p[0] for p in offs])), float(np.median([p[1] for p in offs])))
-    return o, (max(ws) * 1.5, max(hs) * 2.0)
+    oo = (float(np.median([p[0] for p in org])), float(np.median([p[1] for p in org]))) if org and len(org) == len(offs) else None
+    return o, (max(ws) * 1.5, max(hs) * 2.0), oo
 
 
-def _roi_box(roi, face):
-    (ox, oy), (rw, rh) = roi
-    fx, fy, fw, fh = face
-    cx, cy = fx + fw / 2 + ox * fw, fy + fh / 2 + oy * fw
+# A8 / NEW-A8-03: closed-mouth references are the lowest-opening quarter of the line's frames that are also within
+# CLOSED_NEAR of the line's minimum opening (mieng is 0..1; 0.1 = a tenth of its range, the only value tried). The
+# quarter alone could include half-open rest frames on lines without an early full closure, so identical mouth states
+# were measured against different references (r 0.76 on a correctly animated line). "quarter": the A4-A8-slice-1 rule.
+CLOSED_POLICY = "nearmin"
+CLOSED_NEAR = 0.1
+MOUTH_ANCHOR = "origin"   # "face": the A4-A7 face-box anchor (kept to reproduce earlier measurements in evidence)
+
+
+def _roi_box(roi, c):
+    """ROI box (composition pixels) of one frame for the ROI of ``_mouth_roi``."""
+    (ox, oy), (rw, rh), oo = roi
+    fx, fy, fw, fh = c["face"]
+    if MOUTH_ANCHOR == "origin" and oo is not None and c.get("mouth_origin"):
+        cx, cy = c["mouth_origin"][0] + oo[0] * fw, c["mouth_origin"][1] + oo[1] * fw
+    else:
+        cx, cy = fx + fw / 2 + ox * fw, fy + fh / 2 + oy * fw
     return (cx - rw * fw / 2, cy - rh * fw / 2, rw * fw, rh * fw)
 
 
@@ -387,6 +409,10 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
             hh, ww = min(i.shape[0] for i in imgs), min(i.shape[1] for i in imgs)
             imgs = [_bilinear(i, hh, ww) for i in imgs]          # zoom-normalised: same face-relative region, one size
             closed = list(np.argsort(m_all)[: max(2, len(m_all) // 4)])
+            if CLOSED_POLICY == "nearmin":
+                lo = min(m_all)
+                near = [i for i in closed if m_all[i] <= lo + CLOSED_NEAR]
+                closed = near if len(near) >= 2 else list(np.argsort(m_all)[:2])
             # v(t): difference from the NEAREST-IN-TIME closed-mouth frame AT A SIMILAR SCALE (face width within
             # MOUTH_SCALE_TOL), after the best +-MOUTH_ALIGN_PX shift. Slow drift (head bob, camera pan, ROI rounding) is
             # mostly removed; a mouth opening is not a translation. A frame of a fast camera push has no reference at its
@@ -511,7 +537,7 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                                                          f"with the pose {stats['rho']} < {MOTION_RHO_MIN} "
                                                          f"over {len(moved)} pairs)"]})})
         st = [c["status"] for c in chars]
-        status = "FAIL" if "FAIL" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE")
+        status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
         scenes.append({"scene": sc.id, "status": status, "characters": chars, **({"reason": "intentionally static shot"} if status == "NOT_APPLICABLE" else {})})
     st = [s["status"] for s in scenes]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
@@ -528,6 +554,11 @@ def check_continuity(exp, probes, probe_errors) -> dict:
         if sc.id in probe_errors:
             continue
         rigs = {s["host"]: s["rig"] for s in probes[sc.id].get("sequences", []) if s.get("host")}
+        # A8 / NEW-A8-04: a cast member with no action steps has no timeline sequence; the probe's rig registry
+        # (characters/pets created on the page) still shows it. A sequence's rig, where present, is the identity used.
+        for r in probes[sc.id].get("rigs") or []:
+            if r.get("host"):
+                rigs.setdefault(r["host"], r.get("rig"))
         for name, c in sc.cast.items():
             entry = cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})
             entry["scenes"].append(sc.id)

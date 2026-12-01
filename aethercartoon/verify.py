@@ -15,7 +15,7 @@ Expectations come from expect.py (screenplay + compiled composition + source WAV
   timeline    plan vs compiled schedule vs WAVs: line count/text/speaker/voice, speech-key binding, audio clip
               starts and lengths, scene durations (expect.py)
   dialogue    each line's source recording is in the film at its time (avaudio.py: NCC, lag, gain, audibility)
-  audio_mix   nothing else is in the film audio (residual after the expected dialogue mix; expected silence)
+  audio_mix   nothing else is in the film audio (residual after the expected dialogue + sound-effect mix; expected silence)
   subtitles   SRT: count, numbering, order, text, start AND end within 1.5 ms, bounds (srt.py)
   sidecars    optional files exist exactly when this production made them
   cues        mouth cue files: structure (contiguous, finite, known shapes, bounds, closes), bound to the line's
@@ -24,6 +24,8 @@ Expectations come from expect.py (screenplay + compiled composition + source WAV
   motion      rendered characters move where the composition moves them; static shots N/A (avvisual.py)
   continuity  DOM rig identity per cast member and scene, one runtime bundle (avvisual.py)
   captions    burned-in captions: DOM caption state at line midpoints (pixel legibility not measured)
+  sfx         A8 per-action sound effects: each clip plays a declared sound's bytes at its volume, exactly when the
+              runtime's action steps say, and is in the film at that time and level (avsfx.py); N/A without sounds
 
 Also writes continuity.png (a frame from each scene, side by side) for human review.
 """
@@ -53,7 +55,7 @@ CLOSED = set("XA")
 # 24/28 -> 28/28, negatives passing not increased. Definition change only; CUE_PHI_MIN / MARGIN / PEAK_LAG unchanged.
 CUE_NEUTRAL = frozenset("A")
 REQUIRED = ("decode", "format", "frames", "duration", "timeline", "dialogue", "audio_mix", "subtitles", "sidecars", "cues",
-            "mouth", "motion", "continuity", "captions")
+            "mouth", "motion", "continuity", "captions", "sfx")
 
 
 def _st(status: str, **info) -> dict:
@@ -321,7 +323,7 @@ def _probe_one(rec, probe, sc, times, chrome):
 
 
 def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> dict:
-    from . import avaudio, avvisual, expect, probe, srt
+    from . import avaudio, avsfx, avvisual, expect, probe, srt
     from .config import Settings
 
     video = pool.submit(_staged(P, "verify.decode_video", _decode_video, film))
@@ -376,12 +378,15 @@ def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> di
         # A7 / AC-14: film and clips are decoded to temporary 16 kHz WAVs and read in windows (bounded memory).
         with ExitStack() as audio:
             with P.stage("verify.audio_decode", lines=len(exp.lines), duration_s=round(float(exp.duration), 3)):
-                src, clips = audio.enter_context(avaudio.decoded(film, exp.lines))
+                src, clips = audio.enter_context(avaudio.decoded(film, [*exp.lines, *exp.sfx]))
+            sfx_audio = None
             with P.stage("verify.audio"):
                 try:
                     if isinstance(src, ValueError):
                         raise src
                     dlg, mix = avaudio.check_dialogue(exp, src, clips)
+                    if exp.sfx:
+                        sfx_audio = avaudio.check_sfx(exp, src, clips, float(mix.get("dialogue_gain") or 0.0))
                 except ValueError as e:
                     dlg = mix = {"status": "FAIL", "problems": [str(e)]}
             checks["dialogue"] = _st(dlg.pop("status"), **dlg)
@@ -412,6 +417,7 @@ def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> di
                     probes[sc.id] = res
                 else:
                     perr[sc.id] = err
+        checks["sfx"] = _st(**avsfx.verdict(exp, sfx_audio, avsfx.check_schedule(exp, probes, perr)))
         # A7 / AC-14: crops are decoded on demand scene by scene (avvisual.StreamedCrops): memory follows the largest
         # scene, not the film. A short film fails extraction for every scene, as with the former single-pass grab.
         with P.stage("verify.visual") as rec:

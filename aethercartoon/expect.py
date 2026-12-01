@@ -55,6 +55,23 @@ class ExpLine:
     wav_samples: int | None = None
     wav_rate: int | None = None
     narrator: bool = False
+    gain: float = 1.0                  # weight in the expected mix (A8: sound effects carry their volume)
+
+
+@dataclass
+class ExpSfx:
+    """A8: one compiled sound-effect clip (<audio id="sound-N">), bound to the declared sound(s) whose file it plays."""
+    scene: str
+    clip_id: str
+    clip_src: str                      # composition-relative file name
+    clip_start: float                  # scene-relative data-start
+    clip_length: float
+    volume: float                      # data-volume (linear)
+    keys: list                         # declared "sounds" keys whose file has these bytes (and this volume)
+    start: float = 0.0                 # seconds in the film
+    wav: Path | None = None
+    sha256: str | None = None
+    gain: float = 1.0                  # = volume (the expected-mix weight)
 
 
 @dataclass
@@ -69,6 +86,8 @@ class ExpScene:
     cast: dict
     captions: bool
     lines: list[ExpLine] = field(default_factory=list)
+    sounds: dict = field(default_factory=dict)        # A8: declared key -> {"file", "volume", "at", "sha256"}
+    sfx: list[ExpSfx] = field(default_factory=list)   # A8: compiled sound-effect clips
 
     @property
     def offset(self) -> float:
@@ -90,6 +109,7 @@ class Expected:
     poster: float | None
     library: dict
     problems: list[str] = field(default_factory=list)
+    sfx_problems: list[str] = field(default_factory=list)   # A8: reported by the "sfx" check
     facts: list[dict] = field(default_factory=list)
     schema: int = 3
     lipsync_requested: str = "auto"    # re-derived from the screenplay + recorded overrides (A5)
@@ -102,6 +122,14 @@ class Expected:
     @property
     def lines(self) -> list[ExpLine]:
         return [ln for sc in self.scenes for ln in sc.lines]
+
+    @property
+    def sfx(self) -> list[ExpSfx]:
+        return [x for sc in self.scenes for x in sc.sfx]
+
+    @property
+    def sounds_declared(self) -> bool:
+        return any(sc.sounds for sc in self.scenes)
 
     def blend_windows(self) -> list[tuple[int, int]]:
         """Film frame ranges [a, b) where two scenes are mixed by the transition."""
@@ -144,6 +172,65 @@ def scene_frames(duration: Fraction, fps: int) -> int:
     return math.ceil(duration * fps)
 
 
+def _declared_sounds(sp, ms: dict, problems: list) -> dict:
+    """Declared sounds of one scene: the screenplay's table (key -> file/volume/at) with each key's file digest from the
+    manifest's asset records (every field that referenced the snapshot). A declared key without a digest is a problem."""
+    if not sp.sounds:
+        return {}
+    by_field = {}
+    for a in ms.get("assets") or []:
+        for f in a.get("fields") or [a.get("field")]:
+            by_field[f] = a
+    out = {}
+    for key, spec in sp.sounds.items():
+        rec = by_field.get(f"scenes[{sp.index}].sounds.{key}.file")
+        if rec is None or not isinstance(rec.get("sha256"), str):
+            problems.append(f"scene {sp.id}: declared sound {key!r} has no recorded file digest in the manifest")
+            continue
+        out[key] = {**spec, "sha256": rec["sha256"], "name": Path(rec.get("name", "")).name}
+    return out
+
+
+def _sfx_clips(sp, ev: Path, tags: list, declared: dict, scene_dur: float, scene_off: float, problems: list) -> list:
+    """Every compiled sound clip must play the bytes of a declared sound at that sound's volume, inside the scene, for
+    the WAV's length. (WHEN it must play is checked against the runtime's action steps by verify's "sfx" check.)"""
+    out = []
+    digests = {}
+    for a in tags:
+        cid, name = a.get("id", ""), Path(a.get("src", "")).name
+        where = f"scene {sp.id} {cid}"
+        try:
+            start, length, vol = float(a.get("data-start", "")), float(a.get("data-duration", "")), float(a.get("data-volume", "1") or 1)
+        except ValueError:
+            problems.append(f"{where}: unreadable data-start/data-duration/data-volume")
+            continue
+        wav = ev / name
+        if not name or not wav.is_file():
+            problems.append(f"{where}: sound file {name!r} is not in the generation")
+            continue
+        if name not in digests:
+            digests[name] = sha256_file(wav)
+        sha = digests[name]
+        keys = [k for k, d in declared.items() if d["sha256"] == sha]
+        if not keys:
+            problems.append(f"{where}: {name} is not the file of any declared sound")
+            continue
+        keys_v = [k for k in keys if abs(float(f"{declared[k]['volume']:g}") - vol) <= 1e-9]
+        if not keys_v:
+            problems.append(f"{where}: volume {vol:g} is not the declared volume of {keys} ({[declared[k]['volume'] for k in keys]})")
+            continue
+        if not (0 <= start < scene_dur + LENGTH_TOL):
+            problems.append(f"{where}: starts at {start:.3f} s, outside the {scene_dur:.3f} s scene")
+        import soundfile as sf
+
+        info = sf.info(str(wav))
+        wlen = info.frames / info.samplerate
+        if abs(length - wlen) > LENGTH_TOL:
+            problems.append(f"{where}: data-duration {length:.3f} s != WAV length {wlen:.3f} s")
+        out.append(ExpSfx(sp.id, cid, name, start, length, vol, keys_v, scene_off + start, wav, sha, vol))
+    return out
+
+
 def build(gen: Path, mf: dict) -> Expected:
     """Expected schedule for the generation folder `gen` with manifest `mf`. Problems found while building it
     (plan/compiler/WAV disagreements) are collected in Expected.problems; missing evidence raises LegacyManifest."""
@@ -158,6 +245,7 @@ def build(gen: Path, mf: dict) -> Expected:
     plan = screenplay.parse(read_json(gen / "screenplay.json"), None, source=None, library=lib,
                             overrides=film.get("overrides") or {})
     problems: list[str] = []
+    sfx_problems: list[str] = []
     fps = plan.fps
     for k, v in (("width", plan.width), ("height", plan.height), ("fps", plan.fps)):
         if film.get(k) != v:
@@ -190,9 +278,13 @@ def build(gen: Path, mf: dict) -> Expected:
         speech = ms.get("speech", [])
         if len(speech) != len(sp.lines):
             problems.append(f"scene {sp.id}: manifest lists {len(speech)} speech clip(s) for {len(sp.lines)} line(s)")
-        audio = {Path(a.get("src", "")).name: a for a in comp["audio"]}
-        if len(audio) != len(comp["audio"]):
+        sfx_tags = [a for a in comp["audio"] if a.get("id", "").startswith("sound-")]     # A8: upstream place_sounds()
+        line_tags = [a for a in comp["audio"] if not a.get("id", "").startswith("sound-")]
+        audio = {Path(a.get("src", "")).name: a for a in line_tags}
+        if len(audio) != len(line_tags):
             problems.append(f"scene {sp.id}: duplicate <audio> sources")
+        esc.sounds = _declared_sounds(sp, ms, sfx_problems)
+        esc.sfx = _sfx_clips(sp, ev, sfx_tags, esc.sounds, float(dur), offset / fps, sfx_problems)
         used = set()
         for n, (ln, tl) in enumerate(zip(sp.lines, t_lines)):
             where = f"scene {sp.id} line {n + 1}"
@@ -248,12 +340,12 @@ def build(gen: Path, mf: dict) -> Expected:
             esc.lines.append(e)
         extra = sorted(set(audio) - used)
         if extra:
-            problems.append(f"scene {sp.id}: <audio> clips not belonging to any screenplay line: {extra} (music/SFX are not supported)")
+            problems.append(f"scene {sp.id}: <audio> clips not belonging to any screenplay line or declared sound: {extra} (music is not supported)")
         scenes.append(esc)
         offset += frames - blend_frames
     total = sum(s.frames for s in scenes) - blend_frames * max(0, len(scenes) - 1)
     if plan.transition and len(scenes) > 1 and blend_frames * 2 >= min(s.frames for s in scenes):
         problems.append(f"transition of {blend_frames} frames is too long for the shortest scene")
     return Expected(fps, plan.width, plan.height, plan.canvas, plan.transition_duration if plan.transition else 0.0, blend_frames, blend_exact,
-                    total, scenes, plan.subtitles, plan.poster, plan.library, problems, schema=mf.get("schema", 1),
+                    total, scenes, plan.subtitles, plan.poster, plan.library, problems, sfx_problems, schema=mf.get("schema", 1),
                     lipsync_requested=plan.lipsync, lipsync_record=mf.get("lipsync"))

@@ -38,6 +38,7 @@ def metrics(rep: dict) -> dict:
 
 def main():
     scratch = Path(sys.argv[1])
+    scratch.mkdir(parents=True, exist_ok=True)
     s = Settings(cache_dir=scratch / "cal-cache", build_dir=scratch / "cal-build", output_dir=scratch / "cal-out")
     summary = {"positives": {}, "negatives": {}, "unexpected": []}
     for arg in sys.argv[2:]:
@@ -55,6 +56,8 @@ def main():
         for name in names + ["wrong_recording", "disconnected_mouth"]:
             if name in needs_lines and not has_lines:
                 continue                       # not applicable: the film has no spoken line to mutate
+            if name.startswith("sfx_") and not M.has_sfx(gen):
+                continue                       # A8: not applicable: the film has no sound effect to mutate
             work = scratch / "mut" / label.replace(":", "-") / name
             try:
                 if name == "wrong_recording":
@@ -86,6 +89,8 @@ def main():
             summary["negatives"][f"{label}/{name}"] = {**m, "expected_fail": sorted(want), "missed": missed}
             if rep["status"] == "PASS" or missed:
                 summary["unexpected"].append(f"{label}/{name}: status {rep['status']}, intended checks not failing: {missed}")
+            (scratch / "summary.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")   # A8: kept if stopped
+        (scratch / "summary.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     print(json.dumps(summary, indent=1, default=str))
 
 
