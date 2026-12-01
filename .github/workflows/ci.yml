@@ -48,17 +48,18 @@ jobs:
       - name: FFmpeg (media-integrity unit tests)
         shell: bash
         run: |
-          if ! command -v ffmpeg >/dev/null; then
-            if [ "$RUNNER_OS" = "Linux" ]; then
-              # A8: a stalled apt mirror twice used up the job's 15 minutes (b3b231f, 1e73b7a PR run); bounded retries
-              for i in 1 2 3; do
-                timeout 240 sudo apt-get update -qq && timeout 240 sudo apt-get install -y -qq ffmpeg && break
-                echo "apt attempt $i failed or timed out"; sleep 10
-              done
-              command -v ffmpeg >/dev/null || { echo "::error::FFmpeg could not be installed after 3 attempts"; exit 1; }
-            else choco install ffmpeg -y --no-progress; fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # A8: the runner's apt mirror hung for whole jobs three times (b3b231f, 1e73b7a PR run, 03c2cc8 even with
+            # 3 bounded retries). Use the project's pinned, checksum-verified FFmpeg 9.1 (as the e2e jobs and
+            # production do; stdlib only) instead of apt.
+            timeout 600 python -m aethercartoon install-ffmpeg
+            BIN=$(ls -d "$PWD"/tools/ffmpeg/*/bin | head -1)
+            echo "$BIN" >> "$GITHUB_PATH"
+            "$BIN/ffmpeg" -version | head -1
+          else
+            command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
+            ffmpeg -version | head -1
           fi
-          ffmpeg -version | head -1
       - name: Unit tests
         run: python -m pytest -q -rs --junitxml=reports-ci/unit.xml
       - name: Skip accounting
