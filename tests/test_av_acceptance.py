@@ -185,7 +185,7 @@ def test_expected_schedule_from_authored_timeline(gen):
     (lambda d: _edit_json(d / "scenes/a/timings.json", lambda t: t["lines"][0].update(end=t["lines"][0]["end"] + 0.3)), "WAV length"),
     (lambda d: _edit_json(d / "scenes/a/timings.json", lambda t: t.update(duration=3.0)), "data-duration"),
     (lambda d: _edit_text(d / "scenes/a/index.html", lambda s: s.replace('data-start="0.50"', 'data-start="0.80"')), "<audio> starts"),
-    (lambda d: _edit_text(d / "scenes/a/index.html", lambda s: s.replace("</div>", '<audio src="music.mp3" data-start="0" data-duration="3"></audio></div>')), "music/SFX"),
+    (lambda d: _edit_text(d / "scenes/a/index.html", lambda s: s.replace("</div>", '<audio src="music.mp3" data-start="0" data-duration="3"></audio></div>')), "music is not supported"),
     (lambda d: next((d / "scenes/a").glob("mia-*.wav")).unlink(), "not in the generation"),
     (lambda d: _edit_bytes(next((d / "scenes/a").glob("grandpa-*.wav"))), "digest"),
 ])
@@ -460,6 +460,23 @@ def test_mouth_roi_follows_the_mouth_group_while_the_speaker_leans(tmp_path, mon
     monkeypatch.setattr(avvisual, "MOUTH_ANCHOR", "face")                  # the A4-A7 anchor reproduces the failure
     old = case("d", lambda t: _frame(talk(t), drift=lean(t)))
     assert old["status"] == "FAIL" and old["lines"][0]["r"] < ok["lines"][0]["r"], (old, ok)
+
+
+def test_closed_references_are_near_the_lines_minimum_opening(tmp_path, monkeypatch):
+    """A8 / NEW-A8-03 (edited 2-minute fixture lines with a pause): the mouth rested half-open between syllables and
+    closed fully only at the end. The lowest-opening QUARTER then included half-open frames, so identical mouth states
+    were measured against different references (r 0.76 on a correct line). References must be near the minimum.
+    (The synthetic cue file does not match this mouth curve, so only the rig-following verdict is asserted here.)"""
+    talk = lambda t: 0.0 if t >= 2.2 else 0.36 + 0.5 * max(0.0, math.sin(2 * math.pi * 3 * t))
+    follows = lambda res: not any("does not follow the rig" in p for p in res["lines"][0]["problems"])
+    ok, _ = _visual_case(tmp_path / "a", mieng_fn=talk, render_fn=lambda t: _frame(talk(t)))
+    assert follows(ok) and ok["lines"][0]["r"] >= 0.95, ok
+    for d, level in (("b", 0.0), ("c", 0.36)):                              # frozen closed / frozen half-open
+        frozen, _ = _visual_case(tmp_path / d, mieng_fn=talk, render_fn=lambda t, x=level: _frame(x))
+        assert frozen["status"] == "FAIL" and not follows(frozen), frozen
+    monkeypatch.setattr(avvisual, "CLOSED_POLICY", "quarter")              # the A4-A8-slice-1 rule reproduces the failure
+    old, _ = _visual_case(tmp_path / "d", mieng_fn=talk, render_fn=lambda t: _frame(talk(t)))
+    assert not follows(old) and old["lines"][0]["r"] < 0.8, old
 
 
 def test_probe_host_ids_map_back_to_cast_names():

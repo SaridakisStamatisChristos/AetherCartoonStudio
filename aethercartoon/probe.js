@@ -59,12 +59,14 @@
         host: rig.host && rig.host.id ? rig.host.id : null,
         start: +base.toFixed(4),
         steps: (c.data.steps || []).map(function (s) {
-          return { name: s.name, start: +(base + s.start).toFixed(4), duration: +(+s.duration || 0).toFixed(4),
+          return { name: s.name, start: +(base + s.start).toFixed(4), duration: +(+s.duration || 0).toFixed(4), off: !!s.off,
                    speech: s.speech == null ? null : +(+s.speech).toFixed(4), sound: s.sound || null,
                    cues: s.cues && s.cues.mouthCues ? s.cues.mouthCues.length : (Array.isArray(s.cues) ? s.cues.length : null) };
         })
       };
     });
+    // A8 / NEW-A8-04: every rig the composition created on the page (probe_registry.js), with or without steps.
+    out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.slice() : null;
     var cap = document.getElementById('caption');
     out.samples = (cfg.times || []).map(function (t) {
       seek(root, tl, t);

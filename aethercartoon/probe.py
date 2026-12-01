@@ -21,6 +21,8 @@ from .config import AetherError
 from .util import TIMEOUT_SCALE, kill_tree
 
 PROBE_JS = Path(__file__).with_name("probe.js")
+REGISTRY_JS = Path(__file__).with_name("probe_registry.js")
+RUNTIME_TAG = '<script src="character.slim.js"></script>'
 TIMEOUT = 180          # seconds per scene, scaled by AETHER_TIMEOUT_SCALE
 PRE_RE = re.compile(r'<pre id="aether-probe">(.*?)</pre>', re.S)
 
@@ -56,7 +58,12 @@ def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pos
         (work / "aether-probe.js").write_text(PROBE_JS.read_text(encoding="utf-8"), encoding="utf-8")
         inject = f'<script>window.__AETHER_PROBE = {cfg};</script>\n<script src="aether-probe.js"></script>\n'
         idx = page.rfind("</body>")
-        (work / "index.html").write_text(page[:idx] + inject + page[idx:], encoding="utf-8")
+        page = page[:idx] + inject + page[idx:]
+        if RUNTIME_TAG in page:              # A8 / NEW-A8-04: rig registry before the composition's own script
+            (work / "aether-registry.js").write_text(REGISTRY_JS.read_text(encoding="utf-8"), encoding="utf-8")
+            k = page.index(RUNTIME_TAG) + len(RUNTIME_TAG)
+            page = page[:k] + '\n  <script src="aether-registry.js"></script>' + page[k:]
+        (work / "index.html").write_text(page, encoding="utf-8")
         url = (work / "index.html").resolve().as_uri()
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         # stdout through a pipe read to EOF: EOF arrives only after every Chrome helper process (which inherit the
@@ -89,6 +96,9 @@ def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pos
     for seq in res.get("sequences", []):
         if seq.get("host"):
             seq["host"] = cast_name(seq["host"])
+    for r in res.get("rigs") or []:
+        if r.get("host"):
+            r["host"] = cast_name(r["host"])
     for sample in res["samples"]:
         for c in sample.get("chars", []):
             if c.get("host"):

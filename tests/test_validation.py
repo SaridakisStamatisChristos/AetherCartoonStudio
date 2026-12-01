@@ -194,8 +194,9 @@ def test_schema_helpers_reject_bool_and_nonfinite():
 
 
 @pytest.mark.parametrize("mod,match", [
-    (lambda d: d["scenes"][0].update(music="song.mp3"), r"scenes\[0\]\.music: music and sound effects are not supported"),
-    (lambda d: d["scenes"][0].update(sounds={"wave": "s.wav"}), r"scenes\[0\]\.sounds: music and sound effects are not supported"),
+    (lambda d: d["scenes"][0].update(music="song.mp3"), r"scenes\[0\]\.music: music is not supported"),
+    (lambda d: d["scenes"][0].update(musicVolume=0.2), r"scenes\[0\]\.musicVolume: music is not supported"),
+    # A8: scene "sounds" are supported now (tests/test_sfx.py); per-turn audio files stay rejected
     (lambda d: d["scenes"][0]["script"][0].update(audio="line.wav"), r"script\[0\]\.audio: explicit audio files are not supported"),
 ])
 def test_audio_assets_rejected_until_verifiable(tmp_path, settings, mod, match):

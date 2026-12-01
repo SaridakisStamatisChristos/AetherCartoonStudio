@@ -333,7 +333,7 @@ class Producer:
 
     @staticmethod
     def _asset_records(snap) -> list:
-        return [{"field": a.field, "source": a.source, "sha256": a.sha256, "bytes": a.size, "name": a.name} for a in snap]
+        return [{"field": a.field, "fields": list(a.fields), "source": a.source, "sha256": a.sha256, "bytes": a.size, "name": a.name} for a in snap]
 
     @staticmethod
     def _composition_valid(comp: Path, key: str) -> bool:

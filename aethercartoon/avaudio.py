@@ -175,7 +175,7 @@ def decoded(film: Path, lines, sr: int = SR):
 
 def check_film_audio(exp, film: Path, sr: int = SR) -> tuple[dict, dict]:
     """Decode + dialogue/audio_mix checks of a film with bounded memory (the verify_film audio path)."""
-    with decoded(film, exp.lines, sr) as (src, clips):
+    with decoded(film, [*exp.lines, *exp.sfx], sr) as (src, clips):
         if isinstance(src, ValueError):
             raise src
         return check_dialogue(exp, src, clips, sr)
@@ -196,7 +196,7 @@ def expected_track(exp, clips: dict[str, np.ndarray], sr: int = SR) -> np.ndarra
     for i, sc in enumerate(exp.scenes):
         n = int(round(sc.frames / exp.fps * sr))
         track = np.zeros(n)
-        for ln in sc.lines:
+        for ln in _items(sc):
             x = clips.get(ln.clip_src or "")
             if x is None or ln.clip_start is None:
                 continue
@@ -204,7 +204,7 @@ def expected_track(exp, clips: dict[str, np.ndarray], sr: int = SR) -> np.ndarra
             if a >= n:
                 continue
             seg = x[: n - a]
-            track[a:a + seg.size] += seg
+            track[a:a + seg.size] += seg if ln.gain == 1.0 else seg * ln.gain
         if blend:
             ramp = np.linspace(0.0, 1.0, blend, endpoint=False)
             if i > 0:
@@ -227,9 +227,15 @@ def _scene_spans(exp, sr: int):
         yield i, sc, n, o, min(n, max(0, total - o)), blend, ramp
 
 
-def expected_segment(exp, clips, a: int, b: int, sr: int = SR) -> np.ndarray:
+def _items(sc) -> list:
+    """The clips of one scene in the expected mix: its lines (weight 1) and, A8, its sound effects (weight = volume)."""
+    return [*sc.lines, *getattr(sc, "sfx", [])]
+
+
+def expected_segment(exp, clips, a: int, b: int, sr: int = SR, skip=None) -> np.ndarray:
     """expected_track(exp, clips, sr)[a:b] for 0 <= a <= b, computed for this window only. Every sample goes through
-    the same floating-point operations in the same order as in expected_track (bit-identical; tested)."""
+    the same floating-point operations in the same order as in expected_track (bit-identical; tested).
+    `skip`: one item (line or sound effect) left out (A8: the per-sound check removes everything else)."""
     total = int(round(exp.duration * sr))
     b = min(b, total)
     out = np.zeros(max(0, b - a))
@@ -241,7 +247,9 @@ def expected_segment(exp, clips, a: int, b: int, sr: int = SR) -> np.ndarray:
         if s0 >= s1:
             continue
         tr = np.zeros(s1 - s0)
-        for ln in sc.lines:
+        for ln in _items(sc):
+            if ln is skip:
+                continue
             x = clips.get(ln.clip_src or "")
             if x is None or ln.clip_start is None:
                 continue
@@ -250,7 +258,7 @@ def expected_segment(exp, clips, a: int, b: int, sr: int = SR) -> np.ndarray:
                 continue
             c0, c1 = max(s0, c), min(s1, c + min(x.size, n - c))
             if c0 < c1:
-                tr[c0 - s0:c1 - s0] += x[c0 - c:c1 - c]
+                tr[c0 - s0:c1 - s0] += x[c0 - c:c1 - c] if ln.gain == 1.0 else x[c0 - c:c1 - c] * ln.gain
         if blend:
             m = min(blend, n)
             if i > 0:                                          # track[:blend] *= ramp[:m]
@@ -262,6 +270,56 @@ def expected_segment(exp, clips, a: int, b: int, sr: int = SR) -> np.ndarray:
                 if lo < hi:
                     tr[lo - s0:hi - s0] *= ramp[::-1][lo - (n - m):hi - (n - m)]
         out[o + s0 - a:o + s1 - a] += tr
+    return out
+
+
+def check_sfx(exp, film_pcm, clips, gain: float, sr: int = SR) -> list[dict]:
+    """A8: per compiled sound-effect clip, is THIS recording in the film at THIS time and level? Everything else the
+    film should contain (all lines and the other sounds, times the film's fitted gain) is removed from the film around
+    the clip; the remainder must match the clip x volume: NCC >= NCC_MIN at a lag within +-LAG_MAX_S (searched over
+    +-SEARCH_S), gain within GAIN_TOL_DB of the film gain, and audible. Both signals are compared on 0-RESID_BAND_HZ,
+    the band the mix residual uses (the render chain attenuates 5-8 kHz by a content-dependent amount: NEW-A5-05).
+    A missing, replaced, shifted, wrongly scaled or inaudible sound fails here; extra audio fails audio_mix."""
+    film = film_pcm if hasattr(film_pcm, "read") else ArraySource(film_pcm)
+    N = int(round(exp.duration * sr))
+    search = int(round(SEARCH_S * sr))
+    out = []
+    for x in exp.sfx:
+        base = {"scene": x.scene, "clip": x.clip_id, "keys": x.keys, "start": round(x.start, 3), "volume": x.volume}
+        if x.clip_src not in clips:
+            out.append({**base, "status": "UNVERIFIED", "reason": "sound file could not be decoded"})
+            continue
+        a = int(round(x.start * sr))
+        lo, hi = max(0, a - search), min(N, a + clips[x.clip_src].size + search)
+        if a >= N or hi <= lo:
+            out.append({**base, "status": "FAIL", "problems": ["starts after the end of the film"]})
+            continue
+        allw = expected_segment(exp, clips, lo, hi, sr)
+        others = expected_segment(exp, clips, lo, hi, sr, skip=x)
+        own = (allw - others)[a - lo:]
+        own = own[: max(0, min(own.size, clips[x.clip_src].size))]
+        y = film.read(lo, hi)
+        y = np.pad(y, (0, max(0, (hi - lo) - y.size)))[: hi - lo]
+        rest = lowpass(y - gain * others, sr, RESID_BAND_HZ)
+        own_f = lowpass(np.pad(own, (a - lo, (hi - lo) - (a - lo) - own.size)), sr, RESID_BAND_HZ)[a - lo:a - lo + own.size]
+        problems = []
+        level = dbfs(gain * own_f)
+        if own_f.size == 0 or level <= AUDIBLE_DBFS:
+            out.append({**base, "status": "UNVERIFIED", "rms_dbfs": level, "reason": f"too quiet to verify ({level} dBFS at the film gain)"})
+            continue
+        ncc, lag = _ncc_window(rest, lo, own_f, a)
+        seg = rest[a + lag - lo:a + lag - lo + own_f.size]
+        lg = float(np.dot(seg, own_f[: seg.size]) / max(float(np.dot(own_f[: seg.size], own_f[: seg.size])), 1e-12)) if seg.size else 0.0
+        rel_db = 20 * math.log10(lg / gain) if lg > 1e-9 and gain > 1e-9 else None
+        if not (ncc >= NCC_MIN):
+            problems.append(f"NCC {ncc:.3f} < {NCC_MIN} (this sound is not in the film at this time)")
+        if abs(lag) / sr > LAG_MAX_S:
+            problems.append(f"offset {lag / sr * 1000:+.1f} ms beyond +-{LAG_MAX_S * 1000:.0f} ms")
+        if rel_db is None or abs(rel_db) > GAIN_TOL_DB:
+            problems.append(f"level {rel_db if rel_db is None else round(rel_db, 1)} dB relative to the declared volume (tolerance +-{GAIN_TOL_DB} dB)")
+        out.append({**base, "status": "FAIL" if problems else "PASS", "ncc": None if math.isnan(ncc) else round(ncc, 5),
+                    "lag_ms": round(lag / sr * 1000, 2), "rms_dbfs": level, "level_db": None if rel_db is None else round(rel_db, 2),
+                    "problems": problems})
     return out
 
 
@@ -395,6 +453,6 @@ def check_dialogue(exp, film_pcm, clips, sr: int = SR) -> tuple[dict, dict]:
     else:
         mix = {"status": "FAIL" if problems else "PASS", "problems": problems, "worst_residual_dbfs": worst[0], "worst_at_s": round(worst[1], 3),
                "worst_margin_db": round(worst[2] - worst[0], 1), "min_dialogue_snr_db": None if min_snr is None else round(min_snr, 1),
-               "windows_over": bad[:10], "dialogue_gain": round(gain, 4), "expected_silence": not exp.lines,
+               "windows_over": bad[:10], "dialogue_gain": round(gain, 4), "expected_silence": not exp.lines and not getattr(exp, "sfx", []),
                "threshold": {"floor_dbfs": RESID_MAX_DBFS, "snr_db": RESID_SNR_DB}, "window_s": RESID_WIN_S, "band_hz": [0, RESID_BAND_HZ]}
     return dialogue, mix
