@@ -381,7 +381,7 @@ def test_stale_cue_file_fails_and_narrator_without_cues_is_na(gen, tmp_path):
 
 # ------------------------------------------------------------------------------------------ visual oracle (synthetic probe)
 def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.0}, face_w=200.0, visible=True, narrator=False,
-                 zoom_fn=lambda t: 1.0, drift_fn=lambda t: 0.0):
+                 zoom_fn=lambda t: 1.0, drift_fn=lambda t: 0.0, limbs_fn=None):
     """One scene, one line by mia (or the narrator) from 0.5 to 2.5 s; synthetic probe + synthetic rendered frames."""
     who = "narrator" if narrator else "mia"
     g = make_gen(tmp_path, [("v", "4.0", [(who, "Hello there, Grandpa.", 0.5, 2.0)], False)])
@@ -398,7 +398,8 @@ def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.
         mouth = [800 + fw * 0.35, 300 + fw * 0.7 + d, fw * 0.3, fw * 0.1]
         samples.append({"t": t, "caption": None, "chars": [{"host": "mia", "visible": visible, "face": face, "mouth": mouth,
                                                              "mouth_origin": [800 + fw * 0.5, 300 + fw * 0.75 + d],
-                                                             "body": [700.0, 250.0, 400.0, 700.0], "mieng": mieng_fn(t), "pose": pose_fn(t)}]})
+                                                             "body": [700.0, 250.0, 400.0, 700.0], "mieng": mieng_fn(t), "pose": pose_fn(t),
+                                                             **({"limbs": limbs_fn(t)} if limbs_fn else {})}]})
     probe = {"sequences": [{"rig": "girl", "host": "mia", "steps": [{"name": "speakCues", "start": 0.5, "sound": name, "duration": 2.5}]}],
              "samples": samples}
     req, index = avvisual.requests_for(exp, {"v": plan}, {"v": probe})
@@ -505,6 +506,81 @@ def test_motion_static_shot_moving_and_frozen(tmp_path):
     assert frozen["status"] == "FAIL", frozen                           # frozen actor, moving camera
     _, static = _visual_case(tmp_path / "c", mieng_fn=lambda t: 0.0, render_fn=lambda t: _frame(0, 0.0), pose_fn=lambda t: {"batR": 1.0})
     assert static["status"] == "NOT_APPLICABLE" and "static" in static["scenes"][0]["reason"], static   # intentional static shot
+
+
+THIN_PIVOT, THIN_LEN = (300, 270), 25          # frame pixels (composition / 3)
+
+
+def _thin_arm_end(deg: float, pan: float = 0.0):
+    a = math.radians(deg)
+    return THIN_PIVOT[0] + pan + THIN_LEN * math.sin(a), THIN_PIVOT[1] + THIN_LEN * math.cos(a)
+
+
+def _thin_frame(deg: float, pan: float = 0.0) -> np.ndarray:
+    """Textured frame with a 2-px arm (25 px long) hanging from a pivot and swung by `deg` (a small character's arm)."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    img = (100 + 40 * np.sin((xx - pan) / 7.0) * np.cos(yy / 9.0)).astype(float)
+    x1, y1 = _thin_arm_end(deg, pan)
+    for i in range(41):
+        x, y = THIN_PIVOT[0] + pan + (x1 - THIN_PIVOT[0] - pan) * i / 40, THIN_PIVOT[1] + (y1 - THIN_PIVOT[1]) * i / 40
+        img[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 1] = 240
+    return img
+
+
+def _thin_limbs(deg: float) -> dict:
+    """The probe's armR box (composition pixels, like getBoundingClientRect) of the arm at `deg`."""
+    x1, y1 = _thin_arm_end(deg)
+    x0, y0 = THIN_PIVOT
+    lx, ly, hx, hy = min(x0, x1) - 1, min(y0, y1) - 1, max(x0, x1) + 1, max(y0, y1) + 1
+    return {"armR": [lx * 3, ly * 3, (hx - lx) * 3, (hy - ly) * 3]}
+
+
+def test_motion_thin_limb_swing_is_measured_on_the_limb(tmp_path, monkeypatch):
+    """A9 / NEW-A8-05: a small character whose only motion is a thin arm swing. On the whole-body box the change is
+    diluted below the thresholds (the A8 false FAIL); measured on the probe's arm box it passes. A frozen film and a
+    frozen film under a camera pan still FAIL with the limb measurement."""
+    swing = lambda t: 28 * math.sin(2 * math.pi * 0.45 * t)
+    pose = lambda t: {"batR": swing(t), "cangR": 0.3 * swing(t)}
+    limbs = lambda t: _thin_limbs(swing(t))
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "body")
+    _, body = _visual_case(tmp_path / "a", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert body["status"] == "FAIL", body                                   # the A8 behaviour (reproduces the false FAIL)
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "limb")
+    _, limb = _visual_case(tmp_path / "b", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert limb["status"] == "PASS", limb
+    pairs = limb["scenes"][0]["characters"][0]["pairs"]
+    assert any(p.get("limbs", {}).get("armR", 0) > p["body"] for p in pairs if "body" in p)
+    _, frozen = _visual_case(tmp_path / "c", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(0.0), pose_fn=pose, limbs_fn=limbs)
+    assert frozen["status"] == "FAIL", frozen
+    _, panned = _visual_case(tmp_path / "d", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(0.0, pan=12 * t), pose_fn=pose, limbs_fn=limbs)
+    assert panned["status"] == "FAIL", panned
+    # a limb whose own channels do not move is not measured on its box (the leg of a waving character, say)
+    assert avvisual.moving_limbs({"pose": {"batR": 0.0, "duiL": 0.0}, "limbs": limbs(0)}, {"pose": {"batR": 5.0, "duiL": 30.0}, "limbs": limbs(5)}) == {}
+
+
+def test_limb_change_uses_the_bodys_subpixel_camera_shift():
+    """A9 calibration finding: on a frozen frame panned by a fractional number of analysis pixels, a small limb crop
+    with sharp edges measured 4-8 grey levels at the best INTEGER shift (frozen_pan rigs passed). The camera shift is
+    now refined to a quarter pixel on the body crop and applied to the limb crop: the frozen limb stays near the body's
+    residual, while a limb that really moves against the still body is still measured."""
+    rng = np.random.default_rng(7)
+    still = np.kron(rng.integers(0, 2, size=(80, 60)) * 160.0 + 40.0, np.ones((4, 4)))     # sharp-edged 320x240 frame
+
+    def pan(img, px):                                   # camera pan by px screen pixels (bilinear, like a resampled crop)
+        return avvisual._frac_shift(np.roll(img, int(px), axis=1), 0, px - int(px))
+
+    a, b = still, pan(still, 9.0)                       # 9 px = 4.5 analysis px at the body's factor 2
+    body_a, body_b = a[40:280, 30:210], b[40:280, 30:210]
+    limb_a, limb_b = a[100:160, 60:100], b[100:160, 60:100]
+    _, shift = avvisual._pair_change(body_a, body_b)
+    f = avvisual.body_factor(body_a.shape[0])
+    assert f == 2 and shift[1] % 1 != 0, shift          # a fractional camera shift was found
+    frozen_limb = avvisual._pair_change(limb_a, limb_b, f, shift)[0]
+    integer_only = avvisual._pair_change(limb_a, limb_b, f, (round(shift[0]), round(shift[1])))[0]
+    assert frozen_limb < 0.5 * integer_only, (frozen_limb, integer_only, shift)     # binary 160-level edges: worst case
+    moved = b.copy()
+    moved[110:150, 70:90] = 255.0                       # the arm moved: new content inside the limb box only
+    assert avvisual._pair_change(limb_a, moved[100:160, 60:100], f, shift)[0] > 5 * frozen_limb
 
 
 # ------------------------------------------------------------------------------------------ report / publication
