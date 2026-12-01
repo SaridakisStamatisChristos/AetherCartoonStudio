@@ -9,6 +9,11 @@ on:
     branches: [main, "campaign-a/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: "A9 release qualification: no caches at all (the Kokoro model is downloaded and hash-checked again)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,6 +100,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache Kokoro model (keyed by pinned SHA-256)
+        if: ${{ !inputs.fresh }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models/kokoro
@@ -168,6 +174,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Cache Kokoro model (keyed by pinned SHA-256)
+        if: ${{ !inputs.fresh }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models/kokoro

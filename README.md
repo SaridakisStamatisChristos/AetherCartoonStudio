@@ -84,7 +84,8 @@ Expectations come from the screenplay, the compiled scenes and the source record
 rendered output: exact frame count and timing · each line's own recording at its time in the film audio
 (cross-correlation) and nothing else in it · SRT text, start and end · mouth cues bound to their line ·
 the rendered mouth following the rig while each visible character speaks · characters moving where the
-scene moves them · the same rig per character in every scene. Details and thresholds:
+scene moves them · each declared sound effect at its action's time · the same rig per character in every
+scene. Details and thresholds:
 [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Tests
@@ -106,7 +107,7 @@ none of their source, and the engine never modifies them. Licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Model weights, virtual environments, caches and
 videos are never committed.
 
-## Status and limits (v0.1)
+## Status and limits
 
 - English speech only (`en-us`, `en-gb`). Other languages need a separately verified model.
 - Lip sync: without extra tools the compiler's spectral cue analysis is used (approximate, not phoneme-exact).
@@ -116,7 +117,12 @@ videos are never committed.
 - Characters are limited to the rigs registered in character-skill-build.
 - The character-skill-build studio UI is Vietnamese. An English studio and GUI are future work;
   v0.1 is the CLI engine.
-- `--offline` blocks npm and proxy-honouring clients and audits compositions for remote assets.
-  Headless Chrome itself ignores proxy variables (see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
+- `--offline` blocks npm and proxy-honouring clients and audits compositions for remote assets. Offline production
+  is **enforced and certified on Linux x86-64 only** (network namespace); on Windows it is not enforced and not
+  certified (see [docs/OFFLINE.md](docs/OFFLINE.md)).
+- Platforms: Windows 10/11 x64 and Linux x86-64 (both in CI). macOS and ARM are unsupported.
+- Films are qualified on fixtures of up to about 1 minute; no claim is made for longer films.
+- Screenplays, libraries and assets are trusted local input (they become a composition the headless browser runs).
+  Security and privacy model: [docs/SECURITY.md](docs/SECURITY.md).
 - Optional future layers: LLM-assisted screenplay drafting, which would emit the same validated JSON.
   The engine itself never needs it.
