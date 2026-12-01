@@ -297,3 +297,22 @@ def test_composition_reuse_requires_every_file_digest(tmp_path, damage):
      "extra": lambda: (comp / "stray.js").write_text("x"),
      "stamp": lambda: (comp / STAMP).write_text("{")}[damage]()
     assert not Producer._composition_valid(comp, KEY)
+
+
+def test_compile_key_depends_on_asset_bytes_and_speech(tmp_path):
+    """A9 mutation finding (operator cache_omit_assets survived the unit suite): the composition key must change when
+    a referenced asset's BYTES change (same name, same field) or a speech WAV changes, and only then."""
+    from aethercartoon.pipeline import compile_key
+
+    scene = {"id": "s1", "background": {"image": "room.png"}}
+    img = tmp_path / "room.png"
+    img.write_bytes(png((200, 10, 10)))
+    snap1 = assets.snapshot(json.loads(json.dumps(scene)), 0, tmp_path, [tmp_path])
+    img.write_bytes(png((10, 200, 10)))
+    snap2 = assets.snapshot(json.loads(json.dumps(scene)), 0, tmp_path, [tmp_path])
+    assert [a.field for a in snap1] == [a.field for a in snap2] and snap1[0].sha256 != snap2[0].sha256
+    speech = [{"sha256": "a" * 64}]
+    k1 = compile_key(scene, snap1, speech, {"csb": "x"}, {"backend": "spectral"})
+    assert k1 == compile_key(scene, snap1, speech, {"csb": "x"}, {"backend": "spectral"})
+    assert k1 != compile_key(scene, snap2, speech, {"csb": "x"}, {"backend": "spectral"})
+    assert k1 != compile_key(scene, snap1, [{"sha256": "b" * 64}], {"csb": "x"}, {"backend": "spectral"})

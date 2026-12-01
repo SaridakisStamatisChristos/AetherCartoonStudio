@@ -626,6 +626,19 @@ def test_truncated_film_fails_frames_and_duration(gen, tmp_path, monkeypatch):
     assert rep["status"] == "FAIL" and rep["checks"]["frames"]["status"] == "FAIL" and rep["checks"]["duration"]["status"] == "FAIL"
 
 
+def test_verify_cli_exit_code_follows_the_report(gen, tmp_path, monkeypatch, capsys):
+    """A9 mutation finding (operator false_success_cli survived the unit suite): `aether verify` must exit non-zero
+    (2) when the film fails, so scripts and batch jobs cannot mistake a failed film for a good one."""
+    from aethercartoon import cli, probe
+    monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
+    d = _mut(gen, tmp_path)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(d / "film.mp4"), "-t", "5.0", "-c", "copy", str(d / "t.mp4")], check=True)
+    (d / "t.mp4").replace(d / "film.mp4")
+    assert cli.main(["verify", str(d)]) == 2
+    out = capsys.readouterr().out
+    assert "FAIL" in out and "frames" in out
+
+
 def test_unreadable_manifest_is_a_clear_error(gen, tmp_path):
     d = _mut(gen, tmp_path)
     (d / "manifest.json").write_text('{"schema": 3, "output": ', encoding="utf-8")
@@ -645,6 +658,23 @@ def test_normalize_keeps_last_frame_of_silent_scene(tmp_path):
     n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert int(n) == 53
+
+
+def test_normalize_keeps_audio_in_sync_with_video(tmp_path):
+    """A9 mutation finding (operator timestamp_audio_shift survived the unit suite): a scene part's audio must stay
+    where it was against its video. A 10 ms click at exactly 1.000 s in the raw render must be at 1.000 s in the part."""
+    raw = tmp_path / "raw.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-f", "lavfi", "-i",
+                    "aevalsrc='if(between(t,1,1.01),0.8*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=3",
+                    "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(raw)], check=True)
+    from aethercartoon.util import ffprobe
+
+    out = tmp_path / "part.mp4"
+    subprocess.run([str(c) for c in pipeline.normalize_cmd(raw, ffprobe(raw), 320, 180, 30, out)], check=True)
+    pcm = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                                       capture_output=True, check=True).stdout, np.int16).astype(float)
+    onset = int(np.argmax(np.abs(pcm) > 0.3 * np.abs(pcm).max())) / 48000
+    assert abs(onset - 1.0) < 0.005, onset
 
 
 @pytest.mark.parametrize("frames,fps", [(276, 30), (53, 24), (864, 30), (1, 30)])
