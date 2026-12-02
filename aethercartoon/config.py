@@ -96,6 +96,14 @@ class Settings:
     offline: bool = False
     lock: dict = field(default_factory=load_lock)
 
+    def __post_init__(self):
+        # A9 / NEW-A9-02: relative roots (e.g. AETHER_BUILD=reports\workuild) are resolved against the working
+        # directory NOW. Child processes run in other directories (the upstream compiler), so a relative path handed
+        # to them pointed nowhere ("scene: no such file"). absolute(), not resolve(): links are kept as configured.
+        for name in ("root", "char_root", "models_dir", "cache_dir", "output_dir", "library_dir", "build_dir"):
+            object.__setattr__(self, name, Path(getattr(self, name)).absolute())
+        object.__setattr__(self, "asset_roots", [Path(r).absolute() for r in self.asset_roots])
+
     @property
     def hyperframes_version(self) -> str:
         return os.environ.get("HYPERFRAMES_VERSION", self.lock["hyperframes_cli"])

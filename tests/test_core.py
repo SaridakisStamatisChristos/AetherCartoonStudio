@@ -126,3 +126,20 @@ def test_voices_are_listed_without_loading_the_model(tmp_path, monkeypatch):
     eng = tts.SpeechEngine(Settings(models_dir=models, cache_dir=tmp_path / "cache"))
     assert eng.voices() == ["af_heart", "bm_george"] and eng._kokoro is None and kokoro_fake.FakeSession.built == 0
 
+
+
+def test_relative_root_settings_are_made_absolute(tmp_path, monkeypatch):
+    """A9 / NEW-A9-02: relative AETHER_BUILD / AETHER_CACHE / AETHER_OUTPUT (bench.py --work, any user setting) made
+    every compile fail: the upstream compiler runs in another working directory and got a relative scene.json path
+    ("scene: no such file: reports\...\scene.json"). Roots are resolved against the working directory at start-up."""
+    from aethercartoon.config import Settings
+
+    monkeypatch.chdir(tmp_path)
+    for k in ("AETHER_BUILD", "AETHER_CACHE", "AETHER_OUTPUT", "AETHER_LIBRARY", "AETHER_MODELS", "AETHER_CHAR_ROOT"):
+        monkeypatch.setenv(k, f"rel/{k.lower()}")
+    monkeypatch.setenv("AETHER_ASSET_ROOTS", "rel/assets")
+    s = Settings()
+    for f in ("build_dir", "cache_dir", "output_dir", "library_dir", "models_dir", "char_root"):
+        p = getattr(s, f)
+        assert p.is_absolute() and p == tmp_path / "rel" / f"aether_{ {'build_dir': 'build', 'cache_dir': 'cache', 'output_dir': 'output', 'library_dir': 'library', 'models_dir': 'models', 'char_root': 'char_root'}[f]}", (f, p)
+    assert s.asset_roots == [tmp_path / "rel" / "assets"]
