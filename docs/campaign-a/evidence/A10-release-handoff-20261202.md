@@ -40,7 +40,7 @@ against the acceptance generation -> 5 differences; the spectral production of p
 | `produce hello --offline`, relative roots | `0592f19` | exit 0, published; **MATCHES** the reference; manifest/verify: no local path |
 | `produce a-day-out --offline`, relative roots | `0592f19` | exit 0, published; **MATCHES** the reference; manifest/verify: no local path |
 | CI push 46849193256 | `3d51e7d` (SEC-2/3/5 code; the later commits add the handoff set and the reference-suite tests) | 6/6 success: hash-checked installs on both OS, unit, real E2E both OS, offline enforced (ubuntu) + monitoring (windows) |
-| CI fresh-provisioning dispatch (no caches) | final head | CI_FRESH |
+| CI fresh-provisioning dispatch 46854200574 (no caches; 0 cache restores) | `11c9c57` (code of this PR; later commits: evidence only) | **6/6 success**: unit 380/11 skips (windows), 375/16 (ubuntu), 0 failed; real E2E 8/8 both OS, 0 skips; offline enforced 1/1 (ubuntu), monitoring 1/1 (windows) |
 
 ## 4. Release recommendation
 

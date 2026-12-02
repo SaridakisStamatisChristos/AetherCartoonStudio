@@ -112,7 +112,7 @@ findings:
     decisions: owner 2026-12-01 - independent reviewer = fresh agent session; Windows offline unsupported for certification; long-form = films <= 1 minute; dependency scans with online advisory lookups
     limitation: n=1; one machine; films <= 1 minute only (no long-film claim); Windows offline not enforced; motion peak no longer separates frozen negatives (mean does); P2 risks SEC-2/3/5 open; six licence questions open; NEW-A8-05 calibration not blind; 1-minute fixture audio_mix margin 2.2 dB (unchanged since A8)
   A10:
-    status: IN PROGRESS (handoff)   # no gate of its own; G1-G9 must hold on the candidate
+    status: HANDOFF READY (PR #10; fresh CI 46854200574 6/6 on 11c9c57)   # no gate of its own; G1-G9 hold on the candidate
     evidence: docs/campaign-a/evidence/A10-release-handoff-20261202.md; docs/RELEASE-NOTES-v0.2.0.md; CHANGELOG.md; docs/SCHEMAS.md; docs/ACE-CONTRACT.md; docs/sbom/; tests/fixtures/reference/SUITE.json; docs/campaign-a/evidence/INDEX.md
     done: SEC-2 hash-pinned Python deps (--require-hashes everywhere), SEC-3 portable manifest/verify, SEC-5 pytest 9.0.3; local productions at 0592f19 (1-min fixture cold+warm, hello, a-day-out) verified and MATCH the reference suite
     owner_pending: release decision (version bump 0.2.0 + tag); six licence questions (THIRD_PARTY_NOTICES.md) - owner asked to be asked at the end of A10
