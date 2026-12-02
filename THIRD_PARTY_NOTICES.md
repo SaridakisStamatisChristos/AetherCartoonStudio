@@ -55,5 +55,11 @@ offline installer that ships the tools, a container image, or a GUI product:
    character-skill-build (MIT) and Kokoro speech (Apache-2.0 weights); no GPL code is embedded in a film.
    Music, fonts or images a user adds need their own licences.
 
+**Owner decision (2026-12-02, end of A10).** AetherCartoonStudio is for the owner's **personal use only and will not
+be distributed**. Questions 1, 2, 4 and 5 therefore do not apply (they concern bundled distribution) and are closed
+as not applicable. Question 3 (GSAP): personal production of films is not a product that competes with Webflow's
+visual animation tools; review again only if a GUI or tool is ever distributed to others. Question 6: the owner
+accepts the stated composition of rendered films. Any future plan to distribute reopens questions 1-5.
+
 **Fonts, music and assets.** The example screenplays use only the rigs, props and backgrounds shipped
 with character-skill-build. Any music or images you add need their own suitable license.

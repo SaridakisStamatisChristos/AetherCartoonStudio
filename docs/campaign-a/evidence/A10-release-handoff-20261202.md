@@ -54,3 +54,10 @@ negatives (the mean does), GSAP terms for any future authoring GUI.
 
 Release steps on approval (not done): bump `0.1.0` -> `0.2.0` (`pyproject.toml`, `aethercartoon/__init__.py`; this
 changes the compile cache key, so caches rebuild once), regenerate the SBOM, tag `v0.2.0` on the merge commit.
+
+## 5. Owner decisions at the end of A10 (2026-12-02)
+
+- Licence questions: **personal use only, no distribution**. Questions 1, 2, 4 and 5 (bundled distribution) are not
+  applicable. Question 6 (rendered films) is accepted. Question 3 (GSAP): personal film production is not a product
+  competing with Webflow's visual animation tools. Recorded in THIRD_PARTY_NOTICES.md; distributing would reopen them.
+- Release decision (merge PR #10, bump 0.2.0, tag): pending.

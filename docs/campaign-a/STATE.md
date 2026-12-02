@@ -115,7 +115,8 @@ findings:
     status: HANDOFF READY (PR #10; fresh CI 46854200574 6/6 on 11c9c57)   # no gate of its own; G1-G9 hold on the candidate
     evidence: docs/campaign-a/evidence/A10-release-handoff-20261202.md; docs/RELEASE-NOTES-v0.2.0.md; CHANGELOG.md; docs/SCHEMAS.md; docs/ACE-CONTRACT.md; docs/sbom/; tests/fixtures/reference/SUITE.json; docs/campaign-a/evidence/INDEX.md
     done: SEC-2 hash-pinned Python deps (--require-hashes everywhere), SEC-3 portable manifest/verify, SEC-5 pytest 9.0.3; local productions at 0592f19 (1-min fixture cold+warm, hello, a-day-out) verified and MATCH the reference suite
-    owner_pending: release decision (version bump 0.2.0 + tag); six licence questions (THIRD_PARTY_NOTICES.md) - owner asked to be asked at the end of A10
+    owner_decided: 2026-12-02 licence questions closed - personal use only, no distribution (THIRD_PARTY_NOTICES.md); GSAP: no competing product
+    owner_pending: release decision (merge PR #10, bump 0.2.0, tag v0.2.0)
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}

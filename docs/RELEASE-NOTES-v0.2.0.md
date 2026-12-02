@@ -2,8 +2,8 @@
 
 **Status: candidate, not released.** Campaign A qualified this candidate (gates G1-G9, evidence index
 [campaign-a/evidence/INDEX.md](campaign-a/evidence/INDEX.md)). Tagging, the version bump (`0.1.0` -> `0.2.0` in
-`pyproject.toml` and `aethercartoon/__init__.py`) and any distribution need the owner's decision. The licence questions
-in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) are open and must be answered before any bundled distribution.
+`pyproject.toml` and `aethercartoon/__init__.py`) and any distribution need the owner's decision. Licence questions: closed by the owner (2026-12-02): personal use only, no distribution
+([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)); distributing would reopen them.
 
 ## What it is
 
@@ -82,7 +82,7 @@ UNVERIFIED.
   legibility is not measured; Windows offline production is not enforced.
 - Screenplays and assets are trusted local input ([SECURITY.md](SECURITY.md)); `logs/` may contain local paths.
 - English speech only (`en-us`, `en-gb`); characters limited to the rigs of the pinned character-skill-build.
-- Open owner decisions: six licence questions (THIRD_PARTY_NOTICES.md) before any bundled distribution.
+- Personal use only (owner decision): not qualified or licensed for distribution; see THIRD_PARTY_NOTICES.md.
 
 ## Dependencies
 

@@ -34,7 +34,7 @@ Details: [docs/RELEASE-NOTES-v0.2.0.md](docs/RELEASE-NOTES-v0.2.0.md); evidence 
 
 ### Known limits
 See the release notes: films qualified up to about 1 minute; Windows offline production not enforced; one machine,
-n=1 measurements; open licence questions before any bundled distribution.
+n=1 measurements; personal use only (owner decision: no distribution; licence questions closed).
 
 ## v0.1.0 — 2026-11-29
 
