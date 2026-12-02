@@ -23,7 +23,7 @@ RUNTIME = ["attrs==26.1.0", "cffi==2.1.1", "cloudpickle==3.1.3", "dlinfo==2.0.0"
 # pytest 9.0.3: PYSEC-2026-1845 / CVE-2025-71176 fixed (A9 scan); its dependencies pinned to the reviewed versions.
 DEV = ["pytest==9.0.3", "iniconfig==2.3.1", "pluggy==1.7.0", "pygments==2.21.0", "colorama==0.4.6", "packaging==26.4", "psutil==7.2.2"]
 # CI unit job: dependency-light (no models, no renderer), the same versions as above.
-UNIT = ["numpy==2.4.6", "soundfile==0.14.0", "cffi==2.1.1", "pycparser==3.12"] + DEV
+UNIT = ["numpy==2.4.6", "soundfile==0.14.0", "cffi==2.1.1", "pycparser==3.12", "typing_extensions==4.16.0"] + DEV
 
 FILES = {
     "requirements.txt": ("Pinned runtime dependencies (Python 3.11; Windows x64 and Linux x86-64), hash-checked.", RUNTIME),
