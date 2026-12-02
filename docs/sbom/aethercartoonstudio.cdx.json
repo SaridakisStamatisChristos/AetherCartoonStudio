@@ -1,14 +1,14 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:e71ac30f-c79d-3274-f7ec-3dd9549524a9",
+ "serialNumber": "urn:uuid:d3526d61-f738-8d3d-3a99-700237e0740d",
  "version": 1,
  "metadata": {
   "component": {
    "type": "application",
    "bom-ref": "aethercartoonstudio",
    "name": "AetherCartoonStudio",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "licenses": [
     {
      "license": {

@@ -1,9 +1,9 @@
-# AetherCartoonStudio v0.2.0 — release candidate notes
+# AetherCartoonStudio v0.2.0 — release notes
 
-**Status: candidate, not released.** Campaign A qualified this candidate (gates G1-G9, evidence index
-[campaign-a/evidence/INDEX.md](campaign-a/evidence/INDEX.md)). Tagging, the version bump (`0.1.0` -> `0.2.0` in
-`pyproject.toml` and `aethercartoon/__init__.py`) and any distribution need the owner's decision. Licence questions: closed by the owner (2026-12-02): personal use only, no distribution
-([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)); distributing would reopen them.
+**Status: v0.2.0 (2026-12-02), not tagged, personal use only.** Campaign A qualified this version (gates G1-G9,
+evidence index [campaign-a/evidence/INDEX.md](campaign-a/evidence/INDEX.md)); the owner approved merging and the version
+bump. Licence questions are closed for personal use (no distribution; [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md));
+distributing it would reopen them.
 
 ## What it is
 
@@ -69,7 +69,8 @@ both are portable (no local paths).
 
 ## Rollback
 
-`main` history: v0.1 is `6175e18`; each milestone is one merge commit (A1-A9: PRs #1-#9; A10: its PR). Revert merge
+`main` history: v0.1 is `6175e18`; each milestone is one merge commit (A1-A10: PRs #1-#10; A10 merge `e4e8751`); the
+version bump is its own PR. Revert merge
 commits newest first (`git revert -m 1 <merge>`). Caches are content-addressed and versioned per stage, so going back
 does not reuse incompatible entries. Published generations stay valid files; an older engine may report them
 UNVERIFIED.

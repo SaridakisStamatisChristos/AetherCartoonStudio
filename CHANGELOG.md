@@ -1,8 +1,9 @@
 # Changelog
 
-## v0.2.0 — release candidate (Campaign A, not yet released)
+## v0.2.0 — 2026-12-02
 
-The release, version bump and tag happen only on the owner's decision. Until then the package reports `0.1.0`.
+Version bumped on the owner's decision (2026-12-02) after Campaign A (A1-A10 merged). Not tagged. Personal use only;
+the application is not distributed.
 Details: [docs/RELEASE-NOTES-v0.2.0.md](docs/RELEASE-NOTES-v0.2.0.md); evidence per milestone:
 [docs/campaign-a/evidence/INDEX.md](docs/campaign-a/evidence/INDEX.md).
 
