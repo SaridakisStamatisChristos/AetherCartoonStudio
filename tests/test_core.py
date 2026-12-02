@@ -129,7 +129,7 @@ def test_voices_are_listed_without_loading_the_model(tmp_path, monkeypatch):
 
 
 def test_relative_root_settings_are_made_absolute(tmp_path, monkeypatch):
-    """A9 / NEW-A9-02: relative AETHER_BUILD / AETHER_CACHE / AETHER_OUTPUT (bench.py --work, any user setting) made
+    r"""A9 / NEW-A9-02: relative AETHER_BUILD / AETHER_CACHE / AETHER_OUTPUT (bench.py --work, any user setting) made
     every compile fail: the upstream compiler runs in another working directory and got a relative scene.json path
     ("scene: no such file: reports\...\scene.json"). Roots are resolved against the working directory at start-up."""
     from aethercartoon.config import Settings

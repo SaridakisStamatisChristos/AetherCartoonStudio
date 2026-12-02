@@ -63,4 +63,6 @@ under ffmpeg's name (reproduced with the A6 logic on synthetic snapshots: `docs/
 The monitor now attributes a socket only to a LIVE member of the job's tree in that sample, identified by PID +
 creation time, and only if that identity still holds after the socket query (`scripts/offline_attrib.ps1`,
 `tests/test_offline_attrib.py`, with a positive control: a live child's external connection is still reported). This
-removes a false alarm. It does not turn monitoring into enforcement: sampling can still miss short-lived sockets.
+removes a false alarm. It does not turn monitoring into enforcement: sampling can still miss short-lived sockets,
+and (A9 review) a socket whose process exits between the socket query and the identity re-check is now dropped
+instead of reported; the A6 monitor would have reported it (under a possibly reused name).

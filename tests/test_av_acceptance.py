@@ -583,6 +583,16 @@ def test_limb_change_uses_the_bodys_subpixel_camera_shift():
     assert avvisual._pair_change(limb_a, moved[100:160, 60:100], f, shift)[0] > 5 * frozen_limb
 
 
+def test_unmeasurable_limb_crop_never_counts_as_motion():
+    """A9 independent review (P1, fail-open): a limb crop narrower than the body's camera shift has no overlap at that
+    shift; the measurement returned inf and max(body, inf) made a frozen film PASS. A limb crop too small for the
+    body's downscale crashed (P2). Both are "not measured" now: the pair keeps the body value."""
+    a = np.random.default_rng(3).uniform(0, 255, size=(40, 12))
+    assert math.isnan(avvisual._pair_change(a, a, 2, (0.0, 4.0))[0])           # identical crops, shift beyond the crop
+    assert math.isnan(avvisual._pair_change(a[:1, :5], a[:1, :5], 2, (0.0, 0.0))[0])   # smaller than the factor
+    assert avvisual._pair_change(a, a, 2, (0.0, 0.0))[0] == 0.0                 # measurable: unchanged behaviour
+
+
 # ------------------------------------------------------------------------------------------ report / publication
 def test_report_is_unverified_without_probe_and_never_published(gen, monkeypatch):
     from aethercartoon import probe

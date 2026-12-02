@@ -346,8 +346,13 @@ def _pair_change(ia: np.ndarray, ib: np.ndarray, factor: int | None = None, shif
         da, db = _blur(_area(ia[:h, :w], ANALYSIS_H)), _blur(_area(ib[:h, :w], ANALYSIS_H))
         value, (dy, dx) = aligned_mad_at(da, db)
         return value, _refine(da, db, dy, dx)
+    # A9 review (P1 fail-open, P2 crash): a limb crop smaller than the downscale, or with no overlap at the body's
+    # shift, cannot be measured. NaN = "not measured"; the caller then keeps the body value (never inf -> PASS).
+    if h // max(1, int(factor)) < 3 or w // max(1, int(factor)) < 3:
+        return math.nan, shift
     da, db = _blur(_area_by(ia[:h, :w], factor)), _blur(_area_by(ib[:h, :w], factor))
-    return _mad_subpixel(da, db, shift), shift
+    v = _mad_subpixel(da, db, shift)
+    return (v if math.isfinite(v) else math.nan), shift
 
 
 SUBPIXEL_STEPS = (-0.5, -0.25, 0.0, 0.25, 0.5)
@@ -624,7 +629,9 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                 for limb in LIMB_CHANNELS:
                     ka, kb = (("limb", sc.id, (host, a, b, limb), sc.offset_frames + k) for k in (a, b))
                     if ka in index and kb in index:
-                        limbs[limb] = round(_pair_change(crops[ka[3]][index[ka]], crops[kb[3]][index[kb]], bf, bshift)[0], 3)
+                        v = _pair_change(crops[ka[3]][index[ka]], crops[kb[3]][index[kb]], bf, bshift)[0]
+                        if math.isfinite(v):                    # unmeasurable limb crop: the body value stands
+                            limbs[limb] = round(v, 3)
                 rendered = max([body, *limbs.values()])
                 pairs.append({"t": [round(a / exp.fps, 2), round(b / exp.fps, 2)], "dom": round(dom, 3), "rendered": round(rendered, 3),
                               **({"body": round(body, 3), "limbs": limbs} if limbs else {})})
