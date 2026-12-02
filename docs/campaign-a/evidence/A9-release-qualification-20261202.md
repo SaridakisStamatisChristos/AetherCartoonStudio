@@ -139,7 +139,7 @@ films: the 7 A5 films (A8 renders) + the 1-minute A8 SFX fixture (`reports/a7/wo
 
 ## 6. Candidate freeze and gate runs
 
-**Candidate code: `e61cb28`.** Later commits on the branch change only documentation and STATE. Dependency set
+**Section 6 describes the first candidate `e61cb28`; the final candidate is `9b38e9b` (section 6b).** Later commits on the branch change only documentation and STATE. Dependency set
 (unchanged throughout A9): `aether.lock.json` sha256 `b96b762f2f24…`, `requirements.txt` `c29f9aff1a40…`,
 `requirements-dev.txt` `dbc5bec52d1d…`, `packaging/hyperframes/package-lock.json` `44d153b0f481…`;
 character-skill-build `59e01db` and HyperFrames source `da8c087` (clean, unmodified); `aether doctor` strict PASS
@@ -162,7 +162,7 @@ the change only normalizes configured paths, and the same E2E tests ran in CI on
 | Local real E2E + offline monitoring (`AETHER_INTEGRATION=1 AETHER_REQUIRE_E2E=1`) | `3c73f54` | 9 passed, 1 skipped (Linux network-namespace test, platform boundary), 23 min 44 s |
 | CI push run 46777908129 | `e61cb28` | 6/6 jobs success |
 | CI fresh-provisioning dispatch (`fresh=true`: no caches; the Kokoro model downloaded and SHA-256 verified on every job, the cache step skipped) | `3c73f54` | run 46770771692: 6/6; unit 373/11 skips (windows), 368/16 (ubuntu), 0 failed; real E2E 8/8 both OS, 0 skips; offline enforced 1/1 (ubuntu), monitoring 1/1 (windows) |
-| CI fresh-provisioning dispatch | `e61cb28` | FRESH_E61 |
+| CI fresh-provisioning dispatch | `e61cb28` / `2c06f45` | 46825026649 cancelled by a docs-only push to the same ref (author error: CI concurrency cancels in-progress runs per ref); 46826581263 cancelled on purpose once the review fix superseded the candidate. Neither counts |
 | Targeted mutation, full unit suite (385 tests) | `e61cb28` | **16 detected, 0 survived, 0 invalid, 0 timeout**; null control passes |
 | 1-minute A8 fixture, offline, `bench.py produce ... --repeats 1 --keep` | `e61cb28` | cold exit 0 **PASS** (every check incl. sfx and motion), 393.6 s wall, 1289 s tree CPU, 2948 MB peak tree RSS, 3.0 GB free RAM at start; warm exit 0 **PASS**, 27.7 s; films byte-identical (`5bb045252049…`) and identical to the A8 run of the same fixture |
 | A4 negative controls (166) | `369d2d3` (oracle code unchanged since) | 164/166 fail every intended check, 2 N/A (section 4) |
@@ -173,6 +173,55 @@ No hidden skips: every skip above is a documented platform/integration gate, and
 offline jobs (`check_junit --no-skips`).
 
 
+### 6b. Final candidate `9b38e9b` (after the independent review fix, section 7)
+
+The only code change after `e61cb28`: `aethercartoon/avvisual.py` (an unmeasurable limb crop returns NaN and the pair
+keeps the body value) plus its regression test. Re-run after it:
+
+| Gate run | Revision | Result |
+|---|---|---|
+| Local unit suite (Windows) | `9b38e9b` | 375 passed, 11 skipped (documented gates), 0 failed |
+| **CI fresh-provisioning dispatch 46827418622** (no caches; 0 cache restores in every job log) | `9b38e9b` | **6/6 success**: unit 375/11 skips (windows), 370/16 (ubuntu), 0 failed; real E2E cold+warm 8/8 on both OS, 0 skips; offline isolation enforced 1/1 (ubuntu); monitoring 1/1 (windows) |
+| CI push run 46827407735 | `9b38e9b` | cancelled by the dispatch run on the same ref (same jobs; the dispatch run is a superset: no caches) |
+| Motion calibration (`A9-motion-limb.py`, 34 films) | `9b38e9b` | positives 103/103 PASS, negatives 66/66 FAIL, flips only the 3 sam false FAILs. Three characters' limb statistics changed vs `e61cb28` (a-day-out `cafe` mia, where limb crops are a few analysis pixels): positives' means 32.3 -> 30.9 and 33.0 -> 31.5 (PASS), the frozen_pan negative's rho 0.043 -> 0.027 (FAIL). Verdicts identical |
+| Targeted mutation, full unit suite (386 tests) | `9b38e9b` | **16 detected, 0 survived, 0 invalid, 0 timeout**; null control passes |
+| 1-minute A8 fixture, offline, cold + warm | `9b38e9b` | cold exit 0 **PASS** (every check), 397.4 s wall, 1309 s tree CPU, 2907 MB peak, 1.4 GB free RAM at start; warm exit 0 **PASS**, 44.2 s; film `5bb045252049…` (identical to A8 and to `e61cb28`); audio_mix worst margin 2.2 dB |
+
+Not re-run at `9b38e9b`, with justification: the A4 negative controls (`369d2d3`; the fix only removes non-finite limb
+values; the motion-relevant controls, all 16 frozen/frozen_pan, were re-run in the calibration row above) and the local
+23-minute E2E (`3c73f54`; the same E2E tests passed in CI at `9b38e9b` on both OS).
+
 ## 7. Independent review
 
-PENDING.
+Reviewer: a fresh agent session with no shared context, read-only (owner decision), 2026-12-02. It checked the A9 diff,
+the raw local reports, `gh` CI data and SECURITY.md against the code, and ran the unit suite once (374 passed, 11
+skipped). **Verdict on `e61cb28`: PASS WITH FINDINGS.** Confirmed: compile_key hashes the same inputs as `c86acfa`;
+thresholds byte-identical to `c86acfa`; 66/66 frozen negatives fail and 103/103 positives pass in the calibration;
+A4 controls 164/166 with the 2 exceptions as described; the mutation patches reach every call site (16/16 detected);
+the regression tests are not tautologies; the CI claims match the run data; the fresh input does not disable the cache
+on push runs; there are no hidden skips, no weakened assertions, no `continue-on-error`, and no fork changes.
+UNVERIFIED by the reviewer: the absolute-path privacy note. The author checked it (section 5), but nobody independent did.
+
+Findings and resolution:
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| **P1** | Limb crop with no overlap at the body's camera shift -> `inf` -> `max(body, inf)` -> a frozen film could PASS motion (fail-open; reproduced by the reviewer with `_pair_change(a[:, :12], a[:, :12], 2, (0, 4))`). Not hit by the calibration set | **Repaired in `9b38e9b`**: NaN = not measured, pair keeps the body value; regression `test_unmeasurable_limb_crop_never_counts_as_motion` (failed with inf before the fix) |
+| P2 | Limb crop smaller than the body's downscale -> empty array -> verify crash | Repaired in `9b38e9b` (same test) |
+| P2 | Windows monitor drops a socket whose process exits between the socket query and the identity re-check (the A6 monitor would have reported it) | Documented in docs/OFFLINE.md (monitoring stays unsupported for certification) |
+| P2 | Invalid escape in a test docstring (CI warning) | Repaired in `9b38e9b` |
+| - | Peak separation lost with limb crops (negatives up to 3.735 > 2.1): negatives rejected mainly by the mean | Already disclosed (section 2); thresholds unchanged |
+
+Re-check of `9b38e9b` by the same reviewer: **PASS.** The P1/P2 fixes are correct and complete. No other path lets an
+inf/NaN value become a PASS: the body value is finite for any crop `_clip_box` allows, and NaN no longer reaches
+`rendered`, the mean, rho or `round()`. The new test reproduces the reviewer's case. The section 6b claims match CI
+run 46827418622 (6/6, counts as stated, no cache restores; the `fresh` input itself is not visible through the API),
+the calibration, mutation and benchmark files (benchmark metadata: git `9b38e9b`, not dirty). Section 7 is accurate.
+Remaining P3 notes (not blocking): no test exercises the `isfinite` filter inside `check_motion`; thin-body edge cases
+from A4 (a "mean of empty slice" warning, a possible crash for a body crop narrower than its downscale) never
+produce a PASS.
+
+**Scope note (raised by the reviewer):** the "1-minute" A8 fixture film is **66.1 s** and a-day-out is 70 s. Both
+were accepted by the owner as the 1-minute calibration films in A8. "Films of 1 minute or less" in this report means
+these fixtures, roughly 1 minute and at most 70 s. No claim is made beyond that.
+
