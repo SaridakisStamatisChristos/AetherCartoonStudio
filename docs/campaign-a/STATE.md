@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a9-release-qualification   # from main c86acfa (A8 merge, owner-approved 2026-12-01); handoff only, no A9 work yet
-head: (A9 branch head; reconcile with git on resume)
+branch: campaign-a/a9-release-qualification   # from main c86acfa (A8 merge, owner-approved 2026-12-01)
+head: (A9 branch head; candidate code e61cb28; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A8   # PRs #1-#8 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123, abe3124 are ancestors of main); A8 merge commit c86acfa
-active_milestone: A9   # not started; see "A9 starting brief"
+active_milestone: A9   # implementation and gate runs complete; awaiting independent review result + owner decision
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -103,6 +103,14 @@ findings:
     evidence: docs/campaign-a/evidence/A8-long-form-20261201.md; docs/campaign-a/evidence/A8-lipsync-20261201.md
     environment: local Windows 11, Ryzen 9 7845HX, 15.2 GB (1.4-3.5 GB free during runs); unit 363 passed / 10 skipped locally
     limitation: NEW-A8-05 open (motion false failure after an edit; fails safe); n=1; one machine; 2-minute fixture not re-run after the A8 oracle changes (owner 1-minute rule)
+  G9:
+    status: CANDIDATE GREEN, independent review pending   # see evidence section 7 for the reviewer's verdict
+    tested_revision: e61cb28   # candidate code; later commits are docs/STATE only
+    ci: push 46777908129 6/6 on e61cb28; fresh-provisioning dispatch (no caches) on e61cb28: see evidence section 6; earlier 3c73f54 fresh 46770771692 6/6 (unit 373/11 win, 368/16 ubuntu; E2E 8/8 both OS 0 skips; offline 1/1 + 1/1)
+    local: unit 374/11 skips (e61cb28); real E2E + offline monitoring 9 passed / 1 skipped (Linux-only) at 3c73f54 (23 min); 1-minute A8 fixture cold+warm PASS at e61cb28 (film identical to A8: 5bb045252049); mutation 16/16 detected (section 3/6); A4 negatives 164/166 (2 N/A) at 369d2d3
+    evidence: docs/campaign-a/evidence/A9-release-qualification-20261202.md; docs/SECURITY.md
+    decisions: owner 2026-12-01 - independent reviewer = fresh agent session; Windows offline unsupported for certification; long-form = films <= 1 minute; dependency scans with online advisory lookups
+    limitation: n=1; one machine; films <= 1 minute only (no long-film claim); Windows offline not enforced; P2 risks SEC-2/3/5 open; six licence questions open; NEW-A8-05 calibration not blind
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
@@ -114,12 +122,15 @@ findings:
   NEW-A8-02: {state: implemented+verified (820a487, b3b231f), note: "scene sounds supported: validation, content-hashed assets, required check sfx (binding + schedule vs probe action steps + per-sound audio), mix model incl. sounds; 1-min A8 fixture PASS; 8/8 SFX negatives caught", regression: tests/test_sfx.py, tests/a4_mutants.py SFX_MUTANTS}
   NEW-A8-03: {state: reproduced+repaired (820a487), note: "mouth closed references from the lowest quarter could be half-open (edited lines with a pause, r 0.758); now also within 0.1 of the line's minimum: positives 204 -> 211/211, min r 0.953", regression: test_closed_references_are_near_the_lines_minimum_opening}
   NEW-A8-04: {state: reproduced+repaired (820a487), note: "continuity reported an idle cast member (no action steps) missing; probe rig registry", regression: tests/test_continuity_registry.py}
-  NEW-A8-05: {state: open, fails safe, scheduled for A9 by the owner (2026-12-01), note: "motion false FAIL for a thin arm gesture of a small character after an edit (frames show the motion); 2 repairs measured and rejected (camera-cut pair exclusion: breaks 2 positives; top-5% statistic: 19/66 frozen negatives pass); principled fix = limb-level measurement"}
+  NEW-A8-05: {state: reproduced+repaired (d1a4e11), note: "limb-level motion: probe limb boxes; limb crop at the body's downscale and the body's quarter-pixel camera shift; calibration 103/103 positives PASS (body-only 100/103), 66/66 frozen negatives FAIL; 3 intermediate versions rejected (frozen_pan passed)", regression: test_motion_thin_limb_swing_is_measured_on_the_limb, test_limb_change_uses_the_bodys_subpixel_camera_shift}
+  NEW-A9-01: {state: reproduced(synthetic)+repaired (621cd06), note: "main CI c86acfa Windows offline monitor: ffmpeg[4084] -> 34.54.185.247:443 = PID reuse misattribution in the A6 monitor; live-tree attribution by PID + creation time", regression: tests/test_offline_attrib.py, evidence/A9-repro-offline-attrib.ps1}
+  NEW-A9-02: {state: reproduced+repaired (e61cb28), note: "relative AETHER_BUILD/CACHE/OUTPUT made every compile fail (scene.py got a relative scene.json path); Settings makes roots absolute", regression: test_relative_root_settings_are_made_absolute}
+  NEW-A9-03: {state: repaired (369d2d3), note: "3 mutants survived the unit suite (cache_omit_assets, false_success_cli, timestamp_audio_shift); regression tests added, 16/16 detected"}
   NEW-A8-06: {state: fixture defect repaired (820a487), note: "full-scale clipped whoosh was limited again in the render chain -> audio_mix (correct verdict); fixture sounds now -6 dBFS peak; docs: keep sounds <= -6 dBFS"}
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "START A9. (1) Confirm main CI on the A8 merge commit c86acfa is green (it was in progress at handoff); if red, fix it first. (2) Work on branch campaign-a/a9-release-qualification (already created from c86acfa). (3) First item: NEW-A8-05 (owner decision 2026-12-01: fix it in A9), see the A9 starting brief. (4) Then G9 per docs/CAMPAIGN-A.md section A9. Owner rules: test films <= 1 minute for renders AND re-verification; one run per measurement (n=1); lip-sync first; ask at milestone end; merge only on the word merge."
+next_action: "A9 implementation and gate runs complete on candidate e61cb28. Read evidence/A9-release-qualification-20261202.md sections 6-7 (fresh CI result, independent review verdict). If the review found a defect: fix, re-run affected evidence. Otherwise open the A9 PR (base main) and ask the owner for the merge decision; merge only on the word merge. Next milestone A10 (candidate handoff/release decision) needs owner approval."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A8 are merge commits on main; revert merge commits individually (#8 c86acfa ... #1) if needed. No user files or forks modified."
 ```

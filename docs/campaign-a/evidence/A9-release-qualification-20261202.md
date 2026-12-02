@@ -109,7 +109,14 @@ needed a small refactor (`pipeline.compile_key`, same inputs, same hash). Final 
 
 ## 4. A4 negative controls at the A9 oracle
 
-PENDING (`A4-calibrate.py reports/a9/negs`, the 8 A8 calibration films).
+`docs/campaign-a/evidence/A4-calibrate.py reports/a9/negs <8 films>` at code `369d2d3` (the A9 oracle), exit 0,
+films: the 7 A5 films (A8 renders) + the 1-minute A8 SFX fixture (`reports/a7/work/a8-sfx-1min/.../ef3e01`).
+
+- **Negatives: 166, of which 164 fail every intended check**; the other 2 are the backend-relabel mutants of the
+  dialogue-free film (no cue files, nothing to mislabel: not applicable, as in A5-A8). Identical to A8 (`b3b231f`).
+- All 16 `frozen` / `frozen_pan` controls fail `motion` (and `mouth` on films with dialogue) with the limb measurement.
+- Positives: all PASS except phonemes-sp (`cues` only: the spectral "Yes!" line, NEW-A5-04, a true cue failure kept in
+  the fixture).
 
 ## 5. Threat model, dependency and licence scans, compatibility
 
@@ -125,13 +132,46 @@ PENDING (`A4-calibrate.py reports/a9/negs`, the 8 A8 calibration films).
   UNKNOWN entries resolved from that field by hand: all permissive).
 - Compatibility: all 8 tracked screenplays parse; the v0.1 (`6175e18`) `hello` and `a-day-out` screenplays and
   library are byte-identical today and parse. Manifest schema 4 unchanged since A5; A8 added fields only. v0.1-A3
-  manifests (schema < 3) verify as UNVERIFIED (never PASS; test_legacy_manifest_is_not_verifiable). A7-era
-  generation re-verification: PENDING. README: verification paragraph now names the sfx check; limits updated
+  manifests (schema < 3) verify as UNVERIFIED (never PASS; test_legacy_manifest_is_not_verifiable). An A7-era
+  generation (`reports/a7/work/smoke-hello/.../4c82f1`, produced 2026-11-30, schema 4 without the A8 fields)
+  re-verifies **PASS** with the A9 verifier (every check; `sfx` NOT_APPLICABLE). README: verification paragraph now names the sfx check; limits updated
   (offline platform boundary, platforms, 1-minute qualification, trusted input, SECURITY.md).
 
 ## 6. Candidate freeze and gate runs
 
-PENDING.
+**Candidate code: `e61cb28`.** Later commits on the branch change only documentation and STATE. Dependency set
+(unchanged throughout A9): `aether.lock.json` sha256 `b96b762f2f24…`, `requirements.txt` `c29f9aff1a40…`,
+`requirements-dev.txt` `dbc5bec52d1d…`, `packaging/hyperframes/package-lock.json` `44d153b0f481…`;
+character-skill-build `59e01db` and HyperFrames source `da8c087` (clean, unmodified); `aether doctor` strict PASS
+(snapshot `reports/a9/doctor-3c73f54.json`: FFmpeg 9.1, HyperFrames 0.9.52 tree re-hashed, chrome-headless-shell
+152.0.7977.30, Rhubarb 1.14.0, Kokoro model and voices sha256).
+
+**NEW-A9-02, found by the gate runs.** The first 1-minute benchmark at `3c73f54` failed at the first compile
+(`scene: no such file: reports9\work\...\scene.json`). `bench.py --work` was relative, so the engine's
+`AETHER_BUILD` / `AETHER_CACHE` / `AETHER_OUTPUT` roots were relative, and the upstream compiler, running in another
+working directory, got a relative path. Reproduced independently of the harness:
+`produce examples/films/hello.screenplay.json --dry-run --offline` with relative roots -> exit 1. Repaired in
+`e61cb28` (Settings makes every root absolute; regression `test_relative_root_settings_are_made_absolute`); the same
+command then exits 0. This is the only code change after the `3c73f54` gate runs. Rerun after it: unit suite, both CI
+runs, the mutation run, the 1-minute fixture. The 23-minute local E2E run (`3c73f54`) was not repeated. Justification:
+the change only normalizes configured paths, and the same E2E tests ran in CI on `e61cb28` on both OS.
+
+| Gate run | Revision | Result |
+|---|---|---|
+| Local unit suite (Windows) | `e61cb28` | 374 passed, 11 skipped (8 real E2E + 1 offline monitoring gated by AETHER_INTEGRATION, 1 Linux-only namespace test, 1 POSIX installer test), 0 failed |
+| Local real E2E + offline monitoring (`AETHER_INTEGRATION=1 AETHER_REQUIRE_E2E=1`) | `3c73f54` | 9 passed, 1 skipped (Linux network-namespace test, platform boundary), 23 min 44 s |
+| CI push run 46777908129 | `e61cb28` | 6/6 jobs success |
+| CI fresh-provisioning dispatch (`fresh=true`: no caches; the Kokoro model downloaded and SHA-256 verified on every job, the cache step skipped) | `3c73f54` | run 46770771692: 6/6; unit 373/11 skips (windows), 368/16 (ubuntu), 0 failed; real E2E 8/8 both OS, 0 skips; offline enforced 1/1 (ubuntu), monitoring 1/1 (windows) |
+| CI fresh-provisioning dispatch | `e61cb28` | FRESH_E61 |
+| Targeted mutation, full unit suite (385 tests) | `e61cb28` | **16 detected, 0 survived, 0 invalid, 0 timeout**; null control passes |
+| 1-minute A8 fixture, offline, `bench.py produce ... --repeats 1 --keep` | `e61cb28` | cold exit 0 **PASS** (every check incl. sfx and motion), 393.6 s wall, 1289 s tree CPU, 2948 MB peak tree RSS, 3.0 GB free RAM at start; warm exit 0 **PASS**, 27.7 s; films byte-identical (`5bb045252049…`) and identical to the A8 run of the same fixture |
+| A4 negative controls (166) | `369d2d3` (oracle code unchanged since) | 164/166 fail every intended check, 2 N/A (section 4) |
+
+Observations: the 1-minute fixture's audio_mix worst margin is 2.2 dB (PASS). The film is byte-identical to A8's, so
+this margin is a property of the SFX fixture, not an A9 change; it is thin and is reported, not hidden.
+No hidden skips: every skip above is a documented platform/integration gate, and CI enforces 0 skips on the E2E and
+offline jobs (`check_junit --no-skips`).
+
 
 ## 7. Independent review
 
