@@ -5,7 +5,7 @@
 | Platform | Boundary | Status |
 |---|---|---|
 | Linux x86-64 (qualified on GitHub `ubuntu-24.04`) | **Enforced**: the production runs in a fresh network namespace that has only loopback (`scripts/ci/netns-run.sh`: `unshare --net` + `setpriv` back to the calling user). No interface or route leaves the namespace; the DNS stub is unreachable. | Qualified by the `offline isolation enforced` CI job |
-| Windows | **None applied.** Enforcing it would need an owner decision (a VM, a disabled adapter, or narrowly scoped firewall rules). The CI job samples the production's TCP connections and UDP endpoints instead (`scripts/offline_probe.ps1`). | **UNVERIFIED**: monitoring only, not offline certification |
+| Windows | **None applied.** Enforcing it would need an owner decision (a VM, a disabled adapter, or narrowly scoped firewall rules). The CI job samples the production's TCP connections and UDP endpoints instead (`scripts/offline_probe.ps1`). | **UNVERIFIED**: monitoring only, not offline certification. Owner decision (2026-12-01, A9): Windows offline production is **unsupported** for certification |
 | macOS / ARM | not supported in Campaign A | — |
 
 ## What the Linux qualification proves
@@ -53,3 +53,16 @@ release-qualified.
 bash scripts/ci/netns-run.sh python3 scripts/ci/net_probe.py --node                 # all external: blocked
 AETHER_INTEGRATION=1 .venv/bin/python -m pytest -q tests/test_offline_isolation.py -k linux
 ```
+
+## Windows monitor attribution (A9 / NEW-A9-01)
+
+Main CI on `c86acfa` reported `ffmpeg[4084] -> 34.54.185.247:443` and a wildcard UDP socket for "ffmpeg". The A6
+monitor remembered every PID it had seen in the job's tree and queried sockets for all of them on every later sample.
+Windows reuses PIDs, so once the pipeline's ffmpeg had exited, an unrelated process that got the same PID was reported
+under ffmpeg's name (reproduced with the A6 logic on synthetic snapshots: `docs/campaign-a/evidence/A9-repro-offline-attrib.ps1`).
+The monitor now attributes a socket only to a LIVE member of the job's tree in that sample, identified by PID +
+creation time, and only if that identity still holds after the socket query (`scripts/offline_attrib.ps1`,
+`tests/test_offline_attrib.py`, with a positive control: a live child's external connection is still reported). This
+removes a false alarm. It does not turn monitoring into enforcement: sampling can still miss short-lived sockets,
+and (A9 review) a socket whose process exits between the socket query and the identity re-check is now dropped
+instead of reported; the A6 monitor would have reported it (under a possibly reused name).

@@ -381,7 +381,7 @@ def test_stale_cue_file_fails_and_narrator_without_cues_is_na(gen, tmp_path):
 
 # ------------------------------------------------------------------------------------------ visual oracle (synthetic probe)
 def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.0}, face_w=200.0, visible=True, narrator=False,
-                 zoom_fn=lambda t: 1.0, drift_fn=lambda t: 0.0):
+                 zoom_fn=lambda t: 1.0, drift_fn=lambda t: 0.0, limbs_fn=None):
     """One scene, one line by mia (or the narrator) from 0.5 to 2.5 s; synthetic probe + synthetic rendered frames."""
     who = "narrator" if narrator else "mia"
     g = make_gen(tmp_path, [("v", "4.0", [(who, "Hello there, Grandpa.", 0.5, 2.0)], False)])
@@ -398,7 +398,8 @@ def _visual_case(tmp_path, *, mieng_fn, render_fn, pose_fn=lambda t: {"batR": 0.
         mouth = [800 + fw * 0.35, 300 + fw * 0.7 + d, fw * 0.3, fw * 0.1]
         samples.append({"t": t, "caption": None, "chars": [{"host": "mia", "visible": visible, "face": face, "mouth": mouth,
                                                              "mouth_origin": [800 + fw * 0.5, 300 + fw * 0.75 + d],
-                                                             "body": [700.0, 250.0, 400.0, 700.0], "mieng": mieng_fn(t), "pose": pose_fn(t)}]})
+                                                             "body": [700.0, 250.0, 400.0, 700.0], "mieng": mieng_fn(t), "pose": pose_fn(t),
+                                                             **({"limbs": limbs_fn(t)} if limbs_fn else {})}]})
     probe = {"sequences": [{"rig": "girl", "host": "mia", "steps": [{"name": "speakCues", "start": 0.5, "sound": name, "duration": 2.5}]}],
              "samples": samples}
     req, index = avvisual.requests_for(exp, {"v": plan}, {"v": probe})
@@ -507,6 +508,91 @@ def test_motion_static_shot_moving_and_frozen(tmp_path):
     assert static["status"] == "NOT_APPLICABLE" and "static" in static["scenes"][0]["reason"], static   # intentional static shot
 
 
+THIN_PIVOT, THIN_LEN = (300, 270), 25          # frame pixels (composition / 3)
+
+
+def _thin_arm_end(deg: float, pan: float = 0.0):
+    a = math.radians(deg)
+    return THIN_PIVOT[0] + pan + THIN_LEN * math.sin(a), THIN_PIVOT[1] + THIN_LEN * math.cos(a)
+
+
+def _thin_frame(deg: float, pan: float = 0.0) -> np.ndarray:
+    """Textured frame with a 2-px arm (25 px long) hanging from a pivot and swung by `deg` (a small character's arm)."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    img = (100 + 40 * np.sin((xx - pan) / 7.0) * np.cos(yy / 9.0)).astype(float)
+    x1, y1 = _thin_arm_end(deg, pan)
+    for i in range(41):
+        x, y = THIN_PIVOT[0] + pan + (x1 - THIN_PIVOT[0] - pan) * i / 40, THIN_PIVOT[1] + (y1 - THIN_PIVOT[1]) * i / 40
+        img[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 1] = 240
+    return img
+
+
+def _thin_limbs(deg: float) -> dict:
+    """The probe's armR box (composition pixels, like getBoundingClientRect) of the arm at `deg`."""
+    x1, y1 = _thin_arm_end(deg)
+    x0, y0 = THIN_PIVOT
+    lx, ly, hx, hy = min(x0, x1) - 1, min(y0, y1) - 1, max(x0, x1) + 1, max(y0, y1) + 1
+    return {"armR": [lx * 3, ly * 3, (hx - lx) * 3, (hy - ly) * 3]}
+
+
+def test_motion_thin_limb_swing_is_measured_on_the_limb(tmp_path, monkeypatch):
+    """A9 / NEW-A8-05: a small character whose only motion is a thin arm swing. On the whole-body box the change is
+    diluted below the thresholds (the A8 false FAIL); measured on the probe's arm box it passes. A frozen film and a
+    frozen film under a camera pan still FAIL with the limb measurement."""
+    swing = lambda t: 28 * math.sin(2 * math.pi * 0.45 * t)
+    pose = lambda t: {"batR": swing(t), "cangR": 0.3 * swing(t)}
+    limbs = lambda t: _thin_limbs(swing(t))
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "body")
+    _, body = _visual_case(tmp_path / "a", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert body["status"] == "FAIL", body                                   # the A8 behaviour (reproduces the false FAIL)
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "limb")
+    _, limb = _visual_case(tmp_path / "b", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert limb["status"] == "PASS", limb
+    pairs = limb["scenes"][0]["characters"][0]["pairs"]
+    assert any(p.get("limbs", {}).get("armR", 0) > p["body"] for p in pairs if "body" in p)
+    _, frozen = _visual_case(tmp_path / "c", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(0.0), pose_fn=pose, limbs_fn=limbs)
+    assert frozen["status"] == "FAIL", frozen
+    _, panned = _visual_case(tmp_path / "d", mieng_fn=lambda t: 0.0, render_fn=lambda t: _thin_frame(0.0, pan=12 * t), pose_fn=pose, limbs_fn=limbs)
+    assert panned["status"] == "FAIL", panned
+    # a limb whose own channels do not move is not measured on its box (the leg of a waving character, say)
+    assert avvisual.moving_limbs({"pose": {"batR": 0.0, "duiL": 0.0}, "limbs": limbs(0)}, {"pose": {"batR": 5.0, "duiL": 30.0}, "limbs": limbs(5)}) == {}
+
+
+def test_limb_change_uses_the_bodys_subpixel_camera_shift():
+    """A9 calibration finding: on a frozen frame panned by a fractional number of analysis pixels, a small limb crop
+    with sharp edges measured 4-8 grey levels at the best INTEGER shift (frozen_pan rigs passed). The camera shift is
+    now refined to a quarter pixel on the body crop and applied to the limb crop: the frozen limb stays near the body's
+    residual, while a limb that really moves against the still body is still measured."""
+    rng = np.random.default_rng(7)
+    still = np.kron(rng.integers(0, 2, size=(80, 60)) * 160.0 + 40.0, np.ones((4, 4)))     # sharp-edged 320x240 frame
+
+    def pan(img, px):                                   # camera pan by px screen pixels (bilinear, like a resampled crop)
+        return avvisual._frac_shift(np.roll(img, int(px), axis=1), 0, px - int(px))
+
+    a, b = still, pan(still, 9.0)                       # 9 px = 4.5 analysis px at the body's factor 2
+    body_a, body_b = a[40:280, 30:210], b[40:280, 30:210]
+    limb_a, limb_b = a[100:160, 60:100], b[100:160, 60:100]
+    _, shift = avvisual._pair_change(body_a, body_b)
+    f = avvisual.body_factor(body_a.shape[0])
+    assert f == 2 and shift[1] % 1 != 0, shift          # a fractional camera shift was found
+    frozen_limb = avvisual._pair_change(limb_a, limb_b, f, shift)[0]
+    integer_only = avvisual._pair_change(limb_a, limb_b, f, (round(shift[0]), round(shift[1])))[0]
+    assert frozen_limb < 0.5 * integer_only, (frozen_limb, integer_only, shift)     # binary 160-level edges: worst case
+    moved = b.copy()
+    moved[110:150, 70:90] = 255.0                       # the arm moved: new content inside the limb box only
+    assert avvisual._pair_change(limb_a, moved[100:160, 60:100], f, shift)[0] > 5 * frozen_limb
+
+
+def test_unmeasurable_limb_crop_never_counts_as_motion():
+    """A9 independent review (P1, fail-open): a limb crop narrower than the body's camera shift has no overlap at that
+    shift; the measurement returned inf and max(body, inf) made a frozen film PASS. A limb crop too small for the
+    body's downscale crashed (P2). Both are "not measured" now: the pair keeps the body value."""
+    a = np.random.default_rng(3).uniform(0, 255, size=(40, 12))
+    assert math.isnan(avvisual._pair_change(a, a, 2, (0.0, 4.0))[0])           # identical crops, shift beyond the crop
+    assert math.isnan(avvisual._pair_change(a[:1, :5], a[:1, :5], 2, (0.0, 0.0))[0])   # smaller than the factor
+    assert avvisual._pair_change(a, a, 2, (0.0, 0.0))[0] == 0.0                 # measurable: unchanged behaviour
+
+
 # ------------------------------------------------------------------------------------------ report / publication
 def test_report_is_unverified_without_probe_and_never_published(gen, monkeypatch):
     from aethercartoon import probe
@@ -550,6 +636,19 @@ def test_truncated_film_fails_frames_and_duration(gen, tmp_path, monkeypatch):
     assert rep["status"] == "FAIL" and rep["checks"]["frames"]["status"] == "FAIL" and rep["checks"]["duration"]["status"] == "FAIL"
 
 
+def test_verify_cli_exit_code_follows_the_report(gen, tmp_path, monkeypatch, capsys):
+    """A9 mutation finding (operator false_success_cli survived the unit suite): `aether verify` must exit non-zero
+    (2) when the film fails, so scripts and batch jobs cannot mistake a failed film for a good one."""
+    from aethercartoon import cli, probe
+    monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
+    d = _mut(gen, tmp_path)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(d / "film.mp4"), "-t", "5.0", "-c", "copy", str(d / "t.mp4")], check=True)
+    (d / "t.mp4").replace(d / "film.mp4")
+    assert cli.main(["verify", str(d)]) == 2
+    out = capsys.readouterr().out
+    assert "FAIL" in out and "frames" in out
+
+
 def test_unreadable_manifest_is_a_clear_error(gen, tmp_path):
     d = _mut(gen, tmp_path)
     (d / "manifest.json").write_text('{"schema": 3, "output": ', encoding="utf-8")
@@ -569,6 +668,23 @@ def test_normalize_keeps_last_frame_of_silent_scene(tmp_path):
     n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert int(n) == 53
+
+
+def test_normalize_keeps_audio_in_sync_with_video(tmp_path):
+    """A9 mutation finding (operator timestamp_audio_shift survived the unit suite): a scene part's audio must stay
+    where it was against its video. A 10 ms click at exactly 1.000 s in the raw render must be at 1.000 s in the part."""
+    raw = tmp_path / "raw.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-f", "lavfi", "-i",
+                    "aevalsrc='if(between(t,1,1.01),0.8*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=3",
+                    "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(raw)], check=True)
+    from aethercartoon.util import ffprobe
+
+    out = tmp_path / "part.mp4"
+    subprocess.run([str(c) for c in pipeline.normalize_cmd(raw, ffprobe(raw), 320, 180, 30, out)], check=True)
+    pcm = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                                       capture_output=True, check=True).stdout, np.int16).astype(float)
+    onset = int(np.argmax(np.abs(pcm) > 0.3 * np.abs(pcm).max())) / 48000
+    assert abs(onset - 1.0) < 0.005, onset
 
 
 @pytest.mark.parametrize("frames,fps", [(276, 30), (53, 24), (864, 30), (1, 30)])

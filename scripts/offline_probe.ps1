@@ -13,7 +13,8 @@ param([string]$Screenplay = 'examples\films\hello.screenplay.json', [string]$Rep
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'env.ps1')
 Set-Location $workspace
-$before = @{}; Get-Process | ForEach-Object { $before[$_.Id] = $true }
+. (Join-Path $PSScriptRoot 'offline_attrib.ps1')
+$before = @{}; Get-CimInstance Win32_Process | ForEach-Object { $before[[int]$_.ProcessId] = "$($_.CreationDate)" }
 $outDir = if ($OutDir) { $OutDir } else { Join-Path $out ("offline-probe-" + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 New-Item -ItemType Directory -Force (Split-Path -Parent $outDir) | Out-Null
 $argv = @('-m', 'aethercartoon', 'produce', "`"$Screenplay`"", '--offline', '--force', '--out', "`"$outDir`"") + $(if ($DryRun) { @('--dry-run') } else { @() })
@@ -22,26 +23,26 @@ $job = Start-Process -FilePath $py -ArgumentList $argv `
 $null = $job.Handle   # PS 5.1: without a cached handle ExitCode is $null after exit
 $seen = @{}; $udp = @{}; $watched = @{}; $cmdlines = @{}; $samples = 0
 while (-not $job.HasExited) {
-  # Exactly the job's descendant process tree (the user's own Chrome is never included).
-  $all = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
-  $tree = @{ [int]$job.Id = $true }
-  do {
-    $grew = $false
-    foreach ($p in $all) { if ($tree.ContainsKey([int]$p.ParentProcessId) -and -not $tree.ContainsKey([int]$p.ProcessId) -and -not $before.ContainsKey([int]$p.ProcessId)) { $tree[[int]$p.ProcessId] = $true; $grew = $true } }
-  } while ($grew)
-  foreach ($p in $all) {
-    if ($tree.ContainsKey([int]$p.ProcessId)) {
-      $watched[[int]$p.ProcessId] = $p.Name -replace '\.exe$', ''
-      if (-not $cmdlines.ContainsKey([int]$p.ProcessId)) { $cmdlines[[int]$p.ProcessId] = ($p.CommandLine + '').Substring(0, [Math]::Min(220, ($p.CommandLine + '').Length)) }
-    }
+  # Exactly the job's LIVE descendant process tree in this sample (the user's own Chrome is never included). A9 /
+  # NEW-A9-01: sockets are attributed only to live tree members whose identity (PID + creation time) still holds after
+  # the socket query, never to a PID remembered from an earlier sample (Windows reuses PIDs).
+  $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+  $tree = Get-JobTree -All $all -Root ([int]$job.Id) -Before $before
+  foreach ($id in $tree.Keys) {
+    $wk = "$id|$($tree[$id].created)"
+    if (-not $watched.ContainsKey($wk)) { $cmdlines[[int]$id] = $tree[$id].cmd }
+    $watched[$wk] = $tree[$id].name
   }
-  if ($watched.Count) {
-    Get-NetTCPConnection -OwningProcess @($watched.Keys) -ErrorAction SilentlyContinue | ForEach-Object {
-      $k = "$($watched[[int]$_.OwningProcess])[$($_.OwningProcess)] -> $($_.RemoteAddress):$($_.RemotePort)"
-      if (-not $seen.ContainsKey($k)) { $seen[$k] = $_.State.ToString() }
+  if ($tree.Count) {
+    $tcp = @(Get-NetTCPConnection -OwningProcess @($tree.Keys) -ErrorAction SilentlyContinue)
+    $ue = @(Get-NetUDPEndpoint -OwningProcess @($tree.Keys) -ErrorAction SilentlyContinue)
+    $after = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    Select-TreeSockets -Tree $tree -Sockets $tcp -After $after | ForEach-Object {
+      $k = "$($_.Name)[$($_.Pid)] -> $($_.Socket.RemoteAddress):$($_.Socket.RemotePort)"
+      if (-not $seen.ContainsKey($k)) { $seen[$k] = $_.Socket.State.ToString() }
     }
-    Get-NetUDPEndpoint -OwningProcess @($watched.Keys) -ErrorAction SilentlyContinue | ForEach-Object {
-      $udp["$($watched[[int]$_.OwningProcess])[$($_.OwningProcess)] udp $($_.LocalAddress):$($_.LocalPort)"] = "$($_.LocalAddress)"
+    Select-TreeSockets -Tree $tree -Sockets $ue -After $after | ForEach-Object {
+      $udp["$($_.Name)[$($_.Pid)] udp $($_.Socket.LocalAddress):$($_.Socket.LocalPort)"] = "$($_.Socket.LocalAddress)"
     }
   }
   $samples++

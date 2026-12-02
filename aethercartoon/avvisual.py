@@ -13,7 +13,10 @@ channels are at frame times. These checks compare that intent with the PIXELS of
   motion     per visible rig and scene: over the sample pairs where the DOM pose changes by >= POSE_EPS, the rendered
              body crops (blurred, aligned by best translation within +-ALIGN_PX at analysis scale, so a camera pan over
              a frozen frame is compensated) must change by >= MOTION_PEAK_MIN grey levels at least once and by
-             >= MOTION_MEAN_MIN on average. A scene whose
+             >= MOTION_MEAN_MIN on average (or follow the pose change: rank correlation >= MOTION_RHO_MIN, A5).
+             A9 / NEW-A8-05: when one limb's own pose channels change by >= POSE_EPS, the same change is also measured
+             on that limb's probed box (body crop's downscale, body's sub-pixel camera shift) and the pair counts the
+             larger value, so a thin arm swing of a small character is not diluted over the whole body. A scene whose
              rigs do not move in the DOM is an intentionally static shot: N/A, not FAIL.
   continuity DOM rig identity per cast member and scene (host element id -> registered rig), and one runtime bundle
              digest across scenes; voices are bound in expect.py.
@@ -50,6 +53,14 @@ MOTION_RHO_MIN = 0.7        # A5: ...so "mean >= 1.9 OR rank correlation of rend
 MOTION_RHO_PAIRS = 8        #     need it: 0.815-0.904); rho counts only with >= 8 sampled pairs
 POSE_EPS = 10.0       # summed |change| of the rig pose channels between two samples (idle drift: 3-8)
 IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is about the body
+# A9 / NEW-A8-05: pose channels each limb group of the person rig moves (probe.js LIMBS: armX = batX group, which holds
+# the forearm and hand; legX = chanX group, which holds the shin and foot). When a sample pair's change in one limb's
+# channels is >= POSE_EPS, the rendered change is also measured on that limb's own box (union of both frames) and the
+# pair counts the larger of body and limb change. On the whole-body box a thin arm swing of a small character was
+# diluted below the thresholds (false FAIL on a correctly animated film). MOTION_REGION = "body": A4-A8 behaviour.
+LIMB_CHANNELS = {"armL": ("batL", "cangL", "vungL"), "armR": ("batR", "cangR", "vungR"),
+                 "legL": ("duiL", "ongL", "nhacL"), "legR": ("duiR", "ongR", "nhacR")}
+MOTION_REGION = "limb"
 ALIGN_PX = 6
 ANALYSIS_H = 96
 OPEN_SHAPES = set("BCDEFGH")
@@ -172,18 +183,24 @@ def _blur(img: np.ndarray) -> np.ndarray:
 
 def aligned_mad(a: np.ndarray, b: np.ndarray, radius: int = ALIGN_PX) -> float:
     """Min over integer shifts |dx|,|dy| <= radius of the mean absolute difference on the overlap."""
-    best = math.inf
+    return aligned_mad_at(a, b, radius)[0]
+
+
+def aligned_mad_at(a: np.ndarray, b: np.ndarray, radius: int = ALIGN_PX, centre: tuple[int, int] = (0, 0)) -> tuple[float, tuple[int, int]]:
+    """(min mean absolute difference, its shift (dy, dx)) over integer shifts within +-radius of ``centre``."""
+    best, at = math.inf, centre
     h, w = a.shape
-    for dy in range(-radius, radius + 1):
-        for dx in range(-radius, radius + 1):
+    for dy in range(centre[0] - radius, centre[0] + radius + 1):
+        for dx in range(centre[1] - radius, centre[1] + radius + 1):
             ya, yb = max(0, dy), max(0, -dy)
             xa, xb = max(0, dx), max(0, -dx)
             hh, ww = h - abs(dy), w - abs(dx)
             if hh < h // 2 or ww < w // 2:
                 continue
             d = float(np.mean(np.abs(a[ya:ya + hh, xa:xa + ww] - b[yb:yb + hh, xb:xb + ww])))
-            best = min(best, d)
-    return best
+            if d < best:
+                best, at = d, (dy, dx)
+    return best, at
 
 
 def _pearson(x: list[float], y: list[float]) -> float:
@@ -290,7 +307,99 @@ def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> t
                 if box:
                     for k in (a, b):
                         add("motion", sc.id, (host, a, b), sc.offset_frames + k, box)
+                    for limb, lbox in moving_limbs(ca, cb).items():
+                        lb = _clip_box(lbox, sx, sy, exp.width, exp.height)
+                        if lb:
+                            for k in (a, b):
+                                add("limb", sc.id, (host, a, b, limb), sc.offset_frames + k, lb)
     return req, index
+
+
+def moving_limbs(ca: dict, cb: dict) -> dict[str, tuple]:
+    """Limbs whose own pose channels change by >= POSE_EPS between two samples -> union of their boxes in both."""
+    if MOTION_REGION != "limb":
+        return {}
+    pa, pb, la, lb = ca.get("pose") or {}, cb.get("pose") or {}, ca.get("limbs") or {}, cb.get("limbs") or {}
+    out = {}
+    for limb, chans in LIMB_CHANNELS.items():
+        if limb not in la or limb not in lb:
+            continue
+        if sum(abs(pa[k] - pb[k]) for k in chans if k in pa and k in pb) < POSE_EPS:
+            continue
+        (x0, y0, w0, h0), (x1, y1, w1, h1) = la[limb], lb[limb]
+        ux, uy = min(x0, x1), min(y0, y1)
+        out[limb] = (ux, uy, max(x0 + w0, x1 + w1) - ux, max(y0 + h0, y1 + h1) - uy)
+    return out
+
+
+def _pair_change(ia: np.ndarray, ib: np.ndarray, factor: int | None = None, shift: tuple | None = None) -> tuple[float, tuple]:
+    """(blurred, shift-aligned mean absolute change of two crops, the camera shift used).
+
+    Body crops: integer downscale to ANALYSIS_H and a free +-ALIGN_PX integer shift search (A4-A8 value), then a
+    quarter-pixel refinement of that shift (returned, not used for the body's value). Limb crops (A9 / NEW-A8-05): the
+    body crop's downscale ``factor`` and exactly the body's refined ``shift``: camera motion is estimated once on the
+    larger body region and applied to the limb, so a pan over a frozen frame is compensated on the limb too, while an
+    arm that moves against a still body is not "aligned away". A9 calibration: a free integer search on the limb crop
+    let 6 frozen_pan rigs pass; at the body's scale 4 (sub-pixel pan residue on sharp limb edges)."""
+    h, w = min(ia.shape[0], ib.shape[0]), min(ia.shape[1], ib.shape[1])
+    if factor is None:
+        da, db = _blur(_area(ia[:h, :w], ANALYSIS_H)), _blur(_area(ib[:h, :w], ANALYSIS_H))
+        value, (dy, dx) = aligned_mad_at(da, db)
+        return value, _refine(da, db, dy, dx)
+    # A9 review (P1 fail-open, P2 crash): a limb crop smaller than the downscale, or with no overlap at the body's
+    # shift, cannot be measured. NaN = "not measured"; the caller then keeps the body value (never inf -> PASS).
+    if h // max(1, int(factor)) < 3 or w // max(1, int(factor)) < 3:
+        return math.nan, shift
+    da, db = _blur(_area_by(ia[:h, :w], factor)), _blur(_area_by(ib[:h, :w], factor))
+    v = _mad_subpixel(da, db, shift)
+    return (v if math.isfinite(v) else math.nan), shift
+
+
+SUBPIXEL_STEPS = (-0.5, -0.25, 0.0, 0.25, 0.5)
+
+
+def _frac_shift(img: np.ndarray, fy: float, fx: float) -> np.ndarray:
+    """out(y, x) = img(y - fy, x - fx), bilinear, for |fy|, |fx| <= 1 (edge pixels repeated)."""
+    p = np.pad(img, 1, mode="edge")
+    h, w = img.shape
+    oy, ox = int(math.floor(fy)), int(math.floor(fx))
+    ty, tx = fy - oy, fx - ox
+    def at(y, x):
+        return p[1 - y:1 - y + h, 1 - x:1 - x + w]
+    return ((1 - ty) * (1 - tx) * at(oy, ox) + (1 - ty) * tx * at(oy, ox + 1)
+            + ty * (1 - tx) * at(oy + 1, ox) + ty * tx * at(oy + 1, ox + 1))
+
+
+def _mad_subpixel(a: np.ndarray, b: np.ndarray, shift: tuple) -> float:
+    """Mean |a - b| at the (possibly fractional) shift (dy, dx): integer part as in aligned_mad, fractional part split
+    symmetrically between a and b so both are interpolated alike."""
+    dy, dx = shift
+    iy, ix = int(round(dy)), int(round(dx))
+    fy, fx = dy - iy, dx - ix
+    if fy or fx:
+        a, b = _frac_shift(a, -fy / 2, -fx / 2), _frac_shift(b, fy / 2, fx / 2)     # a(y + f/2) vs b(y - f/2)
+    return aligned_mad_at(a, b, 0, (iy, ix))[0]
+
+
+def _refine(a: np.ndarray, b: np.ndarray, dy: int, dx: int) -> tuple:
+    best, at = math.inf, (float(dy), float(dx))
+    for fy in SUBPIXEL_STEPS:
+        for fx in SUBPIXEL_STEPS:
+            d = _mad_subpixel(a, b, (dy + fy, dx + fx))
+            if d < best:
+                best, at = d, (dy + fy, dx + fx)
+    return at
+
+
+def _area_by(img: np.ndarray, f: int) -> np.ndarray:
+    f = max(1, int(f))
+    h, w = img.shape[0] // f * f, img.shape[1] // f * f
+    return img[:h, :w].reshape(h // f, f, w // f, f).mean(axis=(1, 3)) if f > 1 else img
+
+
+def body_factor(body_h: int) -> int:
+    """The integer downscale _area applies to a body crop of this height."""
+    return max(1, body_h // ANALYSIS_H)
 
 
 def _clip_box(box, sx, sy, W, H):
@@ -514,9 +623,18 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                 dom = float(sum(abs(pa[k] - pb[k]) for k in common))
                 ia = crops[sc.offset_frames + a][index[key]]
                 ib = crops[sc.offset_frames + b][index[("motion", sc.id, (host, a, b), sc.offset_frames + b)]]
-                h, w = min(ia.shape[0], ib.shape[0]), min(ia.shape[1], ib.shape[1])
-                da, db = _blur(_area(ia[:h, :w], ANALYSIS_H)), _blur(_area(ib[:h, :w], ANALYSIS_H))
-                pairs.append({"t": [round(a / exp.fps, 2), round(b / exp.fps, 2)], "dom": round(dom, 3), "rendered": round(aligned_mad(da, db), 3)})
+                body, bshift = _pair_change(ia, ib)
+                bf = body_factor(min(ia.shape[0], ib.shape[0]))
+                limbs = {}
+                for limb in LIMB_CHANNELS:
+                    ka, kb = (("limb", sc.id, (host, a, b, limb), sc.offset_frames + k) for k in (a, b))
+                    if ka in index and kb in index:
+                        v = _pair_change(crops[ka[3]][index[ka]], crops[kb[3]][index[kb]], bf, bshift)[0]
+                        if math.isfinite(v):                    # unmeasurable limb crop: the body value stands
+                            limbs[limb] = round(v, 3)
+                rendered = max([body, *limbs.values()])
+                pairs.append({"t": [round(a / exp.fps, 2), round(b / exp.fps, 2)], "dom": round(dom, 3), "rendered": round(rendered, 3),
+                              **({"body": round(body, 3), "limbs": limbs} if limbs else {})})
             if not pairs:
                 chars.append({"host": host, "status": "NOT_APPLICABLE", "reason": "not visible outside transitions"})
                 continue

@@ -29,6 +29,17 @@
     if (!m) return null;
     return [+(m.e - rr.left).toFixed(2), +(m.f - rr.top).toFixed(2)];
   }
+  // A9 / NEW-A8-05: boxes of the rig's limb groups (the arm group holds the forearm and hand; the leg group the shin
+  // and foot), so the verifier can measure rendered change where a thin limb moves, not diluted over the whole body.
+  var LIMBS = { armL: 'batL', armR: 'batR', legL: 'chanL', legR: 'chanR' };
+  function limbs(el, rr) {
+    var o = {}, n = 0;
+    for (var k in LIMBS) {
+      var b = box(el[LIMBS[k]], rr);
+      if (b && b[2] > 0 && b[3] > 0) { o[k] = b; n++; }
+    }
+    return n ? o : null;
+  }
   function shown(el) {
     for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
       var cs = getComputedStyle(e);
@@ -77,6 +88,7 @@
         var host = rig.host || rig.svg;
         return { host: rig.host ? rig.host.id : null, visible: host ? shown(host) : false,
                  body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(rig.el.momG, rr), mouth_origin: origin(rig.el.momG, rr),
+                 limbs: limbs(rig.el, rr),
                  mieng: +(+(rig.s && rig.s.mieng) || 0).toFixed(4), pose: cfg.pose ? pose(rig) : undefined };
       });
       return { t: t, chars: chars,

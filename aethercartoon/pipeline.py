@@ -84,6 +84,14 @@ def renderer_phases(phases: list, t_end: float) -> dict:
     return {"phase_s": spans, "notes": [p["note"] for p in phases if "note" in p], "workers": workers}
 
 
+def compile_key(upstream: dict, snap: list, speech: list, deps: dict, lipsync_key: dict) -> str:
+    """Content address of one compiled scene: the upstream scene, the BYTES of every referenced asset (A2 / AC-02),
+    the speech WAVs, the compiler dependency identities and the lip-sync backend."""
+    return stable_hash({"v": STAGE_VERSION["compile"], "engine": __version__, "scene": upstream,
+                        "assets": [[a.field, a.sha256] for a in snap], "speech": [c["sha256"] for c in speech],
+                        "deps": deps, "lipsync": lipsync_key})
+
+
 def log(msg: str) -> None:
     print(msg, flush=True)
 
@@ -273,9 +281,7 @@ class Producer:
             turn["audio"] = clip["file"]
         base = plan.source.parent if plan.source else Path.cwd()
         snap = assets.snapshot(upstream, sc.index, base, [base, *self.s.asset_roots])
-        key = stable_hash({"v": STAGE_VERSION["compile"], "engine": __version__, "scene": upstream,
-                           "assets": [[a.field, a.sha256] for a in snap], "speech": [c["sha256"] for c in speech],
-                           "deps": self.prov.compile_inputs(), "lipsync": self.lipsync.key()})
+        key = compile_key(upstream, snap, speech, self.prov.compile_inputs(), self.lipsync.key())
         comp = self.s.build_dir / "compositions" / key          # content-addressed: different inputs never share it
         if not self.force and self._composition_valid(comp, key):
             log(f"    compile cached ({key[:10]})")

@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a8-long-form   # from main 2cc6dc2 (A7 merge, owner-approved; main CI 46536376093 6/6 success)
-head: (A8 branch head; reconcile with git on resume)
+branch: campaign-a/a9-release-qualification   # from main c86acfa (A8 merge, owner-approved 2026-12-01)
+head: (A9 branch head; candidate code 9b38e9b; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: A7   # PRs #1-#7 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123 are ancestors of main)
-active_milestone: A8   # G8 PASS (amended scope) on 1e73b7a, CI 46724190218 6/6; PR #8 awaiting the owner's merge decision
+last_accepted_milestone: A8   # PRs #1-#8 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123, abe3124 are ancestors of main); A8 merge commit c86acfa
+active_milestone: A9   # implementation and gate runs complete; awaiting independent review result + owner decision
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -98,10 +98,19 @@ findings:
     status: PASS (amended scope)   # owner amendment 2026-12-01: 1- and 2-minute fixtures only; 5/10/30-minute runs removed for now (no claim)
     tested_revision: 1e73b7a   # CI 46724190218 (push): 6/6 jobs; unit 363/11 skips (win), 358/16 (ubuntu), 0 fail; real E2E 8/8 (0 skips) both OS incl. the real sound-effects film + 8 SFX negatives; offline 1/1 + 1/1. Local: 1-minute A8 fixture cold+warm PASS at b3b231f; calibration 164/166 (2 N/A); 2-minute fixture PASS at d0533a4
     ci_history: 56897dc E2E failed both OS (stale all-PASS assertion: sfx N/A on the acceptance film; fixed in 1e73b7a); PR runs on b3b231f and 1e73b7a cancelled by a stalled apt FFmpeg step (infrastructure; bounded retries in 7f068b3, CI-only)
-    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/8
+    pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/8 (MERGED by the owner 2026-12-01 as c86acfa)
+    final_ci: PR head abe3124 (code = 1e73b7a + CI/doc changes): push run 46732823391 6/6 (unit 363/11 win, 358/16 ubuntu, 0 fail; E2E 8/8 both OS, 0 skips; offline 1/1 + 1/1); PR run 46732839948 6/6 after one re-run of an infra failure (Rhubarb download HTTP 500)
     evidence: docs/campaign-a/evidence/A8-long-form-20261201.md; docs/campaign-a/evidence/A8-lipsync-20261201.md
     environment: local Windows 11, Ryzen 9 7845HX, 15.2 GB (1.4-3.5 GB free during runs); unit 363 passed / 10 skipped locally
     limitation: NEW-A8-05 open (motion false failure after an edit; fails safe); n=1; one machine; 2-minute fixture not re-run after the A8 oracle changes (owner 1-minute rule)
+  G9:
+    status: PASS pending owner acceptance   # required checks green on the exact candidate; independent review PASS WITH FINDINGS on e61cb28, P1 fixed in 9b38e9b and re-checked (evidence section 7)
+    tested_revision: 9b38e9b   # candidate code; later commits are docs/STATE only
+    ci: fresh-provisioning dispatch 46827418622 on 9b38e9b 6/6 (unit 375/11 win, 370/16 ubuntu, 0 fail; E2E 8/8 both OS 0 skips; offline 1/1 + 1/1; no cache restores). Earlier: push 46777908129 6/6 (e61cb28), fresh 46770771692 6/6 (3c73f54). Cancelled runs (concurrency per ref) are listed in evidence section 6 and do not count
+    local: unit 375/11 (9b38e9b); motion calibration 103/103 pos PASS, 66/66 frozen neg FAIL (9b38e9b); mutation 16/16 detected (9b38e9b); 1-minute A8 fixture cold+warm PASS (9b38e9b, film identical to A8); A4 negatives 164/166 + 2 N/A (369d2d3); real E2E 9/1 skip local (3c73f54)
+    evidence: docs/campaign-a/evidence/A9-release-qualification-20261202.md; docs/SECURITY.md
+    decisions: owner 2026-12-01 - independent reviewer = fresh agent session; Windows offline unsupported for certification; long-form = films <= 1 minute; dependency scans with online advisory lookups
+    limitation: n=1; one machine; films <= 1 minute only (no long-film claim); Windows offline not enforced; motion peak no longer separates frozen negatives (mean does); P2 risks SEC-2/3/5 open; six licence questions open; NEW-A8-05 calibration not blind; 1-minute fixture audio_mix margin 2.2 dB (unchanged since A8)
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
@@ -113,18 +122,23 @@ findings:
   NEW-A8-02: {state: implemented+verified (820a487, b3b231f), note: "scene sounds supported: validation, content-hashed assets, required check sfx (binding + schedule vs probe action steps + per-sound audio), mix model incl. sounds; 1-min A8 fixture PASS; 8/8 SFX negatives caught", regression: tests/test_sfx.py, tests/a4_mutants.py SFX_MUTANTS}
   NEW-A8-03: {state: reproduced+repaired (820a487), note: "mouth closed references from the lowest quarter could be half-open (edited lines with a pause, r 0.758); now also within 0.1 of the line's minimum: positives 204 -> 211/211, min r 0.953", regression: test_closed_references_are_near_the_lines_minimum_opening}
   NEW-A8-04: {state: reproduced+repaired (820a487), note: "continuity reported an idle cast member (no action steps) missing; probe rig registry", regression: tests/test_continuity_registry.py}
-  NEW-A8-05: {state: open, fails safe, owner decision, note: "motion false FAIL for a thin arm gesture of a small character after an edit (frames show the motion); 2 repairs measured and rejected (camera-cut pair exclusion: breaks 2 positives; top-5% statistic: 19/66 frozen negatives pass); principled fix = limb-level measurement"}
+  NEW-A8-05: {state: reproduced+repaired (d1a4e11), note: "limb-level motion: probe limb boxes; limb crop at the body's downscale and the body's quarter-pixel camera shift; calibration 103/103 positives PASS (body-only 100/103), 66/66 frozen negatives FAIL; 3 intermediate versions rejected (frozen_pan passed)", regression: test_motion_thin_limb_swing_is_measured_on_the_limb, test_limb_change_uses_the_bodys_subpixel_camera_shift}
+  NEW-A9-01: {state: reproduced(synthetic)+repaired (621cd06), note: "main CI c86acfa Windows offline monitor: ffmpeg[4084] -> 34.54.185.247:443 = PID reuse misattribution in the A6 monitor; live-tree attribution by PID + creation time", regression: tests/test_offline_attrib.py, evidence/A9-repro-offline-attrib.ps1}
+  NEW-A9-02: {state: reproduced+repaired (e61cb28), note: "relative AETHER_BUILD/CACHE/OUTPUT made every compile fail (scene.py got a relative scene.json path); Settings makes roots absolute", regression: test_relative_root_settings_are_made_absolute}
+  NEW-A9-04: {state: found-by-independent-review+repaired (9b38e9b), note: "P1 fail-open: limb crop with no overlap at the body's shift gave inf -> PASS on a frozen film; P2 crash on a tiny limb crop; NaN = not measured, body value kept", regression: test_unmeasurable_limb_crop_never_counts_as_motion}
+  NEW-A9-03: {state: repaired (369d2d3), note: "3 mutants survived the unit suite (cache_omit_assets, false_success_cli, timestamp_audio_shift); regression tests added, 16/16 detected"}
   NEW-A8-06: {state: fixture defect repaired (820a487), note: "full-scale clipped whoosh was limited again in the render chain -> audio_mix (correct verdict); fixture sounds now -6 dBFS peak; docs: keep sounds <= -6 dBFS"}
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A8 complete (G8 PASS, amended scope, tested code 1e73b7a). Owner decisions pending: merge PR #8 (merge only on 'merge'; re-check the PR's CI on its head first), and NEW-A8-05 (limb-level motion measurement: build in A9 or record as a known limit). Then A9 per CAMPAIGN-A. Owner rules: test films <= 1 minute (renders and re-verification); n=1; lip-sync first."
+next_action: "A9 complete on candidate 9b38e9b pending the owner: PR campaign-a/a9-release-qualification -> main is open (see evidence section 7 for the review). Re-check the PR's own CI before any merge; merge only on the owner's word merge. After merge: A10 (candidate handoff / release decision) needs owner approval to start; open owner items: six licence questions, SEC-2 hash-pinned Python deps, SEC-3 paths in manifests, pytest 9.0.3 upgrade."
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commits individually (#7 ... #1) if needed. A8 is unmerged on its branch (PR #8). No user files or forks modified."
+rollback: "v0.1 is 6175e18. A1-A8 are merge commits on main; revert merge commits individually (#8 c86acfa ... #1) if needed. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
 
+0. The owner may say only "start a9" or "continue development": both mean this procedure, starting at `next_action`.
 1. Read `CLAUDE.md`, `AGENTS.md`, `docs/CAMPAIGN-A.md` (only the section of `active_milestone` + sections 4-7) and this file.
 2. Reconcile: `git fetch`, `git status`, `git log --oneline -5 origin/main`, `gh pr list`, latest CI on main. If anything
    differs from this checkpoint, reconcile first and record it here.
@@ -133,37 +147,51 @@ rollback: "v0.1 is 6175e18. A1-A7 are merge commits on main; revert merge commit
    approval; stop and ask at the end of a milestone's full implementation.
 4. Owner preference (2026-11-30): inside a milestone, decide oracle/threshold questions on labelled evidence and disclose
    them in the evidence file instead of asking; never merge on red CI (re-check the PR's own CI before merging).
+5. Owner rules (2026-12-01): test films <= 1 minute for every render AND every re-verification run (not the 2-minute
+   film, not even a kept copy); "rerender only the failures" means re-run only the failed tests; work through the
+   agreed list without pausing between items ("don't stop until finished"), still ask at milestone end.
 
-## A8 starting brief (written at the end of A7)
+## A9 starting brief (written at the end of A8, 2026-12-01)
 
-- Owner priority (2026-11-30): **lip-sync quality and its verification first**; run-to-run reproducibility is secondary.
-  Long-form qualification (CAMPAIGN-A A8, gate G8) requires every duration fixture to render AND pass the gates; the
-  scalable fixtures currently fail only lip-sync checks, so fixing those is the first A8 work item.
-- Open lip-sync items (A7 evidence section 8; thresholds MOUTH_R_MIN 0.8, MOUTH_CONTRAST_MIN 5.0, CUE_PHI_* unchanged):
-  - NEW-A7-03: `examples/bench/longform-2min.screenplay.json` fails one line, s02-dense dr_lee "That old clock is
-    faster than it looks." (r 0.795). The speaker gestures and leans (face width 211 -> 226 px); inspected frames show
-    correct lip motion. Rejected fix: rest-pose-only closed references (made 5/104 lines worse, this line r 0.63).
-    Ideas to test on labelled evidence: per-sample exclusion of head/pose changes (from the DOM probe's pose and face
-    box), predicting the rendered mouth from all mouth channels (mieng + chum/cuoi pucker/smile) instead of mieng alone,
-    or a ROI anchored to the probe's mouth box per frame. Calibrate on the A5 labelled set (`evidence/A5-measure.py`,
-    `A4-calibrate.py`) plus the 2- and 5-minute films; negatives (frozen/disconnected/shifted mouths, A4/A5 mutants)
-    must still fail.
-  - NEW-A7-04: Rhubarb cues on 2/91 lines (5-minute s11-chat "... fits in my backpack.") fit better displaced beyond
-    +-0.15 s. Rhubarb's `--dialog` text does not help (89/91 either way, `evidence/A7-rhubarb-dialog.py`). Decide on
-    evidence whether the cues or the coarse envelope test (CUE_PHI) is wrong, e.g. with a local forced aligner as an
-    independent oracle (no cloud, no paid service).
-  - NEW-A7-05: 5-minute s12-dense sam mouth contrast 4.58 < 5.0, not analysed.
-- Fast loop for lip-sync work: produce the 2-minute fixture once (~6-9 min cold here), then re-run only `verify` on the
-  kept generation (~35 s; `evidence/A7-mouth-compare.py` compares an oracle change across kept films). Keep generations
-  with `bench.py ... --keep`; never edit engine code while a benchmark runs (A7 lesson).
-- Owner preferences: ONE benchmark run per measurement (cold + warm), disclose n=1; prefer 1- and 2-minute films over
-  5-minute ones; decide oracle questions on labelled evidence and disclose; ask at milestone end; merge only on "merge".
-- Then the rest of A8 per CAMPAIGN-A: 1/5/10/30-minute fixtures (`scripts/bench/longform.py --minutes N`), resume,
-  batch, edits, concurrent jobs. Budget on this laptop: ~3-5 min of production per film minute (3 workers need
-  >= 4.6 GB free RAM at 1080p; docs/PERFORMANCE.md); a 30-minute cold run is ~2-3 hours and needs ~1.4 GB disk plus
-  ~1 GB transient. Close other applications first.
-- Machine safety: an analysis script that decoded whole 1080p renders into RAM froze this laptop once (A7). Stream
-  frames; reuse the 1 GB free-RAM guard of `evidence/A7-worker-sweep.py` for render experiments.
+- **State at handoff**: A8 merged (#8, `c86acfa`). G8 PASS on the owner-amended scope (1- and 2-minute fixtures; the
+  5/10/30-minute runs are removed for now: no long-film claim anywhere). Evidence:
+  `evidence/A8-long-form-20261201.md`, `evidence/A8-lipsync-20261201.md`. Main CI on `c86acfa` was running at
+  handoff: confirm it first.
+- **First work item: NEW-A8-05** (owner: fix in A9). `motion` refuses a correctly animated film when a small
+  character's only motion is a thin limb (sam's right-arm swing, `batR`/`cangR` 26-29 degrees) and some sample pairs
+  span camera cuts. Reproducer: the kept films `reports/a8/ops1/out/*/failed/*` (s01-narrated sam: peak 3.15, mean
+  1.70 < 1.9, rho -0.06 < 0.7). If `reports/` was cleaned, regenerate with
+  `docs/campaign-a/evidence/A8-operations.py reports/a8/ops1 examples/bench/longform-a8-1min.screenplay.json`
+  (1-minute film; its interrupt step edits s01).
+  - Already measured and REJECTED (do not retry): dropping pairs whose rig box changes width > 10 % (breaks bella in
+    a-day-out x2; sam rho only 0.45); a top-5 % pixel statistic with the same thresholds (19/66 frozen negatives pass).
+  - Direction agreed: a **limb-level measurement**. Have the probe report the moving parts' own boxes (the rig's arm /
+    leg groups, as `momG` for the mouth via `getScreenCTM`: see `probe.js` `origin()` and `probe_registry.js`) and
+    measure rendered change there for pairs whose pose change is in that limb.
+  - Calibrate with the same harnesses: positives = the 7 A5 films + `longform-a8-1min` + the 3 failing ops films;
+    negatives = the kept `reports/a8/negs3/mut/*/frozen*` (66 characters, all must still FAIL) plus
+    `A4-calibrate.py` (166 controls: 164 must fail, 2 are N/A). Thresholds stay, unless a new statistic gets its own
+    disclosed calibration with clean separation.
+- **Then G9** (docs/CAMPAIGN-A.md, A9): freeze the candidate SHA + dependency set; fresh isolated provisioning; full
+  unit/integration matrix and regressions; offline isolated E2E; targeted mutation operators (cache input omission,
+  lock bypass, false success, stale artifacts, timestamp shifts, missing audio, wrong actor, suppressed verifier
+  failure, offline network attempt) reported as detected / survived / equivalent / unresolved; threat-model review
+  (trusted local input, path escape, secrets, asset execution incl. the new WAV sound assets, supply chain, privacy);
+  dependency + licence scan with reproducible tools; README/CLI/manifest schema and backward-compatibility review (A8
+  added the `sfx` check, manifest asset `fields`, probe `rigs` / `mouth_origin` / step `off`). An independent
+  reviewer must verify the evidence and negative controls (a fresh session or the owner, not the author).
+- **Still open, owner-level**: six licence questions in THIRD_PARTY_NOTICES.md before any bundled distribution;
+  Windows offline enforcement method; A5 human review of rhubarb vs spectral (phonemes films). NEW-A7-04: no action.
+  NEW-A7-05: deferred with the long films.
+- **Useful tools from A8**: `scripts/bench/longform.py --profile a8 --minutes 1` (+ `scripts/bench/sfx.py`) for the
+  1-minute SFX fixture; `docs/campaign-a/evidence/A4-calibrate.py` (saves `summary.json` after every control; SFX
+  mutants skip films without sounds); `A8-operations.py` (edits, assets, sound asset, kill + resume, batch,
+  concurrency); the `reports/a8/motion_policy.py` / `mouth_policy.py` pattern for before/after oracle comparisons
+  (git-ignored; copy the pattern if `reports/` was cleaned).
+- **CI notes**: the Linux unit job uses the pinned FFmpeg installer (apt hung 3 times). Infra failures seen in A8: apt
+  mirror stalls and a Rhubarb download HTTP 500. Re-run once, then diagnose (two-attempt rule).
+- **Machine**: other applications often leave only 1.2-3.5 GB free RAM; the engine sizes capture workers from free
+  RAM (800 MB each) and keeps a 1 GB reserve. Never edit engine code while a render or verification run is going.
 
 ## Local environment facts (Windows dev machine, end of A6, updated end of A7, 2026-11-30)
 
