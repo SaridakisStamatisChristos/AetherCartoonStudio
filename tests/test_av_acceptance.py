@@ -649,6 +649,20 @@ def test_verify_cli_exit_code_follows_the_report(gen, tmp_path, monkeypatch, cap
     assert "FAIL" in out and "frames" in out
 
 
+def test_written_verify_report_carries_no_local_paths(gen, tmp_path, monkeypatch):
+    """A10 / SEC-3: verify.json recorded the film's absolute path (incl. the OS user name, and a stale .candidates
+    path once published). Written reports are portable: paths inside the generation are relative."""
+    import os
+    from aethercartoon import probe
+    monkeypatch.setattr(probe, "probe_composition", lambda *a, **k: (_ for _ in ()).throw(probe.ProbeError("skip")))
+    d = _mut(gen, tmp_path)
+    rep = V.verify_film(d, sheet=False, write=True)
+    text = (d / "verify.json").read_text(encoding="utf-8")
+    for local in {str(d), str(Path.home()), str(Path(__file__).resolve().parents[1])}:
+        assert local not in text and local.replace("\\", "\\\\") not in text, local
+    assert json.loads(text)["film"] == "film.mp4" and Path(rep["film"]).is_absolute()     # in memory: unchanged
+
+
 def test_unreadable_manifest_is_a_clear_error(gen, tmp_path):
     d = _mut(gen, tmp_path)
     (d / "manifest.json").write_text('{"schema": 3, "output": ', encoding="utf-8")

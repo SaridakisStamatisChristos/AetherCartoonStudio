@@ -91,7 +91,7 @@ scene. Details and thresholds:
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q                          # unit tests (seconds; no models needed)
 $env:AETHER_INTEGRATION = '1'; .\.venv\Scripts\python.exe -m pytest tests\test_integration.py -q   # real end-to-end render
 ```

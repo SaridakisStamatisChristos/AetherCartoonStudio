@@ -1,0 +1,726 @@
+{
+ "suite": 1,
+ "line_tolerance_s": 0.05,
+ "scene_frame_tolerance": 0,
+ "fixtures": [
+  {
+   "id": "hello",
+   "screenplay": "examples/films/hello.screenplay.json",
+   "screenplay_sha256": "09a37b4dca70b37b939e056704d6bfbb23151b3f3156cd0913d9036c60e47412",
+   "format": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "transition": null
+   },
+   "frames": 216,
+   "duration_s": 9.0,
+   "scenes": [
+    {
+     "id": "hello",
+     "frames": 216
+    }
+   ],
+   "cast": {
+    "grandpa": {
+     "rig": "grandpa",
+     "voice": "am_michael",
+     "scenes": [
+      "hello"
+     ]
+    },
+    "mia": {
+     "rig": "girl",
+     "voice": "af_heart",
+     "scenes": [
+      "hello"
+     ]
+    }
+   },
+   "lines": [
+    {
+     "scene": "hello",
+     "who": "mia",
+     "text": "Hi Grandpa!",
+     "start": 0.6,
+     "end": 1.81
+    },
+    {
+     "scene": "hello",
+     "who": "grandpa",
+     "text": "Hello, sweetheart. Ready for our walk?",
+     "start": 4.96,
+     "end": 7.78
+    }
+   ],
+   "sound_assets": 0,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  },
+  {
+   "id": "acceptance",
+   "screenplay": "tests/fixtures/a4/acceptance.screenplay.json",
+   "screenplay_sha256": "a5babc877cec0464e5fba969c4c53ffa04ac3532413c5a4757c6db5a823eea06",
+   "format": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "transition": "fade"
+   },
+   "frames": 351,
+   "duration_s": 14.625,
+   "scenes": [
+    {
+     "id": "talk",
+     "frames": 255
+    },
+    {
+     "id": "quiet",
+     "frames": 108
+    }
+   ],
+   "cast": {
+    "grandpa": {
+     "rig": "grandpa",
+     "voice": "am_michael",
+     "scenes": [
+      "talk",
+      "quiet"
+     ]
+    },
+    "mia": {
+     "rig": "girl",
+     "voice": "af_heart",
+     "scenes": [
+      "talk",
+      "quiet"
+     ]
+    },
+    "narrator": {
+     "rig": "narrator",
+     "voice": "bm_george",
+     "scenes": [
+      "talk"
+     ]
+    }
+   },
+   "lines": [
+    {
+     "scene": "talk",
+     "who": "narrator",
+     "text": "One quiet evening.",
+     "start": 0.6,
+     "end": 2.32
+    },
+    {
+     "scene": "talk",
+     "who": "mia",
+     "text": "Grandpa, look at the stars!",
+     "start": 2.57,
+     "end": 4.51
+    },
+    {
+     "scene": "talk",
+     "who": "mia",
+     "text": "Wow!",
+     "start": 5.16,
+     "end": 5.92
+    },
+    {
+     "scene": "talk",
+     "who": "grandpa",
+     "text": "Beautiful.",
+     "start": 4.76,
+     "end": 5.92
+    },
+    {
+     "scene": "talk",
+     "who": "grandpa",
+     "text": "Time for bed, little one.",
+     "start": 6.57,
+     "end": 8.51
+    }
+   ],
+   "sound_assets": 0,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  },
+  {
+   "id": "silent",
+   "screenplay": "tests/fixtures/a4/silent.screenplay.json",
+   "screenplay_sha256": "08eb7052a5cbf41f66f48c83c03c868461917bd16993c4b60d77b0d8d3f30b75",
+   "format": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "transition": null
+   },
+   "frames": 123,
+   "duration_s": 5.125,
+   "scenes": [
+    {
+     "id": "wave",
+     "frames": 70
+    },
+    {
+     "id": "still",
+     "frames": 53
+    }
+   ],
+   "cast": {
+    "grandpa": {
+     "rig": "grandpa",
+     "voice": "am_michael",
+     "scenes": [
+      "still"
+     ]
+    },
+    "mia": {
+     "rig": "girl",
+     "voice": "af_heart",
+     "scenes": [
+      "wave"
+     ]
+    }
+   },
+   "lines": [],
+   "sound_assets": 0,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "NOT_APPLICABLE",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "NOT_APPLICABLE",
+    "mouth": "NOT_APPLICABLE",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "NOT_APPLICABLE"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  },
+  {
+   "id": "phonemes",
+   "screenplay": "tests/fixtures/a5/phonemes.screenplay.json",
+   "screenplay_sha256": "005be0ca7b575f48fa1fdd1392cd7c7d7344f891f4ddcdf2fcfb4076170fe212",
+   "format": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "transition": null
+   },
+   "frames": 610,
+   "duration_s": 25.4167,
+   "scenes": [
+    {
+     "id": "sounds",
+     "frames": 610
+    }
+   ],
+   "cast": {
+    "grandpa": {
+     "rig": "grandpa",
+     "voice": "am_michael",
+     "scenes": [
+      "sounds"
+     ]
+    },
+    "mia": {
+     "rig": "girl",
+     "voice": "af_heart",
+     "scenes": [
+      "sounds"
+     ]
+    },
+    "sam": {
+     "rig": "boy",
+     "voice": "am_puck",
+     "scenes": [
+      "sounds"
+     ]
+    }
+   },
+   "lines": [
+    {
+     "scene": "sounds",
+     "who": "grandpa",
+     "text": "Bob picked a bunch of purple plums by the pond.",
+     "start": 0.6,
+     "end": 3.97
+    },
+    {
+     "scene": "sounds",
+     "who": "mia",
+     "text": "Mm. Maybe.",
+     "start": 4.22,
+     "end": 5.81
+    },
+    {
+     "scene": "sounds",
+     "who": "sam",
+     "text": "Oh wow, you were early! Who knew?",
+     "start": 6.06,
+     "end": 7.85
+    },
+    {
+     "scene": "sounds",
+     "who": "mia",
+     "text": "Five very fine violins.",
+     "start": 8.1,
+     "end": 9.96
+    },
+    {
+     "scene": "sounds",
+     "who": "mia",
+     "text": "Yes!",
+     "start": 11.86,
+     "end": 12.65
+    },
+    {
+     "scene": "sounds",
+     "who": "sam",
+     "text": "No!",
+     "start": 11.86,
+     "end": 12.64
+    },
+    {
+     "scene": "sounds",
+     "who": "grandpa",
+     "text": "Café crème — s'il vous plaît… merci!",
+     "start": 12.9,
+     "end": 15.86
+    },
+    {
+     "scene": "sounds",
+     "who": "sam",
+     "text": "Well, that's it: a long, long line to see whether the mouth keeps following the voice all the way to the very end of it.",
+     "start": 16.11,
+     "end": 23.14
+    }
+   ],
+   "sound_assets": 0,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  },
+  {
+   "id": "a-day-out",
+   "screenplay": "examples/films/a-day-out.screenplay.json",
+   "screenplay_sha256": "5c618aca78ac668419550588a7068ba44354211e90546e6890832b1e54ec7173",
+   "format": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "transition": "fade"
+   },
+   "frames": 2094,
+   "duration_s": 69.8,
+   "scenes": [
+    {
+     "id": "cafe",
+     "frames": 1149
+    },
+    {
+     "id": "clinic",
+     "frames": 969
+    }
+   ],
+   "cast": {
+    "bella": {
+     "rig": "dog",
+     "voice": null,
+     "scenes": [
+      "clinic"
+     ]
+    },
+    "dr_lee": {
+     "rig": "vet",
+     "voice": "af_bella",
+     "scenes": [
+      "clinic"
+     ]
+    },
+    "mia": {
+     "rig": "girl",
+     "voice": "af_heart",
+     "scenes": [
+      "cafe",
+      "clinic"
+     ]
+    },
+    "narrator": {
+     "rig": "narrator",
+     "voice": "bm_george",
+     "scenes": [
+      "cafe"
+     ]
+    },
+    "rosa": {
+     "rig": "barista",
+     "voice": "bf_emma",
+     "scenes": [
+      "cafe"
+     ]
+    },
+    "sam": {
+     "rig": "boy",
+     "voice": "am_puck",
+     "scenes": [
+      "clinic"
+     ]
+    }
+   },
+   "lines": [
+    {
+     "scene": "cafe",
+     "who": "narrator",
+     "text": "Saturday morning. Mia stops at the corner cafe on her way across town.",
+     "start": 6.71,
+     "end": 11.57
+    },
+    {
+     "scene": "cafe",
+     "who": "rosa",
+     "text": "Good morning, Mia! The usual?",
+     "start": 11.82,
+     "end": 13.85
+    },
+    {
+     "scene": "cafe",
+     "who": "mia",
+     "text": "Yes please. A hot chocolate with extra marshmallows.",
+     "start": 17.0,
+     "end": 20.32
+    },
+    {
+     "scene": "cafe",
+     "who": "rosa",
+     "text": "Coming right up. Where are you off to today?",
+     "start": 20.57,
+     "end": 22.9
+    },
+    {
+     "scene": "cafe",
+     "who": "mia",
+     "text": "The animal clinic. My brother is taking Bella for a check-up.",
+     "start": 25.2,
+     "end": 28.88
+    },
+    {
+     "scene": "cafe",
+     "who": "rosa",
+     "text": "Give Bella a pat from me!",
+     "start": 31.18,
+     "end": 32.91
+    },
+    {
+     "scene": "cafe",
+     "who": "mia",
+     "text": "I will. Thank you, bye!",
+     "start": 33.16,
+     "end": 34.8
+    },
+    {
+     "scene": "clinic",
+     "who": "dr_lee",
+     "text": "Hello, you two! And this must be Bella.",
+     "start": 43.84,
+     "end": 46.27
+    },
+    {
+     "scene": "clinic",
+     "who": "sam",
+     "text": "Yes. She has been a little sleepy this week.",
+     "start": 49.42,
+     "end": 51.67
+    },
+    {
+     "scene": "clinic",
+     "who": "dr_lee",
+     "text": "Let me take a look. Good girl, Bella.",
+     "start": 51.92,
+     "end": 54.29
+    },
+    {
+     "scene": "clinic",
+     "who": "dr_lee",
+     "text": "Good news. She is healthy. She just needs more walks.",
+     "start": 56.79,
+     "end": 60.18
+    },
+    {
+     "scene": "clinic",
+     "who": "mia",
+     "text": "Then we will walk her to the park right now!",
+     "start": 62.48,
+     "end": 64.66
+    },
+    {
+     "scene": "clinic",
+     "who": "sam",
+     "text": "Thank you, doctor! Come on, Bella!",
+     "start": 64.91,
+     "end": 66.66
+    }
+   ],
+   "sound_assets": 0,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  },
+  {
+   "id": "longform-a8-1min",
+   "screenplay": "examples/bench/longform-a8-1min.screenplay.json",
+   "screenplay_sha256": "6b17f2a01035d986e691018ce496fd718f67968b77a1e45f434705a2d5560774",
+   "format": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "transition": "fade"
+   },
+   "frames": 1983,
+   "duration_s": 66.1,
+   "scenes": [
+    {
+     "id": "s01-narrated",
+     "frames": 777
+    },
+    {
+     "id": "s02-quiet",
+     "frames": 366
+    },
+    {
+     "id": "s03-chat",
+     "frames": 888
+    }
+   ],
+   "cast": {
+    "bella": {
+     "rig": "dog",
+     "voice": null,
+     "scenes": [
+      "s01-narrated"
+     ]
+    },
+    "dr_lee": {
+     "rig": "vet",
+     "voice": "af_bella",
+     "scenes": [
+      "s03-chat"
+     ]
+    },
+    "grandpa": {
+     "rig": "grandpa",
+     "voice": "am_michael",
+     "scenes": [
+      "s02-quiet",
+      "s03-chat"
+     ]
+    },
+    "narrator": {
+     "rig": "narrator",
+     "voice": "bm_george",
+     "scenes": [
+      "s01-narrated"
+     ]
+    },
+    "rosa": {
+     "rig": "barista",
+     "voice": "bf_emma",
+     "scenes": [
+      "s01-narrated"
+     ]
+    },
+    "sam": {
+     "rig": "boy",
+     "voice": "am_puck",
+     "scenes": [
+      "s01-narrated",
+      "s02-quiet",
+      "s03-chat"
+     ]
+    }
+   },
+   "lines": [
+    {
+     "scene": "s01-narrated",
+     "who": "narrator",
+     "text": "Meanwhile, at the park, something was happening.",
+     "start": 0.6,
+     "end": 3.79
+    },
+    {
+     "scene": "s01-narrated",
+     "who": "sam",
+     "text": "The red kite opens early on Sundays.",
+     "start": 6.19,
+     "end": 8.42
+    },
+    {
+     "scene": "s01-narrated",
+     "who": "rosa",
+     "text": "The night train was a present from our uncle.",
+     "start": 12.97,
+     "end": 15.43
+    },
+    {
+     "scene": "s01-narrated",
+     "who": "narrator",
+     "text": "The sun came out from behind the hills.",
+     "start": 18.23,
+     "end": 21.2
+    },
+    {
+     "scene": "s01-narrated",
+     "who": "sam",
+     "text": "The bakery is full of stickers.",
+     "start": 21.45,
+     "end": 23.26
+    },
+    {
+     "scene": "s02-quiet",
+     "who": "sam",
+     "text": "The red kite opens early on Sundays.",
+     "start": 33.9,
+     "end": 36.13
+    },
+    {
+     "scene": "s03-chat",
+     "who": "grandpa",
+     "text": "My new bicycle is full of stickers.",
+     "start": 37.1,
+     "end": 39.7
+    },
+    {
+     "scene": "s03-chat",
+     "who": "grandpa",
+     "text": "The corner shop is bigger than last year.",
+     "start": 40.35,
+     "end": 43.12
+    },
+    {
+     "scene": "s03-chat",
+     "who": "grandpa",
+     "text": "The swimming pool is waiting by the gate.",
+     "start": 43.77,
+     "end": 46.62
+    },
+    {
+     "scene": "s03-chat",
+     "who": "sam",
+     "text": "Your blue scarf leaves at half past four.",
+     "start": 46.87,
+     "end": 49.15
+    },
+    {
+     "scene": "s03-chat",
+     "who": "sam",
+     "text": "The school bus fits in my backpack.",
+     "start": 51.95,
+     "end": 53.92
+    },
+    {
+     "scene": "s03-chat",
+     "who": "grandpa",
+     "text": "That old clock is faster than it looks.",
+     "start": 56.72,
+     "end": 59.25
+    },
+    {
+     "scene": "s03-chat",
+     "who": "grandpa",
+     "text": "The little boat came back from the repair shop.",
+     "start": 59.9,
+     "end": 62.64
+    }
+   ],
+   "sound_assets": 7,
+   "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS",
+    "sfx": "PASS"
+   },
+   "lipsync_backend": "rhubarb",
+   "engine": "0.1.0"
+  }
+ ]
+}

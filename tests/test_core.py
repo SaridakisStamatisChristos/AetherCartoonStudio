@@ -143,3 +143,16 @@ def test_relative_root_settings_are_made_absolute(tmp_path, monkeypatch):
         p = getattr(s, f)
         assert p.is_absolute() and p == tmp_path / "rel" / f"aether_{ {'build_dir': 'build', 'cache_dir': 'cache', 'output_dir': 'output', 'library_dir': 'library', 'models_dir': 'models', 'char_root': 'char_root'}[f]}", (f, p)
     assert s.asset_roots == [tmp_path / "rel" / "assets"]
+
+
+def test_portable_rewrites_local_paths_only(tmp_path):
+    """A10 / SEC-3: published JSON is made portable; strings that are not local paths are untouched."""
+    from aethercartoon.util import portable
+
+    gen, proj, home = tmp_path / "proj" / "out" / "gen", tmp_path / "proj", tmp_path
+    data = {"film": str(gen / "film.mp4"), "renderer": {"dir": str(proj / "tools" / "hf")}, "other": str(home / "x" / "y"),
+            "list": [str(gen)], "plain": "film.mp4", "url": "https://example.invalid/a", "n": 3}
+    out = portable(data, [(gen, ""), (proj, "<project>"), (home, "~")])
+    assert out == {"film": "film.mp4", "renderer": {"dir": "<project>/tools/hf"}, "other": "~/x/y", "list": ["."],
+                   "plain": "film.mp4", "url": "https://example.invalid/a", "n": 3}
+    assert data["film"] == str(gen / "film.mp4")                     # the input is not modified

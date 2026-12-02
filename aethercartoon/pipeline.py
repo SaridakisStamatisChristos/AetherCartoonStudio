@@ -43,7 +43,7 @@ from .perf import Perf, available_mb
 from .provenance import Provenance
 from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
-from .util import ffprobe, read_json, run, sha256_file, stable_hash, write_json
+from .util import ffprobe, portable, read_json, run, sha256_file, stable_hash, write_json
 
 STAGE_VERSION = {"compile": 4, "render": 4, "normalize": 5, "film": 3}   # normalize 4: NEW-A4-03, 5: NEW-A7-01; compile 4: explicit --cues (A5); render 4: software capture default (A7)
 STAMP = ".aether-compile.json"
@@ -224,7 +224,7 @@ class Producer:
                     shutil.copy2(plan.source, cand / "screenplay.json")
                 with P.stage("manifest"):
                     manifest = self._manifest(plan, results, film, gid, time.perf_counter() - t0)
-                    write_json(cand / "manifest.json", manifest)
+                    write_json(cand / "manifest.json", portable(manifest, [(cand, ""), (self.s.root, "<project>"), (Path.home(), "~")]))
             except BaseException as exc:
                 (cand / "error.txt").write_text("".join(traceback.format_exception(exc))[-20000:], encoding="utf-8")
                 P.write(logs / "perf.json")

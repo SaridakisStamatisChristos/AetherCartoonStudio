@@ -3,12 +3,12 @@
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: ACTIVE
-branch: campaign-a/a9-release-qualification   # from main c86acfa (A8 merge, owner-approved 2026-12-01)
-head: (A9 branch head; candidate code 9b38e9b; reconcile with git on resume)
+branch: campaign-a/a10-release-handoff   # from main d2df8e2 (A9 merge, owner-approved 2026-12-02)
+head: (A10 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: A8   # PRs #1-#8 merged into main by owner approval (tested SHAs 5f6ea34, c52b01d, 88a4895, 94b85b0, 83570a7, e90069b, ea1d123, abe3124 are ancestors of main); A8 merge commit c86acfa
-active_milestone: A9   # implementation and gate runs complete; awaiting independent review result + owner decision
+last_accepted_milestone: A9   # PRs #1-#9 merged by owner approval; A9 merge commit d2df8e2 (main CI 6/6)
+active_milestone: A10   # handoff set + SEC-2/3/5 done; awaiting CI on the final head, then PR and the owner's release decision + licence answers
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -104,13 +104,19 @@ findings:
     environment: local Windows 11, Ryzen 9 7845HX, 15.2 GB (1.4-3.5 GB free during runs); unit 363 passed / 10 skipped locally
     limitation: NEW-A8-05 open (motion false failure after an edit; fails safe); n=1; one machine; 2-minute fixture not re-run after the A8 oracle changes (owner 1-minute rule)
   G9:
-    status: PASS pending owner acceptance   # required checks green on the exact candidate; independent review PASS WITH FINDINGS on e61cb28, P1 fixed in 9b38e9b and re-checked (evidence section 7)
+    status: PASS (accepted: PR #9 merged by the owner 2026-12-02 as d2df8e2)   # independent review PASS WITH FINDINGS on e61cb28, P1 fixed in 9b38e9b and re-checked
     tested_revision: 9b38e9b   # candidate code; later commits are docs/STATE only
     ci: fresh-provisioning dispatch 46827418622 on 9b38e9b 6/6 (unit 375/11 win, 370/16 ubuntu, 0 fail; E2E 8/8 both OS 0 skips; offline 1/1 + 1/1; no cache restores). Earlier: push 46777908129 6/6 (e61cb28), fresh 46770771692 6/6 (3c73f54). Cancelled runs (concurrency per ref) are listed in evidence section 6 and do not count
     local: unit 375/11 (9b38e9b); motion calibration 103/103 pos PASS, 66/66 frozen neg FAIL (9b38e9b); mutation 16/16 detected (9b38e9b); 1-minute A8 fixture cold+warm PASS (9b38e9b, film identical to A8); A4 negatives 164/166 + 2 N/A (369d2d3); real E2E 9/1 skip local (3c73f54)
     evidence: docs/campaign-a/evidence/A9-release-qualification-20261202.md; docs/SECURITY.md
     decisions: owner 2026-12-01 - independent reviewer = fresh agent session; Windows offline unsupported for certification; long-form = films <= 1 minute; dependency scans with online advisory lookups
     limitation: n=1; one machine; films <= 1 minute only (no long-film claim); Windows offline not enforced; motion peak no longer separates frozen negatives (mean does); P2 risks SEC-2/3/5 open; six licence questions open; NEW-A8-05 calibration not blind; 1-minute fixture audio_mix margin 2.2 dB (unchanged since A8)
+  A10:
+    status: HANDOFF READY (PR #10; fresh CI 46854200574 6/6 on 11c9c57)   # no gate of its own; G1-G9 hold on the candidate
+    evidence: docs/campaign-a/evidence/A10-release-handoff-20261202.md; docs/RELEASE-NOTES-v0.2.0.md; CHANGELOG.md; docs/SCHEMAS.md; docs/ACE-CONTRACT.md; docs/sbom/; tests/fixtures/reference/SUITE.json; docs/campaign-a/evidence/INDEX.md
+    done: SEC-2 hash-pinned Python deps (--require-hashes everywhere), SEC-3 portable manifest/verify, SEC-5 pytest 9.0.3; local productions at 0592f19 (1-min fixture cold+warm, hello, a-day-out) verified and MATCH the reference suite
+    owner_decided: 2026-12-02 licence questions closed - personal use only, no distribution (THIRD_PARTY_NOTICES.md); GSAP: no competing product
+    owner_pending: release decision (merge PR #10, bump 0.2.0, tag v0.2.0)
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
@@ -131,7 +137,7 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A9 complete on candidate 9b38e9b pending the owner: PR campaign-a/a9-release-qualification -> main is open (see evidence section 7 for the review). Re-check the PR's own CI before any merge; merge only on the owner's word merge. After merge: A10 (candidate handoff / release decision) needs owner approval to start; open owner items: six licence questions, SEC-2 hash-pinned Python deps, SEC-3 paths in manifests, pytest 9.0.3 upgrade."
+next_action: "A10: confirm CI on the final A10 head (push + fresh dispatch; never push while a fresh run is going), open the A10 PR, then ask the owner: release decision (merge PR, bump 0.2.0, tag) and the six licence questions. Campaign B needs separate owner approval."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A8 are merge commits on main; revert merge commits individually (#8 c86acfa ... #1) if needed. No user files or forks modified."
 ```
