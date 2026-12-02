@@ -284,6 +284,11 @@ def test_concurrency_kill_resume_failed_verification_portability(isolated, monke
     shutil.copytree(out2 / json.loads(before)["generation"], copy)
     assert verify_film(copy, write=False)["pass"]
     assert not any(str(tmp) in str(v) for v in json.loads((copy / "manifest.json").read_text())["output"].values() if isinstance(v, str))
+    # A10 / SEC-3: the published manifest and verify report carry no local absolute path (user name, project root).
+    for name in ("manifest.json", "verify.json"):
+        blob = json.dumps(json.loads((copy / name).read_text(encoding="utf-8")))
+        for local in (str(tmp), str(ROOT), str(Path.home())):
+            assert json.dumps(local)[1:-1] not in blob, (name, local)
 
     # 5. optional sidecars switched off: the new generation has none (no stale film.srt / film.jpg).
     d = json.loads(sp.read_text(encoding="utf-8"))

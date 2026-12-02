@@ -39,8 +39,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
-from .config import AetherError
-from .util import ffprobe, read_json, write_json
+from .config import ROOT, AetherError
+from .util import ffprobe, portable, read_json, write_json
 
 AUDIO_TOL_S = 0.05            # AAC frame (21.3 ms at 48 kHz) + encoder priming/padding, measured <= 16 ms
 CUE_LEN_TOL = 0.0101
@@ -451,8 +451,8 @@ def _verify(out_dir, mf, film, checks, limitations, pool, P, sheet, write) -> di
     st = [c["status"] for c in checks.values()]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else "PASS")
     report = {"schema": 2, "film": str(film), "status": status, "pass": status == "PASS", "checks": checks, "limitations": limitations}
-    if write:
-        write_json(out_dir / "verify.json", report)
+    if write:                                   # A10 / SEC-3: the written report carries no local paths
+        write_json(out_dir / "verify.json", portable(report, [(out_dir, ""), (ROOT, "<project>"), (Path.home(), "~")]))
     return report
 
 

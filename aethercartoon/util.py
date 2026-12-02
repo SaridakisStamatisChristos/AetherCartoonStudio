@@ -39,6 +39,28 @@ def write_json(path: os.PathLike | str, data) -> None:
     os.replace(tmp, p)
 
 
+def portable(obj, bases: list[tuple[os.PathLike | str, str]]):
+    """Copy of a JSON-like object whose strings no longer carry local absolute paths (A10 / SEC-3: published
+    manifests and reports included the OS user name). A string equal to, or under, one of ``bases`` (first match wins;
+    case-insensitive on Windows) is rewritten to ``label`` + the relative POSIX path; an empty label gives a bare
+    relative path (paths inside a generation folder). Other strings are unchanged."""
+    norm = [(os.path.normcase(os.path.abspath(b)).rstrip("\\/"), lab) for b, lab in bases]
+
+    def fix(v):
+        if isinstance(v, dict):
+            return {k: fix(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [fix(x) for x in v]
+        if isinstance(v, str) and len(v) > 2 and (os.path.isabs(v) or v[1:3] in (":\\", ":/")):
+            n = os.path.normcase(v)
+            for b, lab in norm:
+                if n == b or n.startswith(b + os.sep) or n.startswith(b + "/"):
+                    rel = v[len(b):].lstrip("\\/").replace("\\", "/")
+                    return (lab + "/" + rel if rel else lab) if lab else (rel or ".")
+        return v
+    return fix(obj)
+
+
 def read_json(path: os.PathLike | str):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
