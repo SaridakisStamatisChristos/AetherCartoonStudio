@@ -2,4 +2,4 @@
 
 Screenplay JSON -> Kokoro ONNX speech -> character-skill-build rig + lip-sync -> HyperFrames render -> FFmpeg film.
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"

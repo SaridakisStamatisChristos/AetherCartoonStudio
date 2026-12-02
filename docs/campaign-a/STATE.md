@@ -2,13 +2,13 @@
 
 ```yaml
 campaign: ACS-A-1.0
-lifecycle: ACTIVE
-branch: campaign-a/a10-release-handoff   # from main d2df8e2 (A9 merge, owner-approved 2026-12-02)
+lifecycle: QUALIFIED   # Campaign A complete: A1-A10 merged, v0.2.0 bumped (not tagged), personal use only
+branch: campaign-a/v0.2.0-version-bump   # from main e4e8751 (A10 merge, owner-approved 2026-12-02)
 head: (A10 branch head; reconcile with git on resume)
 parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
-last_accepted_milestone: A9   # PRs #1-#9 merged by owner approval; A9 merge commit d2df8e2 (main CI 6/6)
-active_milestone: A10   # handoff set + SEC-2/3/5 done; awaiting CI on the final head, then PR and the owner's release decision + licence answers
+last_accepted_milestone: A10   # PRs #1-#10 merged by owner approval; A10 merge commit e4e8751; version 0.2.0 bump PR follows
+active_milestone: none   # Campaign A done; Campaign B NOT authorized (needs owner approval)
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 gates:
   G1:
@@ -112,11 +112,11 @@ findings:
     decisions: owner 2026-12-01 - independent reviewer = fresh agent session; Windows offline unsupported for certification; long-form = films <= 1 minute; dependency scans with online advisory lookups
     limitation: n=1; one machine; films <= 1 minute only (no long-film claim); Windows offline not enforced; motion peak no longer separates frozen negatives (mean does); P2 risks SEC-2/3/5 open; six licence questions open; NEW-A8-05 calibration not blind; 1-minute fixture audio_mix margin 2.2 dB (unchanged since A8)
   A10:
-    status: HANDOFF READY (PR #10; fresh CI 46854200574 6/6 on 11c9c57)   # no gate of its own; G1-G9 hold on the candidate
+    status: ACCEPTED (PR #10 merged by the owner 2026-12-02 as e4e8751; fresh CI 46854200574 6/6 on 11c9c57, PR CI 46867351723 6/6 on ea2a8f2)
     evidence: docs/campaign-a/evidence/A10-release-handoff-20261202.md; docs/RELEASE-NOTES-v0.2.0.md; CHANGELOG.md; docs/SCHEMAS.md; docs/ACE-CONTRACT.md; docs/sbom/; tests/fixtures/reference/SUITE.json; docs/campaign-a/evidence/INDEX.md
     done: SEC-2 hash-pinned Python deps (--require-hashes everywhere), SEC-3 portable manifest/verify, SEC-5 pytest 9.0.3; local productions at 0592f19 (1-min fixture cold+warm, hello, a-day-out) verified and MATCH the reference suite
     owner_decided: 2026-12-02 licence questions closed - personal use only, no distribution (THIRD_PARTY_NOTICES.md); GSAP: no competing product
-    owner_pending: release decision (merge PR #10, bump 0.2.0, tag v0.2.0)
+    owner_decided_release: 2026-12-02 merge + bump to 0.2.0 (own PR); NOT tagged (owner said merge and bump)
   AC-14: {state: reproduced+repaired (bb8f876), note: "verifier audio 515 MB at 10 min -> ~40 MB any length; crops 2.9 GB -> 194 MB", regression: tests/test_audio_bounded.py, tests/test_bounded_crops.py, evidence/A7-ac14-equivalence.py (0 line diffs, real films + 6 negative controls)}
   AC-15: {state: measured experiment (1fce604), note: "GPU capture uses less CPU but is not reproducible (~20 % of frames differ run to run); software capture default, GPU opt-in, mode in render key"}
   NEW-A7-01: {state: found-by-oracle+repaired (bc541be), note: "-shortest AAC rounding shortened silent-scene audio; later scenes ~5.3 ms early per silent scene; audio_mix -33.9 dB", regression: test_silent_part_audio_is_exactly_as_long_as_its_video}
@@ -137,7 +137,7 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "A10: confirm CI on the final A10 head (push + fresh dispatch; never push while a fresh run is going), open the A10 PR, then ask the owner: release decision (merge PR, bump 0.2.0, tag) and the six licence questions. Campaign B needs separate owner approval."
+next_action: "Campaign A complete. Only open owner choice: whether to tag v0.2.0 (not requested so far). Campaign B (English modernization / ACE character engine / GUI) needs explicit owner approval; read docs/ACE-CONTRACT.md and tests/fixtures/reference/SUITE.json first."
 blockers: []
 rollback: "v0.1 is 6175e18. A1-A8 are merge commits on main; revert merge commits individually (#8 c86acfa ... #1) if needed. No user files or forks modified."
 ```

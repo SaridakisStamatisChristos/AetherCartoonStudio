@@ -1,6 +1,6 @@
 [project]
 name = "aethercartoon"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local, LLM-free cartoon production engine: screenplay JSON -> Kokoro speech -> lip-synced SVG rig -> HyperFrames render -> FFmpeg film."
 readme = "README.md"
 license = { text = "MIT" }
