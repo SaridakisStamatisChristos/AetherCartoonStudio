@@ -22,8 +22,9 @@ else
 fi
 
 [ -x "$ROOT/.venv/bin/python" ] || "$PY" -m venv "$ROOT/.venv"
-"$ROOT/.venv/bin/python" -m pip install -q --upgrade pip
-"$ROOT/.venv/bin/python" -m pip install -q -r "$ROOT/requirements.txt" -r "$ROOT/requirements-dev.txt"
+# A10 / SEC-2: hash-pinned installs (no unpinned pip self-upgrade); separate calls, packaging is pinned in both files.
+"$ROOT/.venv/bin/python" -m pip install -q --require-hashes -r "$ROOT/requirements.txt"
+"$ROOT/.venv/bin/python" -m pip install -q --require-hashes -r "$ROOT/requirements-dev.txt"
 "$ROOT/.venv/bin/python" -m pip check
 "$ROOT/.venv/bin/python" -m aethercartoon install-ffmpeg
 

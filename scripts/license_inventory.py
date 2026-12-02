@@ -31,7 +31,7 @@ def _req_names(path: Path) -> set:
     if not path.is_file():
         return set()
     return {re.split(r"[=<>!~\[; ]", ln.strip(), maxsplit=1)[0].lower().replace("_", "-")
-            for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith(("#", "-"))}
+            for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith(("#", "-"))}
 
 
 def python_rows() -> list[dict]:

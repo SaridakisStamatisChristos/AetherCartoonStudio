@@ -178,26 +178,26 @@ Packages whose declared licence is not plainly permissive:
 | attrs | 26.1.0 | MIT | direct |
 | cffi | 2.1.1 | MIT-0 | direct |
 | cloudpickle | 3.1.3 | BSD-3-Clause | direct |
-| colorama | 0.4.6 | BSD License | transitive |
 | dlinfo | 2.0.0 | MIT | direct |
 | espeakng-loader | 0.2.4 | MIT wrapper (upstream LICENSE, thewh1teagle/espeakng-loader); bundles espeak-ng: GPL-3.0-or-later | direct |
 | flatbuffers | 25.12.19 | Apache 2.0 | direct |
-| iniconfig | 2.3.1 | MIT | transitive |
 | joblib | 1.6.0 | BSD-3-Clause | direct |
 | kokoro-onnx | 0.6.1 | MIT (upstream LICENSE, thewh1teagle/kokoro-onnx) | direct |
 | numpy | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | direct |
 | onnxruntime | 1.32.0 | MIT License | direct |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | direct |
 | phonemizer | 3.6.0 | GNU General Public License v3 or later (GPLv3+) | direct |
-| pluggy | 1.7.0 | MIT | transitive |
 | protobuf | 7.36.2 | 3-Clause BSD License | direct |
 | pycparser | 3.12 | BSD-3-Clause | direct |
-| Pygments | 2.21.0 | BSD-2-Clause | transitive |
 | soundfile | 0.14.0 | BSD 3-Clause License | direct |
 | typing_extensions | 4.16.0 | PSF-2.0 | direct |
 | pip | 26.3 | MIT | tooling |
 | setuptools | 65.5.0 | MIT License | tooling |
+| colorama | 0.4.6 | BSD License | dev/test |
+| iniconfig | 2.3.1 | MIT | dev/test |
+| pluggy | 1.7.0 | MIT | dev/test |
 | psutil | 7.2.2 | BSD-3-Clause | dev/test |
-| pytest | 8.4.2 | MIT | dev/test |
+| Pygments | 2.21.0 | BSD-2-Clause | dev/test |
+| pytest | 9.0.3 | MIT | dev/test |
 
 Undeclared licences: none.

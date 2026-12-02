@@ -71,9 +71,9 @@ if (Test-Path (Join-Path $CharRoot 'tools\scene.py')) {
 $venvPy = Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path $venvPy)) { Say 'Creating .venv'; Invoke-Checked 'python -m venv' { & $python[0] $python[1..9] -m venv (Join-Path $root '.venv') } }
 Say 'Installing pinned Python requirements'
-Invoke-Checked 'pip install --upgrade pip' { & $venvPy -m pip install -q --upgrade pip }
-Invoke-Checked 'pip install -r requirements.txt' { & $venvPy -m pip install -q -r (Join-Path $root 'requirements.txt') }
-if ($Dev) { Invoke-Checked 'pip install -r requirements-dev.txt' { & $venvPy -m pip install -q -r (Join-Path $root 'requirements-dev.txt') } }
+# A10 / SEC-2: no unpinned pip self-upgrade; the bundled pip of Python 3.11 installs the hash-pinned files.
+Invoke-Checked 'pip install --require-hashes -r requirements.txt' { & $venvPy -m pip install -q --require-hashes -r (Join-Path $root 'requirements.txt') }
+if ($Dev) { Invoke-Checked 'pip install --require-hashes -r requirements-dev.txt' { & $venvPy -m pip install -q --require-hashes -r (Join-Path $root 'requirements-dev.txt') } }
 Invoke-Checked 'pip check' { & $venvPy -m pip check }
 
 Say "FFmpeg $($lock.ffmpeg.version) (pinned, project-local toolsfmpeg; a system FFmpeg is left as it is)"
