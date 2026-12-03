@@ -2,14 +2,24 @@
 
 ```yaml
 campaign: ACS-A-1.0
-lifecycle: QUALIFIED   # Campaign A complete: A1-A10 merged, v0.2.0 bumped (not tagged), personal use only
-branch: campaign-a/v0.2.0-version-bump   # from main e4e8751 (A10 merge, owner-approved 2026-12-02)
-head: (A10 branch head; reconcile with git on resume)
-parent: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb   # v0.1 audit anchor (previous main)
+lifecycle: REVIEWED_LOCAL   # post-A10 fixes verified locally; full candidate CI pending; historical qualification preserved below
+branch: review/claude-implementation-gaps
+head: 266be91dfaabde50ea7aec7192490b17ed75fd62   # tested implementation; checkpoint/evidence-only commit follows, reconcile git HEAD
+parent: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc   # main, merged v0.2.0 version bump (#11)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A10   # PRs #1-#10 merged by owner approval; A10 merge commit e4e8751; version 0.2.0 bump PR follows
-active_milestone: none   # Campaign A done; Campaign B NOT authorized (needs owner approval)
+active_milestone: post-A10 review   # corrective work only; Campaign B NOT authorized
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
+post_a10_review:
+  date: 2026-12-03
+  scope: cache transaction integrity, dependency identity across runs, verification exit behavior
+  baseline: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc
+  baseline_ci: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/46879138427 # inspected success; not candidate evidence
+  findings: [NEW-RV-01, NEW-RV-02, NEW-RV-03, NEW-RV-04]
+  local: "266be91: 403 passed / 11 expected skips; real E2E 3 passed / 0 skips; all four findings repaired"
+  candidate_ci: "UNVERIFIED as a full gate; run 47055328204 on 266be91: both unit + both offline jobs PASS, both E2E jobs in progress when recorded; recheck latest PR head"
+  pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/12 # draft, not merged
+  evidence: docs/campaign-a/evidence/REVIEW-20261203.md
 gates:
   G1:
     status: PASS                # CI run 46293274997 on 58b99ec: 4/4 jobs success, e2e 0 skips on both OS
@@ -137,9 +147,9 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "Campaign A complete. Only open owner choice: whether to tag v0.2.0 (not requested so far). Campaign B (English modernization / ACE character engine / GUI) needs explicit owner approval; read docs/ACE-CONTRACT.md and tests/fixtures/reference/SUITE.json first."
+next_action: "Inspect all six required CI jobs on the latest PR #12 head; resolve any failures, then mark ready for review. Owner approval is required for merge. No tag or Campaign B authorization."
 blockers: []
-rollback: "v0.1 is 6175e18. A1-A8 are merge commits on main; revert merge commits individually (#8 c86acfa ... #1) if needed. No user files or forks modified."
+rollback: "Review fixes are isolated on review/claude-implementation-gaps; abandon/revert this PR to retain main 4b6603a. Historical v0.1 anchor is 6175e18. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")

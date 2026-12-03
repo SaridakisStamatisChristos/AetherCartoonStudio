@@ -179,7 +179,13 @@ class SpeechEngine:
 
 def _wav_meta_problem(path: Path, meta: dict) -> str | None:
     try:
-        validate_wav(path, meta)
+        measured = validate_wav(path)
     except AetherError as exc:
         return str(exc)
+    for key, value in measured.items():
+        recorded = meta.get(key)
+        valid_type = (type(recorded) is int if key != "duration_s"
+                      else type(recorded) in (int, float))
+        if not valid_type or recorded != value:
+            return f"WAV {key} {recorded!r} != measured {value!r}"
     return None

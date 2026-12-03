@@ -49,8 +49,9 @@ def cmd_produce(a) -> int:
         return 0
     state = manifest["published"]["state"]
     if state == "unverified":
-        print("note: --no-verify result kept under unverified/ and NOT published (CURRENT.json unchanged)")
-    return {"verified": 0, "unverified": 0, "failed": 2}[state]
+        reason = "--no-verify result" if a.no_verify else "required verification is incomplete; result"
+        print(f"note: {reason} kept under unverified/ and NOT published (CURRENT.json unchanged)")
+    return {"verified": 0, "unverified": 0 if a.no_verify else 2, "failed": 2}[state]
 
 
 def cmd_batch(a) -> int:
