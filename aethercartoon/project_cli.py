@@ -13,8 +13,11 @@ from .project_store import ProjectStore, read_limited
 
 def register(parser):
     sub = parser.add_subparsers(dest="project_command", required=True)
-    from .narrative_cli import register as register_plan
-    register_plan(sub.add_parser("plan", help="offline narrative plan proposal"))
+    from .narrative_cli import register as register_plan, register_review, register_commit, register_measure
+    register_plan(sub.add_parser("plan", help="narrative plan proposal (offline by default)"))
+    register_review(sub.add_parser("plan-revise",help="create a separate manual proposal revision"))
+    register_commit(sub.add_parser("plan-commit",help="commit reviewed authored plan; approval separate"))
+    register_measure(sub.add_parser("voice-measure",help="measure existing local PCM WAV"))
     for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)

@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from . import schema as S
 from .config import AetherError
 from .project_schema import Artifact, canonical, sha, ident, ids, seconds, fields, records, text, span
-from .creative_provider import Request, Replay, Manual, Creative, MAX_CONTEXT
+from .creative_provider import Request, Replay, Manual, Creative, ProviderError, MAX_CONTEXT
+from dataclasses import replace
 
-PROMPT_VERSION = "narrative-v1"
+PROMPT_VERSION = "narrative-v2"
 MODES = {"clip","dialogue","lesson","short","episode"}
 MAX_SCENES = 200
 MAX_TURNS = 500
@@ -147,7 +148,7 @@ def validate_outline(value, context):
     for i,r in enumerate(rows):
         for k in ("goal","conflict","change","entry","exit","shot_intent"):
             _bounded_text(r[k],k)
-        if r["location_id"] not in loc:
+        if ident(r["location_id"],"location_id") not in loc:
             _error("LOCATION_UNRESOLVED",str(r["location_id"]))
         speakers=_identity_set(r["cast"],"scene.cast")
         if not speakers or not speakers<=set(cast) or len(speakers)>c["max_cast"]:
@@ -157,8 +158,10 @@ def validate_outline(value, context):
         deps=_identity_set(r["depends_on"],"scene.depends_on")
         if not deps<=prior or (i>0 and not deps):
             _error("SCENE_DEPENDENCY","dependency must refer to an earlier scene")
-        if i and rows[i-1]["id"] in deps and r["entry"]!=rows[i-1]["exit"]:
-            _error("STATE_CONTRADICTION","adjacent scene entry differs from prior exit")
+        # C3 supports linear narrative dependencies; C4 will support explicit
+        # non-linear and simultaneous timelines. Reject bypassed adjacent state.
+        if i and (rows[i-1]["id"] not in deps or r["entry"]!=rows[i-1]["exit"]):
+            _error("STATE_CONTRADICTION","adjacent scene entry or dependency differs from prior exit")
         prior.add(r["id"])
         required.update(ids(r["beats"],"scene.beats"))
         S.number(r["estimated_seconds"],"estimated_seconds",lo=0,hi=86400,lo_open=True)
@@ -241,7 +244,7 @@ def _select_scene_context(context,row):
 
 
 def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output_tokens=2048,
-              cancellation=lambda:False,review_mode="manual"):
+              cancellation=lambda:False,review_mode="manual",checkpoint=None,repair_attempts=0):
     """Provider stages share schemas; provider never accepts/commits a plan.
 
     Every result is revalidated by this independent local contract before use.
@@ -250,6 +253,7 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
     a,d,sources=validate_brief(brief)
     cast,loc,assets,c,profiles=validate_context(context)
     ident(run_id,"run_id")
+    S.integer(repair_attempts,"repair_attempts",lo=0,hi=2)
     if review_mode!="manual":
         _error("REVIEW_MODE","C3 only permits manual review")
     policy=d["provider_policy"]
@@ -260,16 +264,43 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
             _error("PROVIDER_POLICY","external planning/billing not authorized by brief")
     elif policy["mode"]=="configured":
         _error("PROVIDER_POLICY","configured brief requires explicit configured adapter")
+    if repair_attempts and not isinstance(provider,Creative):
+        _error("REPAIR_POLICY","automatic bounded correction is configured-provider only")
+    if checkpoint is not None:
+        checkpoint.bind({"brief":a.sha256,"context":sha(canonical(context)),"run":run_id,"model":model,
+                         "prompt_version":PROMPT_VERSION,"provider":provider.capabilities(),"repair_attempts":repair_attempts})
     def invoke(task,operation,pack,caps,schema,validator):
         if cancellation():
             _error("CANCELLED","planning cancelled")
-        req=_request(run_id,task,operation,model,pack,caps,output_tokens)
+        # C2 operation IDs are unique across all runs in a shared provider ledger.
+        # Keep stage identity stable across interruption and different project runs.
+        op="stage-"+sha(canonical({"run":run_id,"brief":a.sha256,"stage":operation}))[:48]
+        req=_request(run_id,task,op,model,pack,caps,output_tokens)
+        identity=req.identity(schema)
         kw={"semantic":validator,"cancellation":cancellation}
+        if checkpoint is not None:
+            value=checkpoint.get(identity,schema,validator)
+            if value is not None:
+                return value,identity
         if isinstance(provider,Creative):
             kw["offline"]=offline
-        value=provider.generate_structured(req,schema,**kw)
-        validator(value)
-        return value,req.identity(schema)
+        previous=None
+        for attempt in range(repair_attempts+1):
+            current=req if attempt==0 else replace(req,operation="repair-"+sha(canonical({"operation":op,"attempt":attempt}))[:48])
+            try:
+                if attempt:
+                    value=provider.generate_structured(current,schema,**kw,retry_of=previous,correction=True)
+                else:
+                    value=provider.generate_structured(current,schema,**kw)
+                validator(value)
+                if checkpoint is not None:
+                    checkpoint.put(identity,value,schema,validator)
+                return value,identity
+            except ProviderError as e:
+                if e.code not in ("INVALID_RESPONSE","EXISTING_INVALID_RESPONSE") or attempt>=repair_attempts:
+                    raise
+                previous=current.operation
+        raise AssertionError("bounded repair loop")
     # Scope the provider context explicitly; no database, files or prior prompts.
     base={k:d[k] for k in ("concept","genre","audience","language","duration_seconds","aspect","fps","style","mode","constraints","sources")}
     caps={"characters":context["characters"],"locations":context["locations"],"assets":context["assets"],
@@ -296,7 +327,7 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
         report=check(value)
         timings.append(report["estimated_seconds"])
         flags.extend(report["review_flags"])
-        hashes[row["id"]]=h
+        hashes["scene:"+row["id"]]=h
         sc={"schema_version":1,"project_id":a.project_id,"revision":a.revision,"kind":"scene-plan","id":row["id"],
             "data":{"location_id":row["location_id"],"story_time":sum(timings[:-1]),"cast":row["cast"],"beats":row["beats"],
                     "dialogue":[{k:t[k] for k in ("id","speaker","text")} for t in value["dialogue"]],
@@ -314,6 +345,7 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
         flags.append("LESSON_FACT_REVIEW_REQUIRED")
     # Quality is never inferred from schema or fixture tests.
     flags.append("EDITORIAL_REVIEW_REQUIRED")
+    flags.append("VOICE_DURATION_RECONCILIATION_REQUIRED") if c["dialogue_mode"]!="silent" else None
     body={"schema_version":1,"brief_sha256":a.sha256,"context_sha256":sha(canonical(context)),
           "prompt_version":PROMPT_VERSION,"stage_request_sha256":hashes,"artifacts":artifacts,
           "timing":{"estimated_seconds":total,"target_seconds":d["duration_seconds"],"basis":"owner voice observations; no synthesized duration"},

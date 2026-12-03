@@ -82,3 +82,6 @@ fc7e110d8ad44477055edf3793aebbac9fb823fe Linux units passed; Windows failed new 
 
 ## C2 verified; C3 first narrative slice
 Exact C2 head b5c462984d08632c49d2708a2afff395da9f2782 passed 47208809001 and 47208808889: 594 Windows, 587 Linux tests passed, zero failures. C2 deterministic/offline adapter and budget gate passes within implemented scope, live provider behavior unverified. C3 staged narrative implementation starts; see C3-NARRATIVE.md. No render, no live request, no main change or merge. C3 remains IN_PROGRESS.
+
+## C3 first batch verified; second batch
+4d63e1be3b2b19866cd03f56ac2c97f6836d9326 green: 615 Windows / 608 Linux passes, zero failures. C3 second batch adds run-bound operation IDs, stage checkpoints, configured opt-in CLI, bounded corrective path, manual supersession and CAS commit, PCM measurement evidence. Actual A voice measurements and independent editorial quality evidence remain open. No renderer or dependency changes. C3 IN_PROGRESS until exact-head CI and evidence audit.
