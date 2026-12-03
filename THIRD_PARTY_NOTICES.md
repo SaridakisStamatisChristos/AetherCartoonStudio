@@ -10,7 +10,7 @@ installed Python distribution) is `docs/LICENSES.md` (`scripts/license_inventory
 
 | Component | Version / pin | License | How it is used |
 |---|---|---|---|
-| character-skill-build (fork of tinhthanh/character-skill-build) | commit `59e01db2` | MIT | External checkout; scene compiler, SVG/GSAP rig, mouth cues. Not modified. |
+| character-skill-build (fork of tinhthanh/character-skill-build) | commit `1187f6e3` | MIT | External pinned fork; scene compiler, SVG/GSAP rigs, Foundry and mouth cues. Original copyright and license notices preserved. |
 | GSAP (vendored inside character-skill-build) | 3.15.1 | GreenSock Standard License (https://gsap.com/standard-license) | Runs inside each composition. Its terms apply to any redistribution of compositions or an editor that embeds it. |
 | HyperFrames CLI (`hyperframes` on npm, heygen-com/hyperframes) | 0.9.52 + 125 transitive packages locked in `packaging/hyperframes/package-lock.json` | Apache-2.0 (graph: MIT/Apache-2.0/ISC/BSD/0BSD/CC0, plus LGPL-3.0-or-later libvips in sharp's prebuilt binaries) | Local frame capture and encoding, installed by `aether install-renderer` (`npm ci`) into `tools/hyperframes/` and run directly (no `npx`). No cloud service, account or telemetry (`HYPERFRAMES_NO_TELEMETRY=1`). |
 | chrome-headless-shell (Chrome for Testing) | 152.0.7977.30, pinned by the HyperFrames CLI; tree digest stamped at provisioning | Chromium BSD-3-Clause + bundled third-party licences (`LICENSE.headless_shell` next to the binary) | The browser HyperFrames captures frames with, provisioned into `tools/hyperframes/` and passed explicitly (`HYPERFRAMES_BROWSER_PATH`). |

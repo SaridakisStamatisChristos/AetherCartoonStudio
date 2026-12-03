@@ -1,9 +1,13 @@
 # Character-engine dependency contract (A10 freeze for a future ACE fork)
 
-What AetherCartoonStudio requires from the character engine (today: `character-skill-build` at commit `59e01db`,
-read-only). A successor engine (Campaign B, "ACE") must satisfy this contract, or the engine and verifier must be
-changed in the same milestone, with this file and the compatibility tests updated. Nothing here authorizes work on the
-fork; it records the current boundary.
+This preserves Studio's A10 requirements from the original `59e01db` dependency.
+The Campaign B integration branch selects character-engine candidate `1187f6e3`.
+Its additive pinned character, environment, mechanical and costume contracts are
+documented in [FOUNDRY-ADAPTER.md](campaign-b/FOUNDRY-ADAPTER.md), with independent
+verification and compatibility tests. Candidate adoption remains provisional
+until the remaining [B12 gates](campaign-b/STATE.md) close. The owner's current
+Campaign B request authorizes that scoped fork/integration work; no merge or
+release follows from this contract.
 
 ## 1. Inputs the engine gives the compiler
 

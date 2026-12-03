@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:d3526d61-f738-8d3d-3a99-700237e0740d",
+ "serialNumber": "urn:uuid:4e4db2be-44d0-a30b-5b3d-903a12a51258",
  "version": 1,
  "metadata": {
   "component": {
@@ -28,7 +28,7 @@
   "properties": [
    {
     "name": "aether:lock-sha256",
-    "value": "b96b762f2f2496a9913ac2b779eaf2b8dd120c611548978571dc9603a57583f7"
+    "value": "998ec57543baaaede96088ee0fc79fc86df7d38658f74d73d58153cb6779e497"
    }
   ]
  },
@@ -37,7 +37,7 @@
    "type": "application",
    "bom-ref": "git:character-skill-build",
    "name": "character-skill-build",
-   "version": "59e01db29626fd90a265a8d4b5b30b45a7c4f133",
+   "version": "1187f6e3e6a2b5fa70f122dd123749badcd75b99",
    "scope": "required",
    "licenses": [
     {
@@ -46,11 +46,11 @@
      }
     }
    ],
-   "description": "External checkout: scene compiler, SVG rig, mouth cues. Not modified, not redistributed.",
+   "description": "External pinned fork: scene compiler, SVG rigs, Foundry and mouth cues. Original notices preserved; not redistributed here.",
    "properties": [
     {
      "name": "aether:commit",
-     "value": "59e01db29626fd90a265a8d4b5b30b45a7c4f133"
+     "value": "1187f6e3e6a2b5fa70f122dd123749badcd75b99"
     }
    ]
   },

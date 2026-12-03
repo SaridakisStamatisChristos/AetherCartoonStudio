@@ -51,6 +51,10 @@ def python_rows() -> list[dict]:
             lic = "; ".join(c.split("::")[-1].strip() for c in (m.get_all("Classifier") or []) if c.startswith("License ::")) or "UNDECLARED"
         role = "tooling" if key in ("pip", "setuptools", "wheel") else ("dev/test" if key in dev and key not in runtime else
                                                                          ("direct" if key in runtime else "transitive"))
+        # Provisioned locally for the external character-engine qualification;
+        # it is not a dependency in Studio's production requirements graph.
+        if key == "pillow" and key not in runtime:
+            role = "qualification tooling"
         rows.append({"name": name, "version": d.version, "license": lic, "role": role})
     return sorted(rows, key=lambda r: (r["role"] == "dev/test", r["role"] == "tooling", r["name"].lower()))
 
@@ -73,7 +77,7 @@ def native_rows(lock: dict) -> list[dict]:
     ff = lock["ffmpeg"]
     return [
         {"name": "character-skill-build (fork)", "pin": csb["commit"][:12], "license": "MIT",
-         "use": "External checkout: scene compiler, SVG rig, mouth cues. Not modified, not redistributed."},
+         "use": "External pinned fork: scene compiler, SVG rigs, Foundry and mouth cues. Original notices preserved; not redistributed here."},
         {"name": "GSAP (vendored in character-skill-build)", "pin": "3.15.1", "license": "GreenSock Standard License (gsap.com/standard-license), not OSI",
          "use": "Runs inside every composition and therefore inside the renderer. Separate terms."},
         {"name": "HyperFrames CLI (npm `hyperframes`)", "pin": lock["hyperframes_cli"], "license": "Apache-2.0",

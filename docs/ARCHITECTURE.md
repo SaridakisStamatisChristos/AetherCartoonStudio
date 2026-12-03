@@ -36,8 +36,8 @@ flowchart LR
         C[compat/win/ shims]
         K[aether.lock.json pins]
     end
-    subgraph EXT["External, pinned, unmodified"]
-        CSB["character-skill-build fork<br/>~/character-skill-build @ 59e01db"]
+    subgraph EXT["External pinned dependencies"]
+        CSB["character-skill-build fork<br/>candidate @ 1187f6e3"]
         HFN["hyperframes CLI 0.9.52<br/>(npm cache)"]
         HFS["hyperframes fork source<br/>~/hyperframes @ da8c087 (dev only)"]
         KOK["Kokoro v1.0 ONNX model + voices<br/>models/kokoro (SHA-256 pinned)"]
