@@ -99,6 +99,9 @@ def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pos
     for r in res.get("rigs") or []:
         if r.get("host"):
             r["host"] = cast_name(r["host"])
+    for r in res.get("foundryRigs") or []:
+        if r.get("host"):
+            r["host"] = cast_name(r["host"])
     for sample in res["samples"]:
         for c in sample.get("chars", []):
             if c.get("host"):

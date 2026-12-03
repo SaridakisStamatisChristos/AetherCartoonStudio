@@ -257,6 +257,32 @@ def test_fingerprint_tracks_relevant_content_not_head_only(fake_csb):
     assert "tools/scenelib/new.py" in csb_fingerprint(fake_csb)["dirty"]
 
 
+@pytest.mark.parametrize("relative", [
+    "foundry/b11-cast.mjs", "foundry/core.mjs", "foundry/collections/b113-people.json",
+    "foundry/collections/b72-catalog.json", "foundry/collections/b9-environments.json",
+])
+def test_foundry_inputs_invalidate_compositions_and_fail_strict_policy(fake_csb, relative):
+    """The native compiler executes Foundry modules and resolves their catalogs outside dist/."""
+    path = fake_csb / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("original\n", encoding="utf-8")
+    _git(fake_csb, "add", "--", relative)
+    _git(fake_csb, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "foundry fixture")
+    before = csb_fingerprint(fake_csb)
+    settings = Settings(char_root=fake_csb)
+    settings.lock["dependencies"]["character-skill-build"]["commit"] = before["commit"]
+    _prov(settings, "strict", before).check()
+
+    # Same HEAD and filename, different executed module / catalog bytes.
+    path.write_text("changed\n", encoding="utf-8")
+    after = csb_fingerprint(fake_csb)
+    assert before["commit"] == after["commit"]
+    assert after["content_sha256"] != before["content_sha256"]
+    assert relative in after["dirty"]
+    with pytest.raises(AetherError, match="uncommitted relevant changes"):
+        _prov(settings, "strict", after).check()
+
+
 def _prov(settings, mode, csb):
     p = Provenance.__new__(Provenance)
     p.s, p.mode, p.csb, p.hyperframes = settings, mode, csb, settings.hyperframes_version

@@ -663,6 +663,8 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
 
 
 def check_continuity(exp, probes, probe_errors) -> dict:
+    from . import foundry
+
     problems, cast, digests = [], {}, {}
     for sc in exp.scenes:
         for f in ("character.slim.js", "gsap.min.js"):
@@ -677,11 +679,37 @@ def check_continuity(exp, probes, probe_errors) -> dict:
         for r in probes[sc.id].get("rigs") or []:
             if r.get("host"):
                 rigs.setdefault(r["host"], r.get("rig"))
+        observed_foundry = {}
+        for r in probes[sc.id].get("foundryRigs") or []:
+            host = r.get("host")
+            if host in observed_foundry:
+                problems.append(f"{sc.id}: duplicate Foundry creation for {host!r}")
+            observed_foundry[host] = r
+            if host:
+                rigs.setdefault(host, r.get("rig"))
         for name, c in sc.cast.items():
             entry = cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})
             entry["scenes"].append(sc.id)
             lib = exp.library.get(name, {})
-            want = lib.get("rig") or lib.get("species") or "narrator"
+            want = foundry.identity(lib)
+            if "foundry" in lib:
+                pin = lib["foundry"]
+                actual = observed_foundry.get(name)
+                definition = pin["definition"]
+                expected_definition = definition["base"] if pin["kind"] == "visual" else definition
+                expected_selection = definition["selection"] if pin["kind"] == "visual" else None
+                if actual is None:
+                    problems.append(f"{sc.id}: {name!r} has no observed Foundry factory creation")
+                elif (actual.get("definition") != expected_definition
+                      or actual.get("selection") != expected_selection):
+                    problems.append(f"{sc.id}: {name!r} Foundry identity/wardrobe differs from its pinned definition")
+                if name not in rigs:
+                    problems.append(f"{sc.id}: {name!r} has no rig in the rendered composition")
+                elif actual and rigs[name] != actual.get("rig"):
+                    problems.append(f"{sc.id}: {name!r} sequence uses another Foundry rig")
+                continue
+            if name in observed_foundry:
+                problems.append(f"{sc.id}: {name!r} unexpectedly uses a Foundry factory for a legacy identity")
             if want == "narrator":
                 if name in rigs:
                     problems.append(f"{sc.id}: narrator {name!r} has an on-screen rig")
@@ -692,13 +720,15 @@ def check_continuity(exp, probes, probe_errors) -> dict:
                 problems.append(f"{sc.id}: {name!r} is drawn with rig {rigs[name]!r}, the library says {want!r}")
         for host in set(rigs) - set(sc.cast):
             problems.append(f"{sc.id}: unexpected rig host {host!r}")
+        for host in set(observed_foundry) - set(sc.cast):
+            problems.append(f"{sc.id}: unexpected Foundry rig host {host!r}")
     for f, d in digests.items():
         if len(d) > 1:
             problems.append(f"{f} differs between scenes ({len(d)} versions)")
     if probe_errors:
         return {"status": "FAIL" if problems else "UNVERIFIED", "reason": "; ".join(sorted(set(probe_errors.values()))), "problems": problems}
     return {"status": "FAIL" if problems else "PASS", "cast": cast, "recurring": [n for n, c in cast.items() if len(c["scenes"]) > 1],
-            "problems": problems, "scope": "DOM rig identity per scene + runtime bundle digest; voices bound by speech keys (timeline)"}
+            "problems": problems, "scope": "DOM rig identity and observed Foundry definitions per scene + runtime bundle digest; voices bound by speech keys (timeline)"}
 
 
 def check_captions(exp, plans, probes, probe_errors) -> dict:

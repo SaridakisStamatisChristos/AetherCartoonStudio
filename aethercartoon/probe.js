@@ -78,6 +78,12 @@
     });
     // A8 / NEW-A8-04: every rig the composition created on the page (probe_registry.js), with or without steps.
     out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.slice() : null;
+    out.foundryRigs = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (r) {
+      return r.host && r.host.id && r.host.isConnected;
+    }).map(function (r) {
+      return { host: r.host.id, rig: r.rig.publicId || null,
+        definition: r.definition, selection: r.selection };
+    });
     var cap = document.getElementById('caption');
     out.samples = (cfg.times || []).map(function (t) {
       seek(root, tl, t);

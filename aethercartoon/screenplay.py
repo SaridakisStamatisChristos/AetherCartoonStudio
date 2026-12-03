@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import schema as S
+from . import foundry
 from .config import AetherError, Settings
 
 FILM_KEYS = {"title", "id", "output", "canvas", "transition", "subtitles", "poster", "intro", "outro", "scenes", "library", "seed", "_about", "description"}
@@ -32,8 +33,8 @@ SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
 TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
 # Per-scene placement keys a screenplay may set on a library character (upstream CHARACTER_KEYS minus identity).
 PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub"}
-IDENTITY_KEYS = {"id", "rig", "species", "height", "voice"}
-LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears"}
+IDENTITY_KEYS = {"id", "rig", "species", "height", "voice", "foundry"}
+LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears", "foundry"}
 LANGS = ("en-us", "en-gb")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")        # no '-': speech files are named <who>-<key>.wav
@@ -97,6 +98,10 @@ def validate_library(data, where: str) -> dict:
             S.fail(p, "names are lowercase letters, digits and '_' (max 32), starting with a letter")
         S.obj(c, p, allowed=LIBRARY_KEYS)
         narrator = S.get(c, "narrator", p, S.boolean, False)
+        if "foundry" in c:
+            foundry.validate_pin(c["foundry"], f"{p}.foundry")
+            if set(c) & {"rig", "species", "narrator", "wears"}:
+                S.fail(p, "Foundry identity and wardrobe must come exclusively from the pinned definition")
         S.get(c, "rig", p, S.string, min_len=1, max_len=64)
         S.get(c, "species", p, S.string, min_len=1, max_len=64)
         S.get(c, "description", p, S.string, max_len=S.MAX_TEXT)
@@ -114,8 +119,8 @@ def validate_library(data, where: str) -> dict:
         if narrator:
             if not voice:
                 S.fail(p, "a narrator needs a voice")
-        elif not (c.get("rig") or c.get("species")):
-            S.fail(p, "needs a 'rig' or a 'species' (or narrator: true)")
+        elif not (c.get("rig") or c.get("species") or c.get("foundry")):
+            S.fail(p, "needs a 'rig' or a 'species', or a pinned 'foundry' (or narrator: true)")
         elif "height" not in c:
             S.fail(p, "needs a 'height'")
     return chars
@@ -297,6 +302,11 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
         if lib.get("narrator"):
             entry["narrator"] = True
         else:
+            if "foundry" in lib:
+                allowed = {"name", "x", "z", "faces", "side"}
+                if set(placement) - allowed:
+                    S.fail(cp, "Foundry placement supports x/z/faces/side; use pinned wardrobe")
+                entry["foundry"] = copy.deepcopy(lib["foundry"])
             if lib.get("rig"):
                 entry["id"] = lib["rig"]
             if lib.get("species"):
@@ -306,7 +316,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
                 entry["wears"] = lib["wears"]
             entry.update({k: copy.deepcopy(v) for k, v in placement.items() if k != "name"})
         chars.append(entry)
-        cast[name] = {"rig": lib.get("rig") or lib.get("species") or "narrator", "voice": lib.get("voice")}
+        cast[name] = {"rig": foundry.identity(lib), "voice": lib.get("voice")}
     up["characters"] = chars
     sounds = _sounds(sc["sounds"], f"{p}.sounds", cast) if "sounds" in sc else {}
     if sounds:
@@ -323,6 +333,8 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             S.fail(f"{p}.script", f"turn {n}: 'who' = {who!r} is not in this scene's characters")
         if "say" in turn and "audio" not in turn:
             lib = library[who]
+            if "foundry" in lib and not foundry.human(lib["foundry"]):
+                S.fail(f"{p}.script", f"turn {n}: Foundry non-human speech is not supported")
             if not lib.get("voice"):
                 S.fail(f"{p}.script", f"turn {n}: {who!r} speaks but has no voice in the library")
             turn["say"] = turn["say"].strip()

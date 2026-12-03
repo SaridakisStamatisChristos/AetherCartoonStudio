@@ -7,6 +7,26 @@
   'use strict';
   var V = window.VGCharacter;
   window.__AETHER_RIGS = [];
+  window.__AETHER_FOUNDRY_RIGS = [];
+  // Observe the actual factory return, separately from its generated registry ID.
+  // The factory global is assigned by the later local Foundry loader. Its API is
+  // frozen, so wrap the global assignment and return every created object intact.
+  var foundryAPI;
+  Object.defineProperty(window, 'ACEB11Cast', {
+    configurable: true,
+    get: function () { return foundryAPI; },
+    set: function (api) {
+      var wrapped = Object.assign({}, api);
+      wrapped.create = function (host, name) {
+        var made = api.create.apply(api, arguments);
+        window.__AETHER_FOUNDRY_RIGS.push({ host: host, rig: made.rig,
+          definition: JSON.parse(JSON.stringify(made.definition)),
+          selection: made.selection ? JSON.parse(JSON.stringify(made.selection)) : null });
+        return made;
+      };
+      foundryAPI = Object.freeze(wrapped);
+    }
+  });
   if (!V) return;
   [['createCharacter', 'id'], ['createPet', 'species']].forEach(function (pair) {
     var name = pair[0], key = pair[1], orig = V[name];
