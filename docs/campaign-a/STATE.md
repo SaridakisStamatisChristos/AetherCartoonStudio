@@ -2,13 +2,13 @@
 
 ```yaml
 campaign: ACS-A-1.0
-lifecycle: REVIEWED_LOCAL   # post-A10 fixes verified locally; full candidate CI pending; historical qualification preserved below
-branch: review/claude-implementation-gaps
-head: 266be91dfaabde50ea7aec7192490b17ed75fd62   # tested implementation; checkpoint/evidence-only commit follows, reconcile git HEAD
-parent: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc   # main, merged v0.2.0 version bump (#11)
+lifecycle: PERFORMANCE_INSPECTED   # exploratory results recorded; no production defaults changed
+branch: perf/video-speed-inspection
+head: ab162e017811913e0ff12e7761fd10976b56848c   # benchmarked runtime; report-only commit follows, reconcile git HEAD
+parent: ab162e017811913e0ff12e7761fd10976b56848c   # based on PR #12, not merged
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A10   # PRs #1-#10 merged by owner approval; A10 merge commit e4e8751; version 0.2.0 bump PR follows
-active_milestone: post-A10 review   # corrective work only; Campaign B NOT authorized
+active_milestone: post-A10 speed inspection   # research complete; Campaign B NOT authorized
 requirements: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10]
 post_a10_review:
   date: 2026-12-03
@@ -17,9 +17,19 @@ post_a10_review:
   baseline_ci: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/46879138427 # inspected success; not candidate evidence
   findings: [NEW-RV-01, NEW-RV-02, NEW-RV-03, NEW-RV-04]
   local: "266be91: 403 passed / 11 expected skips; real E2E 3 passed / 0 skips; all four findings repaired"
-  candidate_ci: "UNVERIFIED as a full gate; run 47055328204 on 266be91: both unit + both offline jobs PASS, both E2E jobs in progress when recorded; recheck latest PR head"
-  pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/12 # draft, not merged
+  candidate_ci: "PASS on ab162e0: run 47056384185, all 6/6 jobs success; both E2E and both offline no-skip gates passed"
+  pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/12 # ready for review, not merged
   evidence: docs/campaign-a/evidence/REVIEW-20261203.md
+speed_inspection:
+  date: 2026-12-03
+  runtime_revision: ab162e017811913e0ff12e7761fd10976b56848c
+  workload: "a-day-out, 69.8 seconds, 1080p30 looks, cold then warm, n=1 per profile"
+  baseline: "PASS; cold 397.77 s, warm 35.05 s, 1 capture worker; free RAM initially 3059 MB"
+  scene_release_serial_2_workers: "EXPERIMENTAL PASS; cold 304.14 s, warm 33.14 s; byte-identical film; free RAM initially 3875 MB"
+  utterance_release_ahead_2_workers: "REJECTED; memory guard stopped child at 68.71 s; no verified film"
+  limits: "different initial free RAM confounds total-gain attribution; one machine/n=1; not a new qualified production mode"
+  production_changes: none
+  evidence: docs/campaign-a/evidence/PERF-20261203.md
 gates:
   G1:
     status: PASS                # CI run 46293274997 on 58b99ec: 4/4 jobs success, e2e 0 skips on both OS
@@ -147,9 +157,9 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "Inspect all six required CI jobs on the latest PR #12 head; resolve any failures, then mark ready for review. Owner approval is required for merge. No tag or Campaign B authorization."
+next_action: "Review the measured speed investigation. The next implementation candidate is budgeted TTS lifetime/preparation/capture scheduling, with matched-memory holdout tests before default changes. PR #12 is green and awaits owner merge approval. No tag or Campaign B authorization."
 blockers: []
-rollback: "Review fixes are isolated on review/claude-implementation-gaps; abandon/revert this PR to retain main 4b6603a. Historical v0.1 anchor is 6175e18. No user files or forks modified."
+rollback: "The performance branch contains reports/research protocols only; leaving it unmerged retains all defaults. Review fixes remain on PR #12; main is 4b6603a. Historical v0.1 anchor is 6175e18. No user files or forks modified."
 ```
 
 ## Resuming in a new session ("continue development")
