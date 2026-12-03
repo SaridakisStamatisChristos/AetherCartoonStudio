@@ -14,3 +14,6 @@ First slice green at 155f5c6a19d5865435e22237663e70acccd4029f: 542 Windows / 535
 
 ## Final C1 adversarial closure candidate
 Second batch exact head 86ae4b77e8f312ae1fa9f581486e3cddfbae73c8 green, run 47196343337: Linux 546 passed/18 skipped, Windows 553 passed/11 skipped, no failures. C0 scope workflow 47196343327 green, paired render intentionally skipped. Final hardening confines screenplay asset-reference syntax to portable relative raster image/WAV paths (SVG and custom library references not accepted in C1 project ingress; legacy produce remains unchanged), validates revision causality across local history and SQLite foreign keys, and treats imported run IDs/head as historical until explicit locally superseding revision/run. No new render; real asset byte resolution/provenance and richer capability contracts remain C5/C8, actual independent media gate C10. This is a deliberately bounded C1 closure candidate, not full production qualification. Verify exact-head CI before C2 implementation.
+
+## C1 qualified implementation
+Final scoped CI at b0bc457621230278513079f926bdfd2ee186b0fc: 565 Windows / 558 Linux passes; zero failures. C1 foundational schema, CLI, state/revision/approval and recovery tests verified. Later semantic, asset and media gates remain explicit. C2 may begin.

@@ -67,3 +67,6 @@ Exact first-slice head 155f5c6a19d5865435e22237663e70acccd4029f green: 542 Windo
 
 ## C1 second batch verified; final closure hardening
 At 86ae4b77e8f312ae1fa9f581486e3cddfbae73c8 both workflows green, 553 Windows and 546 Linux tests passed, zero failures. Final candidate hardens path syntax, local revision causality and imported historical run authority, with focused tests. C1 remains closure-testing until this exact new revision passes. No changes to legacy producer, dependency pins, main, or upstream repositories. C2 implementation not started.
+
+## C1 verified; C2 started
+C1 hardening candidate b0bc457621230278513079f926bdfd2ee186b0fc passed both CI workflows 47202069690 and 47202069864: 565 Windows, 558 Linux tests, zero failures; prior C0 evidence retained. C1 closure within implemented contract; later C5/C8/C10 gates retain actual capability/assets/media obligations. C2 first slice: optional REST/replay interfaces, bounded JSON, persistent reservations and ambiguity handling. See C2-PROVIDERS.md for unresolved gates. No live network/model calls, no rendering, no merges. C3 not started.
