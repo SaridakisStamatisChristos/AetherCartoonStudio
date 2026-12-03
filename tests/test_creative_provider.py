@@ -240,21 +240,30 @@ def test_config_template_and_explicit_enable(tmp_path):
     assert load(path)[0].enabled
 
 
-def test_retry_after_exact_completion_deadline_persisted(tmp_path,monkeypatch):
+@pytest.mark.parametrize("measured_seconds,accounted_seconds", [(0.0,0),(0.8,1)])
+def test_retry_after_exact_completion_deadline_persisted(tmp_path,monkeypatch,measured_seconds,accounted_seconds):
+    from types import SimpleNamespace
     from aethercartoon import creative_provider as C
-    # Deliberately separate fractional start, completion and rounded accounting.
+    # Freeze BOTH clocks, independently. Exercise a coarse clock that reports
+    # zero elapsed (observed on Windows) and a positive fractional duration.
+    # Patch only this module's clock reference, not the global time module.
     base=1_800_000_000_000_000_000
     clock=[base+100_000_000]
-    monkeypatch.setattr(C.time,"time",lambda:clock[0]/1_000_000_000)
-    monkeypatch.setattr(C.time,"time_ns",lambda:clock[0])
+    monotonic_clock=[100.0]
+    monkeypatch.setattr(C,"time",SimpleNamespace(
+        time=lambda:clock[0]/1_000_000_000,
+        time_ns=lambda:clock[0],
+        monotonic=lambda:monotonic_clock[0],
+    ))
     c,l=setup(tmp_path,monkeypatch)
     def rate_limited(*args):
         clock[0]=base+900_000_000
+        monotonic_clock[0]=100.0+measured_seconds
         return 429,"2",b""
     c.transport=rate_limited
     with pytest.raises(ProviderError,match="RATE_LIMIT"):
         c.generate_structured(REQ,SCHEMA,offline=False)
-    assert l.usage()[0]["elapsed"]>=1
+    assert l.usage()[0]["elapsed"]==accounted_seconds
     # Reopen the ledger: deadline must survive the process boundary.
     c.ledger=Ledger(l.path)
     c.transport=lambda *args:fixture()

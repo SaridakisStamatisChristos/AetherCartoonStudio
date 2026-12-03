@@ -76,3 +76,6 @@ C1 hardening candidate b0bc457621230278513079f926bdfd2ee186b0fc passed both CI w
 
 ## C2 retry timing repair
 594703cd03debb5b3da71336fe9c408bffd68ac5 failed Linux unit checks (2 retry tests) while Windows passed. Root cause rounded budget duration used as retry eligibility clock. Fix uses independent persisted completion-based retry deadlines, including zero delay and fail-closed missing legacy deadline; deterministic regression tests added. C2 remains closure-testing until corrected candidate checks pass. No other campaign or main changes.
+
+## C2 regression test portability repair
+fc7e110d8ad44477055edf3793aebbac9fb823fe Linux units passed; Windows failed new regression assertion because the unmocked monotonic clock reported zero. Test now controls both clocks and exercises zero and fractional duration with exact accounting and retry-boundary assertions. Production code unchanged. C2 closure still requires new exact-head green CI.
