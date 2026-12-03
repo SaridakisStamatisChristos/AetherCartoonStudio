@@ -39,6 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import AetherError
+from . import mouth_geometry
 
 MOUTH_R_MIN = 0.8
 MOUTH_CONTRAST_MIN = 5.0
@@ -54,6 +55,7 @@ MOTION_MEAN_MIN = 1.9       # positives >= 2.35 in A4; A5: long talking scenes g
 MOTION_RHO_MIN = 0.7        # A5: ...so "mean >= 1.9 OR rank correlation of rendered with pose change >= 0.7" (positives that
 MOTION_RHO_PAIRS = 8        #     need it: 0.815-0.904); rho counts only with >= 8 sampled pairs
 POSE_EPS = 10.0       # summed |change| of the rig pose channels between two samples (idle drift: 3-8)
+MECHANICAL_POSE_EPS = .01  # planar rig coordinates / expression fractions, above the 5-decimal probe precision
 IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is about the body
 # A9 / NEW-A8-05: pose channels each limb group of the person rig moves (probe.js LIMBS: armX = batX group, which holds
 # the forearm and hand; legX = chanX group, which holds the shin and foot). When a sample pair's change in one limb's
@@ -61,7 +63,15 @@ IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is ab
 # pair counts the larger of body and limb change. On the whole-body box a thin arm swing of a small character was
 # diluted below the thresholds (false FAIL on a correctly animated film). MOTION_REGION = "body": A4-A8 behaviour.
 LIMB_CHANNELS = {"armL": ("batL", "cangL", "vungL"), "armR": ("batR", "cangR", "vungR"),
-                 "legL": ("duiL", "ongL", "nhacL"), "legR": ("duiR", "ongR", "nhacR")}
+                 "legL": ("duiL", "ongL", "nhacL"), "legR": ("duiR", "ongR", "nhacR"),
+                 "mechanicalArm": ("mechanical.arm.joint.x", "mechanical.arm.joint.y", "mechanical.arm.end.x", "mechanical.arm.end.y"),
+                 "mechanicalFace": ("mechanical.level", "mechanical.blink", "mechanical.turn"),
+                 "mechanicalEyes": ("mechanical.level", "mechanical.blink", "mechanical.turn"),
+                 "mechanicalSmile": ("mechanical.level", "mechanical.turn"),
+                 "mechanicalCheek": ("mechanical.level", "mechanical.turn"),
+                 "mechanicalAntenna": ("mechanical.level",), "mechanicalWheels": ("mechanical.wheel",),
+                 "mechanicalLegL": ("mechanical.legs.0.joint.x", "mechanical.legs.0.joint.y", "mechanical.legs.0.end.x", "mechanical.legs.0.end.y"),
+                 "mechanicalLegR": ("mechanical.legs.1.joint.x", "mechanical.legs.1.joint.y", "mechanical.legs.1.end.x", "mechanical.legs.1.end.y")}
 MOTION_REGION = "limb"
 ALIGN_PX = 6
 ANALYSIS_H = 96
@@ -241,6 +251,13 @@ class ScenePlan:
             self.mouth[ln.index] = ks
         self.motion = [k for k in (round((MOTION_STEP_S / 2 + i * MOTION_STEP_S) * fps) for i in range(int(float(sc.duration) / MOTION_STEP_S)))
                        if self.ok_frame(k)]
+        for actor in getattr(sc, "mechanical", []):
+            for step in actor["steps"]:
+                for fraction in (0, .25, .5, .75, 1):
+                    k = round((sc.world_offset + step["start"] + fraction * step["duration"]) * fps)
+                    self.motion.extend(j for j in (k - 1, k, k + 1) if self.ok_frame(j))
+        if getattr(sc, "mechanical", []):
+            self.motion = sorted(set(self.motion))
         self.caption = {ln.index: round((ln.rel_start + ln.rel_end) / 2 * fps) for ln in sc.lines if sc.captions and ln.rel_end - ln.rel_start >= 0.4}
         self.caption = {i: k for i, k in self.caption.items() if self.ok_frame(k)}
         frames = set(self.motion) | set(self.caption.values())
@@ -287,6 +304,11 @@ def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> t
         smap = _sample_map(probe, plan)
         for ln in sc.lines:
             ks = plan.mouth.get(ln.index, [])
+            rows = [_char(smap[k], ln.who) for k in ks]
+            affine = "foundry" in exp.library.get(ln.who, {})
+            a_roi = mouth_geometry.local_roi([c for c in rows if c and c.get("visible") and c.get("face")]) if affine else None
+            if affine and a_roi is None:
+                continue
             roi = _mouth_roi(ks, smap, ln.who)
             if roi is None:
                 continue
@@ -294,7 +316,8 @@ def requests_for(exp, plans: dict[str, ScenePlan], probes: dict[str, dict]) -> t
                 c = _char(smap[k], ln.who)
                 if not c or not c.get("visible") or not c.get("face"):
                     continue
-                box = _out_box(_roi_box(roi, c), sx, sy, exp.width, exp.height)
+                box = (mouth_geometry.output_bounds(a_roi, c["mouth_matrix"], sx, sy, exp.width, exp.height) if affine
+                       else _out_box(_roi_box(roi, c), sx, sy, exp.width, exp.height))
                 if box:
                     add("mouth", sc.id, ln.index, sc.offset_frames + k, box)
         for host in _rig_hosts(probe):
@@ -326,7 +349,8 @@ def moving_limbs(ca: dict, cb: dict) -> dict[str, tuple]:
     for limb, chans in LIMB_CHANNELS.items():
         if limb not in la or limb not in lb:
             continue
-        if sum(abs(pa[k] - pb[k]) for k in chans if k in pa and k in pb) < POSE_EPS:
+        eps = MECHANICAL_POSE_EPS if ca.get("kind") == "mechanical" else POSE_EPS
+        if sum(abs(pa[k] - pb[k]) for k in chans if k in pa and k in pb) < eps:
             continue
         (x0, y0, w0, h0), (x1, y1, w1, h1) = la[limb], lb[limb]
         ux, uy = min(x0, x1), min(y0, y1)
@@ -414,7 +438,8 @@ def _clip_box(box, sx, sy, W, H):
 
 
 def _rig_hosts(probe: dict) -> list[str]:
-    return [s["host"] for s in probe.get("sequences", []) if s.get("host")]
+    hosts = [s["host"] for s in probe.get("sequences", []) if s.get("host")]
+    return hosts + [s["host"] for s in probe.get("mechanicalRigs", []) if s.get("host") and s["host"] not in hosts]
 
 
 def _mouth_roi(ks, smap, who):
@@ -473,6 +498,7 @@ def _bilinear(img: np.ndarray, h: int, w: int) -> np.ndarray:
 
 def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) -> dict:
     sx = exp.width / exp.canvas[0]
+    sy = exp.height / exp.canvas[1]
     lines, statuses = [], []
     for sc in exp.scenes:
         for ln in sc.lines:
@@ -503,10 +529,17 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
                 entry = {**base, "status": "NOT_APPLICABLE" if not problems else "FAIL", "reason": "speaker not visible during the line", "problems": problems}
                 lines.append(entry)
                 continue
+            affine = "foundry" in exp.library.get(ln.who, {})
+            a_roi = mouth_geometry.local_roi(visible) if affine else None
+            if affine and a_roi is None:
+                lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED", "reason": "Foundry mouth transform is missing or invalid", "problems": problems})
+                continue
             faces = [c["face"][2] for c in visible if c.get("face")]
             fw_min = min(faces) if faces else 0.0
-            if roi is None or roi[1][0] * fw_min * sx < MIN_ROI_PX or roi[1][1] * fw_min * sx < MIN_ROI_PX / 2:
-                size = None if roi is None else f"{roi[1][0] * fw_min * sx:.0f}x{roi[1][1] * fw_min * sx:.0f} px"
+            pixel_size = (mouth_geometry.minimum_size(a_roi, visible, sx, sy) if affine
+                          else (0, 0) if roi is None else (roi[1][0] * fw_min * sx, roi[1][1] * fw_min * sx))
+            if roi is None or pixel_size[0] < MIN_ROI_PX or pixel_size[1] < MIN_ROI_PX / 2:
+                size = None if roi is None else f"{pixel_size[0]:.0f}x{pixel_size[1]:.0f} px"
                 lines.append({**base, "status": "FAIL" if problems else "UNVERIFIED", "reason": f"mouth too small to measure ({size})", "problems": problems})
                 continue
             if len(usable) < MIN_MOUTH_SAMPLES:
@@ -517,8 +550,13 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
             fw = [float(c["face"][2]) if c.get("face") else 0.0 for _, c in usable]
             ts_all = [k for k, _ in usable]
             imgs = [crops[sc.offset_frames + k][index[("mouth", sc.id, ln.index, sc.offset_frames + k)]] for k, _ in usable]
-            hh, ww = min(i.shape[0] for i in imgs), min(i.shape[1] for i in imgs)
-            imgs = [_bilinear(i, hh, ww) for i in imgs]          # zoom-normalised: same face-relative region, one size
+            if affine:
+                ww, hh = max(1, int(pixel_size[0])), max(1, int(pixel_size[1]))
+                imgs = [mouth_geometry.rectify(img, mouth_geometry.output_bounds(a_roi, c["mouth_matrix"], sx, sy, exp.width, exp.height),
+                                              c["mouth_matrix"], a_roi, (hh, ww), sx, sy) for img, (_, c) in zip(imgs, usable)]
+            else:
+                hh, ww = min(i.shape[0] for i in imgs), min(i.shape[1] for i in imgs)
+                imgs = [_bilinear(i, hh, ww) for i in imgs]          # legacy calibrated face-width normalization
             closed = list(np.argsort(m_all)[: max(2, len(m_all) // 4)])
             if CLOSED_POLICY == "nearmin":
                 lo = min(m_all)
@@ -567,7 +605,7 @@ def check_mouth(exp, plans, probes, crops, index, probe_errors: dict[str, str]) 
                 problems.append(f"rendered mouth does not follow the rig (r={r:.2f} < {MOUTH_R_MIN})")
             if contrast < MOUTH_CONTRAST_MIN:
                 problems.append(f"rendered open/closed mouth contrast {contrast:.2f} < {MOUTH_CONTRAST_MIN} grey levels")
-            lines.append({**base, "status": "FAIL" if problems else "PASS", "samples": len(usable), "r": round(r, 3), "contrast": round(contrast, 2),
+            lines.append({**base, "status": "FAIL" if problems else "PASS", "basis": "mouth-local affine" if affine else "legacy face-width", "samples": len(usable), "r": round(r, 3), "contrast": round(contrast, 2),
                           "mieng_spread": round(spread, 3), "cue_dom_link": cue_link, "scale_unmatched": unmatched, "series": {"t": [round(k / exp.fps, 3) for k in ts], "mieng": [round(x, 3) for x in m],
                                      "chum": [round(float((c.get("pose") or {}).get("chum", 0)), 3) for _, c in usable],
                                      "cuoi": [round(float((c.get("pose") or {}).get("cuoi", 0)), 3) for _, c in usable],
@@ -615,6 +653,7 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
         smap = _sample_map(probe, plan)
         chars = []
         for host in _rig_hosts(probe):
+            eps = MECHANICAL_POSE_EPS if any(r.get("host") == host for r in probe.get("mechanicalRigs", [])) else POSE_EPS
             pairs = []
             for a, b in zip(plan.motion, plan.motion[1:]):
                 key = ("motion", sc.id, (host, a, b), sc.offset_frames + a)
@@ -641,10 +680,10 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
                 chars.append({"host": host, "status": "NOT_APPLICABLE", "reason": "not visible outside transitions"})
                 continue
             top = max(p["dom"] for p in pairs)
-            if top < POSE_EPS:
+            if top < eps:
                 chars.append({"host": host, "status": "NOT_APPLICABLE", "reason": f"static by authoring (max pose change {top:.2f})", "pairs": len(pairs)})
                 continue
-            moved = [p["rendered"] for p in pairs if p["dom"] >= POSE_EPS]          # pairs the composition moves this rig in
+            moved = [p["rendered"] for p in pairs if p["dom"] >= eps]          # pairs the composition moves this rig in
             peak, mean = float(max(moved)), float(np.mean(moved))
             stats = motion_stats(pairs)
             follows = stats["rho"] is not None and len(pairs) >= MOTION_RHO_PAIRS and stats["rho"] >= MOTION_RHO_MIN
@@ -661,11 +700,12 @@ def check_motion(exp, plans, probes, crops, index, probe_errors) -> dict:
         scenes.append({"scene": sc.id, "status": status, "characters": chars, **({"reason": "intentionally static shot"} if status == "NOT_APPLICABLE" else {})})
     st = [s["status"] for s in scenes]
     status = "FAIL" if "FAIL" in st else ("UNVERIFIED" if "UNVERIFIED" in st else ("PASS" if "PASS" in st else "NOT_APPLICABLE"))
-    return {"status": status, "scenes": scenes, "thresholds": {"peak_min": MOTION_PEAK_MIN, "mean_min": MOTION_MEAN_MIN, "rho_min": MOTION_RHO_MIN, "rho_pairs": MOTION_RHO_PAIRS, "pose_eps": POSE_EPS, "align_px": ALIGN_PX}}
+    return {"status": status, "scenes": scenes, "thresholds": {"peak_min": MOTION_PEAK_MIN, "mean_min": MOTION_MEAN_MIN, "rho_min": MOTION_RHO_MIN, "rho_pairs": MOTION_RHO_PAIRS, "pose_eps": POSE_EPS, "mechanical_pose_eps": MECHANICAL_POSE_EPS, "align_px": ALIGN_PX}}
 
 
 def check_continuity(exp, probes, probe_errors) -> dict:
     from . import foundry
+    from .worldverify import check_mechanical
 
     problems, cast, digests = [], {}, {}
     for sc in exp.scenes:
@@ -691,6 +731,7 @@ def check_continuity(exp, probes, probe_errors) -> dict:
                     problems.append(str(exc))
         elif actual_world is not None:
             problems.append(f"{sc.id}: unexpected Foundry environment")
+        problems.extend(check_mechanical(sc, probes[sc.id]))
         rigs = {s["host"]: s["rig"] for s in probes[sc.id].get("sequences", []) if s.get("host")}
         # A8 / NEW-A8-04: a cast member with no action steps has no timeline sequence; the probe's rig registry
         # (characters/pets created on the page) still shows it. A sequence's rig, where present, is the identity used.

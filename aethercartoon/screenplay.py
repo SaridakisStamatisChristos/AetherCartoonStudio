@@ -32,7 +32,7 @@ SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
 # Upstream turn keys (character-skill-build tools/scenelib/schema.py TURN_KEYS) plus "together".
 TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
 # Per-scene placement keys a screenplay may set on a library character (upstream CHARACTER_KEYS minus identity).
-PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub", "mark"}
+PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub", "mark", "steps"}
 IDENTITY_KEYS = {"id", "rig", "species", "height", "voice", "foundry"}
 LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears", "foundry"}
 LANGS = ("en-us", "en-gb")
@@ -102,6 +102,8 @@ def validate_library(data, where: str) -> dict:
             foundry.validate_pin(c["foundry"], f"{p}.foundry")
             if set(c) & {"rig", "species", "narrator", "wears"}:
                 S.fail(p, "Foundry identity and wardrobe must come exclusively from the pinned definition")
+            if c["foundry"]["kind"] == "mechanical" and "voice" in c:
+                S.fail(f"{p}.voice", "mechanical actors do not speak")
         S.get(c, "rig", p, S.string, min_len=1, max_len=64)
         S.get(c, "species", p, S.string, min_len=1, max_len=64)
         S.get(c, "description", p, S.string, max_len=S.MAX_TEXT)
@@ -290,7 +292,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     if index == count - 1 and film.get("outro"):
         up["outro"] = copy.deepcopy(film["outro"])
 
-    cast, chars = {}, []
+    cast, chars, mechanical = {}, [], []
     for n, placement in enumerate(S.arr(sc["characters"], f"{p}.characters", min_len=1, max_len=MAX_CHARS)):
         cp = f"{p}.characters[{n}]"
         if isinstance(placement, str):
@@ -311,6 +313,22 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             S.fail(cp, "Foundry environment requires pinned native characters with named marks")
         if not world and "mark" in placement:
             S.fail(f"{cp}.mark", "requires a Foundry environment")
+        is_mechanical = lib.get("foundry", {}).get("kind") == "mechanical"
+        if is_mechanical:
+            if not world:
+                S.fail(cp, "mechanical actors require a Foundry environment")
+            S.obj(placement, cp, allowed={"name", "mark", "steps"}, required={"mark", "steps"})
+            mark = S.string(placement["mark"], f"{cp}.mark")
+            if mark not in ("center", "partner", "seat", "interaction"):
+                S.fail(f"{cp}.mark", "unsupported mechanical world mark")
+            S.number(lib["height"], f"library.characters.{name}.height", lo=100, hi=300)
+            steps = foundry.validate_mechanical_steps(placement["steps"], f"{cp}.steps")
+            mechanical.append({"name": name, "ref": copy.deepcopy(lib["foundry"]), "mark": mark,
+                               "height": lib["height"], "steps": copy.deepcopy(steps)})
+            cast[name] = {"rig": foundry.identity(lib), "voice": None}
+            continue
+        if "steps" in placement:
+            S.fail(f"{cp}.steps", "requires a mechanical actor")
         entry = {"name": name}
         if lib.get("narrator"):
             entry["narrator"] = True
@@ -336,6 +354,10 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
         chars.append(entry)
         cast[name] = {"rig": foundry.identity(lib), "voice": lib.get("voice")}
     up["characters"] = chars
+    if mechanical:
+        if not chars:
+            S.fail(f"{p}.characters", "a Foundry world needs at least one native actor")
+        up["mechanicalCast"] = mechanical
     sounds = _sounds(sc["sounds"], f"{p}.sounds", cast) if "sounds" in sc else {}
     if sounds:
         up["sounds"] = copy.deepcopy(sounds)
@@ -349,6 +371,8 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
         who = turn["who"]
         if who not in cast:
             S.fail(f"{p}.script", f"turn {n}: 'who' = {who!r} is not in this scene's characters")
+        if library[who].get("foundry", {}).get("kind") == "mechanical":
+            S.fail(f"{p}.script", f"turn {n}: mechanical actors use placement steps rather than dialogue turns")
         if "say" in turn and "audio" not in turn:
             lib = library[who]
             if "foundry" in lib and not foundry.human(lib["foundry"]):

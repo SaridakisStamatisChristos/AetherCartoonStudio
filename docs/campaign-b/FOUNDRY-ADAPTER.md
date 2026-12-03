@@ -5,7 +5,7 @@ immutable `{kind, characterId, revision, digest, definition}` output of the ACE
 `foundry/b11-cast.mjs pin <definition.json>` command. Keep `height`, Kokoro `voice`,
 `speed` and `lang` in the Studio library. Voice provider selection remains Studio's
 responsibility. A complete pinned human definition may speak; species speech is
-rejected before TTS. Core, species and visual pins share this envelope.
+rejected before TTS. Core, species, visual and mechanical pins share this envelope.
 
 Studio independently validates the envelope, identity/revision and SHA-256 using
 ECMAScript canonical number spelling, without importing or executing code from a
@@ -16,7 +16,7 @@ Node is required when reading Foundry libraries, including standalone verificati
 In this slice, per-scene placement supports `name`, `x`, `z`, `faces` and `side`.
 Identity, morphology and wardrobe come from the pinned library definition; a
 per-scene override cannot silently change them. Scene actions retain the engine's
-capability checks. Mechanical tracks and costume changes remain active integration
+capability checks. Camera tracks and costume changes remain active integration
 work rather than silently ignored properties.
 
 A scene may instead select `foundryEnvironment`, the pinned output of
@@ -55,3 +55,50 @@ A separate actual 7.2-second classroom film with local speech passed every
 applicable verifier using a pinned environment and named actor mark. Its rendered
 continuity image was inspected. World schema/continuity positive and corrupted
 selection/geometry tests pass alongside legacy screenplay validation (104 tests).
+
+## Mechanical actors
+
+Pin a robot using `node foundry/b117-world.mjs pin-mechanical definition.json` and
+place that pin in the Studio library's `foundry` field, with a height from 100 to
+300. Mechanical actors do not have a voice and cannot own native dialogue turns.
+The world still requires at least one pinned native human/animal actor.
+
+The screenplay lists the robot with its library name and explicit track:
+
+```json
+{"name":"robot","mark":"partner","steps":[
+  {"start":0.2,"duration":1.2,"action":["walk",40]},
+  {"start":1.5,"duration":1.0,"action":["signal"]}
+]}
+```
+
+Tracks have 1–32 sequential, non-overlapping steps, millisecond-aligned timing,
+0.5–8-second durations and a 120-second maximum endpoint. Actions are `idle`,
+`walk`, `turn`, `signal`, `reach` and `mood`; the compiler retains its family,
+travel-corridor, reachability and capability checks. Studio derives the native
+`mechanicalCast` from library pins; a screenplay cannot inject replacement identities.
+
+Verification independently derives travel, heading, wheel arc and gripper targets
+from authored steps, checks joint lengths/limits and the ground projection, and
+compares the observed actor and environment definitions with their pins. Both
+mechanical families participate in decoded-pixel motion verification, including
+separate arm/leg/wheel/eye/expression/antenna regions. Their pose coordinates and
+expression fractions use a separate `.01` sampling floor above five-decimal probe
+precision; all calibrated legacy pose and decoded-pixel thresholds stay unchanged.
+
+Foundry human mouths are rectified into their observed SVG local plane, including
+every outline/stroke and antialiasing margin. This removes head rotation/shear and
+face-background dilution from measurements. Legacy mouths retain their calibrated
+method; both use the same correlation and contrast acceptance thresholds. Missing
+or invalid transforms remain unverified. Analytic pixel-plane tests cover scaling,
+rotation, bounds and invalid transforms.
+
+Observed on engine `7da1722347e7aeaed6c61d78fbf692476cba2c2c`: a real nine-scene
+27.9-second film covers both robot families and all six actions, including four
+moods. All 18 robot motion checks and physical/identity checks pass. The original
+failed generation and measurement reports are preserved; the repaired verifier
+accepted the same rendered pixels, then production published a separately verified
+generation using validated caches. Frozen and panned-frozen counterexamples fail
+all 18 robot motion checks and the mouth check; delayed cues also fail. Legacy
+hello, human/fox and classroom films revalidate. These are local Windows observations,
+not final Linux, artistic, full-English or B12 acceptance.

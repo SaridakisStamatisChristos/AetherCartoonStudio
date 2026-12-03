@@ -68,8 +68,8 @@ def definition_digest(definition: dict, where: str) -> str:
 def validate_pin(value, where: str) -> dict:
     pin = S.obj(value, where, allowed=PIN_KEYS, required=PIN_KEYS)
     kind = S.string(pin["kind"], f"{where}.kind")
-    if kind not in ("core", "species", "visual"):
-        S.fail(f"{where}.kind", "must be core, species or visual")
+    if kind not in ("core", "species", "visual", "mechanical"):
+        S.fail(f"{where}.kind", "must be core, species, visual or mechanical")
     cid = S.string(pin["characterId"], f"{where}.characterId", min_len=5, max_len=64)
     if not PIN_ID.fullmatch(cid):
         S.fail(f"{where}.characterId", "must be an ACE identity")
@@ -79,8 +79,9 @@ def validate_pin(value, where: str) -> dict:
         S.fail(f"{where}.digest", "must be lowercase SHA-256")
     definition = S.obj(pin["definition"], f"{where}.definition")
     base = S.obj(definition.get("base"), f"{where}.definition.base") if kind == "visual" else definition
-    identity_key = "id" if kind == "species" else "characterId"
-    if base.get(identity_key) != cid or type(base.get("revision")) is not int or base["revision"] != revision:
+    identity_key = "id" if kind in ("species", "mechanical") else "characterId"
+    defined_revision = 1 if kind == "mechanical" else base.get("revision")
+    if base.get(identity_key) != cid or type(defined_revision) is not int or defined_revision != revision:
         S.fail(where, "pin identity/revision differs from its definition")
     if definition_digest(definition, f"{where}.definition") != digest:
         S.fail(f"{where}.digest", "does not match the definition")
@@ -111,3 +112,42 @@ def validate_environment(value, where: str) -> dict:
     if env["lighting"] not in ("day", "evening", "night"):
         S.fail(f"{where}.lighting", "must be day, evening or night")
     return env
+
+
+def validate_mechanical_steps(value, where: str) -> list:
+    steps = S.arr(value, where, min_len=1, max_len=32)
+    end = 0.0
+    for i, step in enumerate(steps):
+        p = f"{where}[{i}]"
+        S.obj(step, p, allowed={"start", "duration", "action"}, required={"start", "duration", "action"})
+        start = S.number(step["start"], f"{p}.start", lo=0, hi=120)
+        duration = S.number(step["duration"], f"{p}.duration", lo=.5, hi=8)
+        if any(abs(t * 1000 - round(t * 1000)) > 1e-7 for t in (start, duration)):
+            S.fail(p, "mechanical timing must align to milliseconds")
+        if start < end - 1e-9 or start + duration > 120:
+            S.fail(p, "mechanical steps must not overlap or exceed 120 seconds")
+        end = start + duration
+        action = S.arr(step["action"], f"{p}.action", min_len=1, max_len=2)
+        name, args = action[0], action[1:]
+        if name == "signal":
+            if args:
+                S.fail(f"{p}.action", "signal takes no arguments")
+        elif name == "walk":
+            if len(args) != 1 or abs(S.number(args[0], f"{p}.action[1]", lo=-100, hi=100)) < 4:
+                S.fail(f"{p}.action", "walk requires a signed distance of 4 to 100 rig units")
+        elif name == "idle":
+            if len(args) != 1 or S.number(args[0], f"{p}.action[1]", lo=.5, hi=8) != duration:
+                S.fail(f"{p}.action", "idle argument must equal its duration")
+        elif name in ("turn", "mood"):
+            allowed = ("left", "right") if name == "turn" else ("alert", "happy", "curious", "sleepy")
+            if len(args) != 1 or args[0] not in allowed:
+                S.fail(f"{p}.action", f"{name} requires one of {allowed}")
+        elif name == "reach":
+            if len(args) != 1:
+                S.fail(f"{p}.action", "reach requires a local target point")
+            target = S.obj(args[0], f"{p}.action[1]", allowed={"x", "y"}, required={"x", "y"})
+            S.number(target["x"], f"{p}.action[1].x", lo=0, hi=400)
+            S.number(target["y"], f"{p}.action[1].y", lo=0, hi=292)
+        else:
+            S.fail(f"{p}.action", "unknown mechanical action")
+    return steps

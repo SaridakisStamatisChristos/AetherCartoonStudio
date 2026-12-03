@@ -89,6 +89,8 @@ class ExpScene:
     sounds: dict = field(default_factory=dict)        # A8: declared key -> {"file", "volume", "at", "sha256"}
     sfx: list[ExpSfx] = field(default_factory=list)   # A8: compiled sound-effect clips
     world: dict | None = None
+    mechanical: list[dict] = field(default_factory=list)
+    world_offset: float = 0.0
 
     @property
     def offset(self) -> float:
@@ -274,6 +276,8 @@ def build(gen: Path, mf: dict) -> Expected:
         cap = bool(sp.upstream.get("captions", False))
         esc = ExpScene(sp.id, sp.index, dur, frames, offset, fps, ev, sp.cast, cap)
         esc.world = sp.upstream.get("foundryEnvironment")
+        esc.mechanical = sp.upstream.get("mechanicalCast", [])
+        esc.world_offset = float(sp.upstream["intro"].get("dur", 2.6)) if sp.upstream.get("intro") else 0.0
         t_lines = timings.get("lines", [])
         if len(t_lines) != len(sp.lines):
             problems.append(f"scene {sp.id}: the compiler timed {len(t_lines)} line(s), the screenplay has {len(sp.lines)}")

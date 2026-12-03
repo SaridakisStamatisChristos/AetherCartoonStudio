@@ -64,15 +64,29 @@ Do not present the initial full invocation as all green. Full Studio qualificati
 Actual 18.833-second Amira/Fern two-scene Foundry film with local English Kokoro/Rhubarb speech passed every
 applicable verifier on character `1dc791a`. Its continuity sheet was visually inspected by this same agent.
 Complete pins and actual compiler artifacts are retained in the generation. See `FOUNDRY-ADAPTER.md` for current
-capabilities and explicit limitations. English modernization, asset review, world/mechanical/costume integration,
+capabilities and explicit limitations. English modernization, asset review, camera/costume integration,
 full Linux/Windows qualification and final PR/release handoffs remain open.
 
-Next action: complete new world/mechanical/wardrobe contracts and their independent verification, account for the
-running character full sweep, then assemble final clean-head/platform gates and adoption evidence.
+Next action: complete camera/wardrobe/acting production contracts, finish catalog/English coverage and clean-head
+platform gates, then assemble final adoption PRs/evidence. No final campaign qualification is implied.
 World follow-up: pinned native environments and named actor marks now parse, with independent environment
 definition/digest continuity checks. The DOM probe now resolves native set `data-name` hosts and observes rigs
 after attachment. An actual local classroom speech film passes all applicable checks; rendered artifact inspected.
-World/legacy focused suite: 104 pass. Mechanical tracks, camera tracks and scene costume overrides remain closed
-until their own identity, timing and rendered-motion contracts are implemented.
+World/legacy focused suite: 104 pass.
+
+Mechanical follow-up: both mechanical families now use pinned library identities and explicit per-scene tracks.
+Independent authored timing/kinematics, joint/ground checks and decoded-pixel regions are implemented. The first
+real nine-scene film was correctly withheld on mouth/expression measurement failures. Measuring painted expression
+regions and rectifying Foundry mouths to their SVG plane fixes those false failures without lowering calibrated
+pixel/correlation thresholds. Positive mouth r=0.879, contrast=5.53; all 18 robot motion cases pass. Frozen and
+panned-frozen variants fail all 18 and mouth; delayed cues fail. Original failed artifacts/reports remain intact.
+Production at exact character `7da1722` then publishes a separately verified generation using validated caches.
+The legacy hello, human/fox and classroom films revalidate with the current verifier. Full Studio unit run:
+468 pass, 11 expected opt-in/platform skips. See `B12-MECHANICAL.json` and `FOUNDRY-ADAPTER.md`.
+
+Character's full upstream Windows run at `1dc791a` passed all 149 scenes and 2,029 reported character/action
+executions. A separately reproduced Windows /tmp environment-path issue added 1,800 seconds of waiting; character
+`7da1722` repairs it and retains old evidence. All 18 new component browser gates are now being collected, with
+head/script hashes; final clean-head Linux/Windows CI and full qualification remain pending.
 Pending operations: no remote writes or tracked dependency-pin changes yet. Blockers: no terminal blocker.
 Rollback: retain Studio `573f37a` and pin `59e01db`; abandon feature branches if needed. No user files are removed.
