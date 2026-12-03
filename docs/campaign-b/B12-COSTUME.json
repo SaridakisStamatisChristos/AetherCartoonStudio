@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "campaign": "ACE-B12-INTEGRATION",
+  "date": "2026-12-03",
+  "scope": "Local Windows costume/native-audio qualification; final Campaign B UNVERIFIED",
+  "studioParent": "1a7598f",
+  "audioRepair": "63ae5949246ccf02d53288a998270b7f6f4c88ac",
+  "studioRuntimeSHA256": {
+    "aethercartoon/avaudio.py": "b90e3b07ca3f26c482fbbeebd6d444c8bd4df158184e465fc2a026e94742e558",
+    "aethercartoon/avvisual.py": "e412ba7621daf9327ae510476f65277f7faa6d135a474f811eebfb5a34ddc961",
+    "aethercartoon/expect.py": "a6fae05dc61bac4af7ea3b3d7528bc72b244967b8a9df17f3d717ce401d85771",
+    "aethercartoon/foundry.py": "14c3a810fedb11b2fa19329d5ba57fd1755f0ee829856549ebbb34b25dde4052",
+    "aethercartoon/pipeline.py": "f140f1c952d3e109339b79cef0ae6f4e679fc26cfe41455cee770076af372fd3",
+    "aethercartoon/screenplay.py": "fcb0995deaf49ec2d76b6f914fbd582229b3ea04f9b598f9464823922d29b2b1"
+  },
+  "engine": "1187f6e3e6a2b5fa70f122dd123749badcd75b99",
+  "mode": "strict",
+  "environment": {
+    "python": "3.11.9",
+    "node": "v22.17.0",
+    "hyperframes_cli": "0.9.52"
+  },
+  "ffmpeg": {
+    "version": "9.1-essentials_build-www.gyan.dev",
+    "sha256": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
+  },
+  "commands": [
+    {
+      "command": "python -m pytest -q",
+      "exit": 0,
+      "passed": 492,
+      "skipped": 11,
+      "seconds": 97.35,
+      "note": "Before addition of the subsequent native-world costume case"
+    },
+    {
+      "command": "python -m pytest tests/test_costume_adoption.py -q",
+      "exit": 0,
+      "passed": 22,
+      "skipped": 0
+    },
+    {
+      "command": "python -m pytest tests/test_installer.py tests/test_cache_integrity.py tests/test_doctor.py tests/test_costume_adoption.py -q",
+      "exit": 0,
+      "passed": 74,
+      "skipped": 1,
+      "note": "After tracked dependency pin change; POSIX installer case explicitly skipped on Windows"
+    }
+  ],
+  "film": {
+    "generation": "20261203-163405-294088-0c456d",
+    "sha256": "2c63ac86ee21c0a60d1eb401025198e085b7b136850640b26761bb9b08aa9a03",
+    "seconds": 22.25,
+    "frames": 534,
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "scenes": 3,
+    "checks": {
+      "decode": "PASS",
+      "format": "PASS",
+      "frames": "PASS",
+      "duration": "PASS",
+      "timeline": "PASS",
+      "dialogue": "PASS",
+      "audio_mix": "PASS",
+      "subtitles": "PASS",
+      "sidecars": "PASS",
+      "cues": "PASS",
+      "mouth": "PASS",
+      "motion": "PASS",
+      "continuity": "PASS",
+      "captions": "PASS",
+      "sfx": "NOT_APPLICABLE"
+    },
+    "appearancePins": {
+      "costume-0": {
+        "amira": {
+          "kind": "core",
+          "characterId": "ace_b7_amira",
+          "revision": 1,
+          "digest": "fbae91796893e1d1824ade5fd6a6d060462a4e6b948176b3c2da1e787c23d743"
+        }
+      },
+      "costume-1": {
+        "amira": {
+          "kind": "core",
+          "characterId": "ace_b7_amira",
+          "revision": 2,
+          "digest": "8db2dc0c40f586c6d61a4babd9d4ca7275f5adc915ba4206597538f4675aca06"
+        }
+      },
+      "costume-2": {
+        "amira": {
+          "kind": "visual",
+          "characterId": "ace_b7_amira",
+          "revision": 2,
+          "digest": "3ab56d3fdf21ef10778bc4a7d01205aea1d6c1358bd8339856a531fafdb8dd9b"
+        }
+      }
+    },
+    "priorFailedGeneration": "20261203-162336-284988-0c1ee8",
+    "sameRenderedBytes": true,
+    "reusedValidatedFilmCache": true,
+    "inspection": "Same-agent continuity sheet: stable face/body, distinct core and visual wardrobe; owner artistic acceptance pending"
+  },
+  "audioDiagnosis": {
+    "16000": {
+      "status": "FAIL",
+      "worstResidualDbfs": -40.8
+    },
+    "48000": {
+      "status": "PASS",
+      "worstResidualDbfs": -57.0
+    }
+  },
+  "counterexamples": [
+    "missing/tampered appearance provenance",
+    "identity/body/voice/capability changes",
+    "hair/face/expression replacement",
+    "bad digest/selection",
+    "added audio",
+    "40 ms delayed audio"
+  ],
+  "positiveRevalidation": {
+    "legacy-hello": "PASS",
+    "foundry-film": "PASS",
+    "world-film": "PASS",
+    "mechanical-film": "PASS"
+  },
+  "characterQualification": {
+    "head": "1187f6e3e6a2b5fa70f122dd123749badcd75b99",
+    "browserCollectors": 18,
+    "status": "PASS",
+    "nodeTests": 65,
+    "pythonCases": 35,
+    "pythonSkips": 1,
+    "cleanHead": "PASS"
+  },
+  "characterPR": "https://github.com/SaridakisStamatisChristos/character-skill-build/pull/18",
+  "limits": [
+    "Observed offline mode, not enforced Windows network isolation",
+    "Current exact-head hosted CI pending",
+    "Catalog/English/camera/acting/full B12 acceptance remain open",
+    "Warm cache reuse is not a cold performance benchmark"
+  ]
+}

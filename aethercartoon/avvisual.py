@@ -752,7 +752,7 @@ def check_continuity(exp, probes, probe_errors) -> dict:
             lib = exp.library.get(name, {})
             want = foundry.identity(lib)
             if "foundry" in lib:
-                pin = lib["foundry"]
+                pin = getattr(sc, "appearances", {}).get(name, lib["foundry"])
                 actual = observed_foundry.get(name)
                 definition = pin["definition"]
                 expected_definition = definition["base"] if pin["kind"] == "visual" else definition

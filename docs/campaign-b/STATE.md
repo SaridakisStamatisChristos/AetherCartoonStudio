@@ -90,3 +90,49 @@ executions. A separately reproduced Windows /tmp environment-path issue added 1,
 head/script hashes; final clean-head Linux/Windows CI and full qualification remain pending.
 Pending operations: no remote writes or tracked dependency-pin changes yet. Blockers: no terminal blocker.
 Rollback: retain Studio `573f37a` and pin `59e01db`; abandon feature branches if needed. No user files are removed.
+
+## Authoring recovery and costumes — 2026-12-03
+
+Campaign `ACE-B12-INTEGRATION` remains ACTIVE on `campaign-b/ace-adoption`.
+Parent runtime milestone: `1a7598f`; native audio-clock repair is committed
+separately before this costume/pin checkpoint (resolve exact HEAD from Git).
+Character candidate: `1187f6e3e6a2b5fa70f122dd123749badcd75b99`, clean, now
+selected by this branch's tracked lock. Installed baseline checkout remains
+unchanged. Candidate adoption is provisional while remaining qualification runs.
+
+Character's earlier `0d3092e` component run retained one B11 second-publication
+timeout. Its exact intermittent cause remains unconfirmed. A held real request
+reproduced enabled controls silently ignoring clicks while publication was busy;
+the editor now visibly locks controls and recovers after failure. Clean-head
+qualification at `1187f6e` passes all 18 browser collectors, 65 Node tests and
+35 Python cases (one explicit Windows file-symlink privilege skip; NTFS junction
+confinement executes). Ancestry/scope and deterministic bundle checks pass.
+Draft character PR [#18](https://github.com/SaridakisStamatisChristos/character-skill-build/pull/18)
+targets `campaign-b/consolidated`; hosted component and full upstream workflows
+are running. No merge or release was performed.
+
+Intentional per-scene core/visual costumes now preserve the library identity,
+body, voice and capabilities. Effective pin headers are recorded and verified
+per scene, including rejection of missing/tampered provenance. Focused costume
+suite: 22 pass, including native world marks and corrupt/identity counterexamples.
+Actual three-scene 22.25-second costume film passes all applicable checks; the
+continuity sheet was inspected by the implementing agent (not owner art acceptance).
+
+The first costume generation correctly remained in failed storage. Independent
+16 kHz clip resampling before scene placement introduced fractional-sample phase
+errors at 24 fps boundaries. Using the production 48 kHz clock fixes the oracle
+without changing acceptance thresholds. The original film bytes are unchanged:
+worst residual -40.8 dBFS at 16 kHz versus -57.0 dBFS at 48 kHz. A separately
+verified generation is now published from validated caches. Independent native
+timeline regression plus added/delayed audio counterexamples pass. Full Studio
+unit run: 492 pass, 11 expected skips; a subsequent additional world-placement
+case passes in the 22-case focused run. Legacy hello, human/fox, classroom and
+mechanical films all revalidate with the current verifier. See `B12-COSTUME.json`.
+
+Next: inspect hosted CI for both repositories, continue camera/acting production
+coverage and catalog/English review, then close the remaining B12 gates and final
+handoffs. Full upstream at the final SHA, HyperFrames qualification, artistic/
+English acceptance, Linux offline production and final release remain open.
+Pending operations: draft Studio integration PR/hosted CI; no main merge.
+Blockers: no terminal blocker. Rollback: revert this branch's changes and restore
+pin `59e01db`; preserve baseline, failed generations, reports and original worktrees.

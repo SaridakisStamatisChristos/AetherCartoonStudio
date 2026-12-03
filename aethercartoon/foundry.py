@@ -78,6 +78,32 @@ def validate_pin(value, where: str) -> dict:
     if not SHA256.fullmatch(digest):
         S.fail(f"{where}.digest", "must be lowercase SHA-256")
     definition = S.obj(pin["definition"], f"{where}.definition")
+    if kind == "visual":
+        vp = f"{where}.definition"
+        S.obj(definition, vp, allowed={"family", "base", "selection"}, required={"family", "base", "selection"})
+        if definition["family"] != "human":
+            S.fail(f"{vp}.family", "visual definitions require a human")
+        selection = S.obj(definition["selection"], f"{vp}.selection",
+                          allowed={"schemaVersion", "hair", "clothing", "face", "expression", "accessories"},
+                          required={"schemaVersion", "hair", "clothing", "face", "expression", "accessories"})
+        if S.integer(selection["schemaVersion"], f"{vp}.selection.schemaVersion") != 1:
+            S.fail(f"{vp}.selection.schemaVersion", "must be 1")
+
+        def asset_ref(value, path, nullable=True):
+            if value is None and nullable:
+                return
+            S.obj(value, path, allowed={"id", "digest"}, required={"id", "digest"})
+            name = S.string(value["id"], f"{path}.id", min_len=1, max_len=64)
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+                S.fail(f"{path}.id", "must be a local catalog ID")
+            sha = S.string(value["digest"], f"{path}.digest", min_len=64, max_len=64)
+            if not SHA256.fullmatch(sha):
+                S.fail(f"{path}.digest", "must be lowercase SHA-256")
+
+        for key in ("hair", "clothing", "face", "expression"):
+            asset_ref(selection[key], f"{vp}.selection.{key}")
+        for index, value in enumerate(S.arr(selection["accessories"], f"{vp}.selection.accessories", max_len=4)):
+            asset_ref(value, f"{vp}.selection.accessories[{index}]", nullable=False)
     base = S.obj(definition.get("base"), f"{where}.definition.base") if kind == "visual" else definition
     identity_key = "id" if kind in ("species", "mechanical") else "characterId"
     defined_revision = 1 if kind == "mechanical" else base.get("revision")
@@ -92,8 +118,38 @@ def identity(entry: dict) -> str:
     return entry["foundry"]["characterId"] if "foundry" in entry else entry.get("rig") or entry.get("species") or "narrator"
 
 
+def pin_record(pin: dict) -> dict:
+    return {key: pin[key] for key in ("kind", "characterId", "revision", "digest")}
+
+
 def human(pin: dict) -> bool:
     return pin["kind"] != "species" and pin["definition"].get("family") == "human"
+
+
+def costume_pin(original: dict, value, where: str) -> dict:
+    proposed = validate_pin(value, where)
+    if original["kind"] not in ("core", "visual") or proposed["kind"] not in ("core", "visual"):
+        S.fail(where, "costumes require a core or visual character")
+    if proposed["characterId"] != original["characterId"]:
+        S.fail(where, "costume cannot change the character identity")
+
+    def base(pin):
+        return pin["definition"]["base"] if pin["kind"] == "visual" else pin["definition"]
+
+    def immutable(pin):
+        # The editor publishes wardrobe edits as new revisions. Only revision,
+        # wardrobe and its derived asset list may differ; morphology/voice/
+        # seed/capabilities/identity fingerprint must remain identical.
+        return {k: v for k, v in base(pin).items() if k not in ("wardrobe", "assets", "revision")}
+
+    if immutable(original) != immutable(proposed):
+        S.fail(where, "costume cannot change morphology, voice, capabilities or identity metadata")
+    for key in ("hair", "face", "expression"):
+        before = original["definition"]["selection"].get(key) if original["kind"] == "visual" else None
+        after = proposed["definition"]["selection"].get(key) if proposed["kind"] == "visual" else None
+        if before != after:
+            S.fail(where, f"costume cannot change the pinned {key}")
+    return proposed
 
 
 def validate_environment(value, where: str) -> dict:

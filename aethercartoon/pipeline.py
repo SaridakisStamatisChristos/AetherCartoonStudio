@@ -517,10 +517,14 @@ class Producer:
 
     def _manifest(self, plan: FilmPlan, results, film: dict, gid: str, wall: float) -> dict:
         """Portable (AC-17): paths are relative to the generation folder; caches are referenced by key."""
+        from .foundry import pin_record
+
         cast = {}
         for sc in plan.scenes:
             for name, c in sc.cast.items():
                 cast.setdefault(name, {"rig": c["rig"], "voice": c["voice"], "scenes": []})["scenes"].append(sc.id)
+        appearances = {sc.id: {name: pin_record(pin) for name, pin in sc.appearances.items()}
+                       for sc in plan.scenes if sc.appearances}
         return {
             "schema": 4,
             "engine": __version__,
@@ -530,6 +534,7 @@ class Producer:
                      "screenplay": "screenplay.json" if plan.source else None, "library": "library.json", "overrides": plan.overrides},
             "output": film,
             "cast": cast,
+            **({"appearance_pins": appearances} if appearances else {}),
             "lipsync": self.lipsync.record(),
             "scenes": [{"id": r.id, "evidence": f"scenes/{r.id}", "duration": r.duration, "authored_duration": r.timings.get("duration"),
                         "expected_frames": scene_frames(r.timings.get("duration"), plan.fps), "compile_key": r.compile_key,

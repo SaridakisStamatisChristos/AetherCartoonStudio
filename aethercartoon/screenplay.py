@@ -32,7 +32,7 @@ SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
 # Upstream turn keys (character-skill-build tools/scenelib/schema.py TURN_KEYS) plus "together".
 TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
 # Per-scene placement keys a screenplay may set on a library character (upstream CHARACTER_KEYS minus identity).
-PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub", "mark", "steps"}
+PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub", "mark", "steps", "costume"}
 IDENTITY_KEYS = {"id", "rig", "species", "height", "voice", "foundry"}
 LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears", "foundry"}
 LANGS = ("en-us", "en-gb")
@@ -64,6 +64,7 @@ class ScenePlan:
     lines: list[Line] = field(default_factory=list)
     cast: dict = field(default_factory=dict)   # name -> {rig, voice}
     sounds: dict = field(default_factory=dict)  # A8: key -> {"file", "volume", "at"} as declared (file as written)
+    appearances: dict = field(default_factory=dict)  # effective immutable Foundry pins, including intentional costumes
 
 
 @dataclass
@@ -292,7 +293,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     if index == count - 1 and film.get("outro"):
         up["outro"] = copy.deepcopy(film["outro"])
 
-    cast, chars, mechanical = {}, [], []
+    cast, chars, mechanical, appearances = {}, [], [], {}
     for n, placement in enumerate(S.arr(sc["characters"], f"{p}.characters", min_len=1, max_len=MAX_CHARS)):
         cp = f"{p}.characters[{n}]"
         if isinstance(placement, str):
@@ -325,16 +326,19 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             steps = foundry.validate_mechanical_steps(placement["steps"], f"{cp}.steps")
             mechanical.append({"name": name, "ref": copy.deepcopy(lib["foundry"]), "mark": mark,
                                "height": lib["height"], "steps": copy.deepcopy(steps)})
+            appearances[name] = copy.deepcopy(lib["foundry"])
             cast[name] = {"rig": foundry.identity(lib), "voice": None}
             continue
         if "steps" in placement:
             S.fail(f"{cp}.steps", "requires a mechanical actor")
+        if "costume" in placement and "foundry" not in lib:
+            S.fail(f"{cp}.costume", "requires a Foundry character; legacy wardrobe uses wears")
         entry = {"name": name}
         if lib.get("narrator"):
             entry["narrator"] = True
         else:
             if "foundry" in lib:
-                allowed = {"name", "mark"} if world else {"name", "x", "z", "faces", "side"}
+                allowed = {"name", "mark", "costume"} if world else {"name", "x", "z", "faces", "side", "costume"}
                 if set(placement) - allowed:
                     S.fail(cp, "Foundry placement supports x/z/faces/side; use pinned wardrobe")
                 if world:
@@ -342,7 +346,9 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
                     if mark not in ("center", "partner", "seat", "interaction"):
                         S.fail(f"{cp}.mark", "unsupported native world mark")
                     S.number(lib["height"], f"library.characters.{name}.height", lo=100, hi=350)
-                entry["foundry"] = copy.deepcopy(lib["foundry"])
+                effective = foundry.costume_pin(lib["foundry"], placement["costume"], f"{cp}.costume") if "costume" in placement else lib["foundry"]
+                entry["foundry"] = copy.deepcopy(effective)
+                appearances[name] = copy.deepcopy(effective)
             if lib.get("rig"):
                 entry["id"] = lib["rig"]
             if lib.get("species"):
@@ -350,7 +356,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             entry["height"] = lib["height"]
             if lib.get("wears") and "wears" not in placement:
                 entry["wears"] = lib["wears"]
-            entry.update({k: copy.deepcopy(v) for k, v in placement.items() if k != "name"})
+            entry.update({k: copy.deepcopy(v) for k, v in placement.items() if k not in ("name", "costume")})
         chars.append(entry)
         cast[name] = {"rig": foundry.identity(lib), "voice": lib.get("voice")}
     up["characters"] = chars
@@ -382,7 +388,7 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             turn["say"] = turn["say"].strip()
             lines.append(Line(sid, who, turn["say"], lib["voice"], float(lib.get("speed", 1.0)), lib.get("lang", "en-us"), turn))
     up["script"] = script
-    return ScenePlan(sid, index, up, lines, cast, sounds)
+    return ScenePlan(sid, index, up, lines, cast, sounds, appearances)
 
 
 def _sounds(v, p: str, cast: dict) -> dict:

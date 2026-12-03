@@ -14,10 +14,9 @@ contracts. Unknown or invalid features cannot become a published verified film.
 Node is required when reading Foundry libraries, including standalone verification.
 
 In this slice, per-scene placement supports `name`, `x`, `z`, `faces` and `side`.
-Identity, morphology and wardrobe come from the pinned library definition; a
-per-scene override cannot silently change them. Scene actions retain the engine's
-capability checks. Camera tracks and costume changes remain active integration
-work rather than silently ignored properties.
+Identity and morphology come from the pinned library definition. An explicit
+`costume` pin may change wardrobe as described below. Scene actions retain the
+engine's capability checks. Camera tracks remain active integration work.
 
 A scene may instead select `foundryEnvironment`, the pinned output of
 `node foundry/b117-world.mjs environment classroom 16:9 day`. Its aspect must
@@ -55,6 +54,28 @@ A separate actual 7.2-second classroom film with local speech passed every
 applicable verifier using a pinned environment and named actor mark. Its rendered
 continuity image was inspected. World schema/continuity positive and corrupted
 selection/geometry tests pass alongside legacy screenplay validation (104 tests).
+
+## Intentional costumes
+
+A Foundry placement may explicitly contain `costume`, another complete core or
+visual pin of the same character. Flat scenes and native world marks support it.
+For example, `{"name":"amira","x":960,"costume":{...}}` uses the full pin
+envelope shown above. The published screenplay preserves that complete pin;
+the native compiler receives only its effective `foundry` definition.
+
+Only wardrobe, the derived asset list and revision may change in a core
+definition. Morphology, voice metadata, capabilities, seed, provenance and
+identity fingerprint remain equal to the library definition. A visual pin may
+change clothing and accessories while keeping its hair, facial detail and
+expression selection fixed. The native engine still validates all catalog
+digests and slot compatibility. Legacy actors keep their existing `wears`
+contract; mechanical actors cannot receive a costume override.
+
+The manifest records effective pin headers by scene in `appearance_pins`.
+Verification derives expectations from the screenplay/library snapshots and
+compares actual factory definitions and selections with each scene's effective
+pin. Missing or altered costume provenance fails verification. Older Foundry
+generations without costumes remain supported without the new optional field.
 
 ## Mechanical actors
 
