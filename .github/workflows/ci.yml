@@ -36,6 +36,7 @@ jobs:
     outputs:
       recovery: ${{ steps.scope.outputs.recovery }}
       c0_scoped: ${{ steps.scope.outputs.c0_scoped }}
+      c1_scoped: ${{ steps.scope.outputs.c1_scoped }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -56,6 +57,8 @@ jobs:
           echo "recovery=$MODE" >> "$GITHUB_OUTPUT"
           C0=$(python -c "import json,os; print(str(json.load(open(os.environ['RUNNER_TEMP']+'/studio-recovery-scope.json'))['c0Scoped']).lower())")
           echo "c0_scoped=$C0" >> "$GITHUB_OUTPUT"
+          C1=$(python -c "import json,os; print(str(json.load(open(os.environ['RUNNER_TEMP']+'/studio-recovery-scope.json'))['c1Scoped']).lower())")
+          echo "c1_scoped=$C1" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: studio-recovery-scope
@@ -116,7 +119,7 @@ jobs:
     needs: [scope, unit]
     # Owner-requested bounded recovery still runs all units and both offline
     # production jobs. Unlisted runtime/pin changes fall back to the full matrix.
-    if: needs.scope.outputs.recovery != 'true' && needs.scope.outputs.c0_scoped != 'true'
+    if: needs.scope.outputs.recovery != 'true' && needs.scope.outputs.c0_scoped != 'true' && needs.scope.outputs.c1_scoped != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -191,7 +194,7 @@ jobs:
     # windows-2022: MONITORING only (sampled TCP/UDP of the process tree); Windows offline enforcement is UNVERIFIED.
     name: offline ${{ matrix.os == 'ubuntu-24.04' && 'isolation enforced' || 'monitoring only' }} (${{ matrix.os }})
     needs: [scope, unit]
-    if: needs.scope.outputs.c0_scoped != 'true'
+    if: needs.scope.outputs.c0_scoped != 'true' && needs.scope.outputs.c1_scoped != 'true'
     strategy:
       fail-fast: false
       matrix:

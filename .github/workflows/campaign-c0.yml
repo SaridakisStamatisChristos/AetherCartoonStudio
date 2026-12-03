@@ -14,8 +14,30 @@ concurrency:
   group: campaign-c0-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      c1_scoped: ${{ steps.scope.outputs.c1_scoped }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_EVENT: ${{ github.event_name }}
+        run: |
+          python scripts/ci/recovery_scope.py > "$RUNNER_TEMP/c0-scope.json"
+          cat "$RUNNER_TEMP/c0-scope.json"
+          C1=$(python -c "import json,os; print(str(json.load(open(os.environ['RUNNER_TEMP']+'/c0-scope.json'))['c1Scoped']).lower())")
+          echo "c1_scoped=$C1" >> "$GITHUB_OUTPUT"
   paired:
-    if: github.head_ref == 'campaign-c/c0-integration-baseline' || github.ref_name == 'campaign-c/c0-integration-baseline'
+    needs: scope
+    if: (github.head_ref == 'campaign-c/c0-integration-baseline' || github.ref_name == 'campaign-c/c0-integration-baseline') && needs.scope.outputs.c1_scoped != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

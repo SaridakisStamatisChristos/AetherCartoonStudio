@@ -46,3 +46,17 @@ def test_c0_scope_requires_exact_base_branch_and_unchanged_lock():
     changed["ffmpeg"]["version"] = "10"
     assert not accepts_c0(["AGENTS.md"], current, changed, **kwargs)
     assert not accepts_c0([], current, current, **kwargs)
+
+
+def test_c1_additive_scope_does_not_cover_production_or_lock_edits():
+    from scripts.ci.recovery_scope import accepts_c1, C0_BASE, C0_BRANCH
+    current=lock()
+    current["dependencies"]["character-skill-build"]["commit"]=CHARACTER
+    kwargs=dict(branch=C0_BRANCH,base=C0_BASE,event="pull_request")
+    assert accepts_c1(["aethercartoon/project_store.py","tests/test_project_state.py"],current,current,**kwargs)
+    for path in ("aethercartoon/cli.py","aethercartoon/pipeline.py","aether.lock.json","scripts/campaign_c/c0_pair.py","tests/test_integration.py"):
+        assert not accepts_c1(["aethercartoon/project_store.py",path],current,current,**kwargs)
+    assert not accepts_c1(["aethercartoon/project_store.py"],current,current,**(kwargs|dict(event="workflow_dispatch")))
+    changed=copy.deepcopy(current)
+    changed["ffmpeg"]["version"]="10"
+    assert not accepts_c1(["aethercartoon/project_store.py"],current,changed,**kwargs)

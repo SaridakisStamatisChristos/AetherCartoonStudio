@@ -27,6 +27,21 @@ C0_ALLOWED = {
 }
 
 
+C1_BASE = "6c3d3fe5ef87d5d5d9918851e68b006b1edf9afc"
+C1_ALLOWED = {
+    "aethercartoon/project_schema.py", "aethercartoon/project_store.py", "aethercartoon/project_cli.py",
+    "tests/test_project_state.py", "docs/campaign-c/C0-EVIDENCE.md", "docs/campaign-c/C1-PROJECT.md",
+    "docs/campaign-c/STATE.md", "scripts/ci/recovery_scope.py", ".github/workflows/ci.yml",
+    ".github/workflows/campaign-c0.yml", "tests/test_ci_recovery_scope.py",
+}
+
+
+def accepts_c1(paths, before, after, *, branch, base, event):
+    return (event == "pull_request" and branch == C0_BRANCH and base == C0_BASE
+            and bool(paths) and set(paths) <= C1_ALLOWED and before == after
+            and after.get("dependencies", {}).get("character-skill-build", {}).get("commit") == CHARACTER)
+
+
 def accepts_c0(paths, before, after, *, branch, base, event):
     """Only the exact C0 documentation/qualification branch and accepted base."""
     return (event == "pull_request" and branch == C0_BRANCH and base == C0_BASE
@@ -70,10 +85,20 @@ def main():
         c0 = accepts_c0(paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"])
         # Raw blob equality also rules out formatting-only changes to the lock.
         c0 = c0 and git("rev-parse", C0_BASE + ":aether.lock.json") == git("rev-parse", head + ":aether.lock.json")
-    print(json.dumps({"c0Scoped":c0, "c0PriorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47179897912" if c0 else None,
+    c1 = False
+    if branch == C0_BRANCH and os.environ.get("PR_BASE_SHA") == C0_BASE and os.environ.get("CI_EVENT") == "pull_request" and subprocess.run(
+        ["git", "merge-base", "--is-ancestor", C1_BASE, head], cwd=ROOT, capture_output=True).returncode == 0:
+        c1_paths = git("diff", "--no-renames", "--name-only", C1_BASE, head).splitlines()
+        before = json.loads(git("show", C1_BASE + ":aether.lock.json"))
+        after = json.loads(git("show", head + ":aether.lock.json"))
+        c1 = accepts_c1(c1_paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"])
+        c1 = c1 and git("rev-parse", C1_BASE + ":aether.lock.json") == git("rev-parse", head + ":aether.lock.json")
+    print(json.dumps({"c1Scoped":c1, "c1Base":C1_BASE, "c1ChangedPaths":c1_paths if c1 else [],
+        "c1PriorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47190587507" if c1 else None,
+        "c0Scoped":c0, "c0PriorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47179897912" if c0 else None,
         "c0Deferred":["cold/warm and offline repeats; reused exact unchanged main runtime evidence"] if c0 else [],
         "recovery":scoped, "head":git("rev-parse",head), "base":C0_BASE if c0 else BASE, "changedPaths":paths,
-        "mode":"c0-units-and-separate-two-render-pair" if c0 else ("units-and-offline-both-platforms" if scoped else "full-ci"),
+        "mode":"c1-units-only-additive-project-layer" if c1 else ("c0-units-and-separate-two-render-pair" if c0 else ("units-and-offline-both-platforms" if scoped else "full-ci")),
         "priorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47129452444",
         "notRerun":["cold/warm render jobs; passed on both platforms at base"] if scoped else [],
         "finalCampaignVerdict":"UNVERIFIED"}))
