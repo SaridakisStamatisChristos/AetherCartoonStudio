@@ -79,3 +79,6 @@ C1 hardening candidate b0bc457621230278513079f926bdfd2ee186b0fc passed both CI w
 
 ## C2 regression test portability repair
 fc7e110d8ad44477055edf3793aebbac9fb823fe Linux units passed; Windows failed new regression assertion because the unmocked monotonic clock reported zero. Test now controls both clocks and exercises zero and fractional duration with exact accounting and retry-boundary assertions. Production code unchanged. C2 closure still requires new exact-head green CI.
+
+## C2 verified; C3 first narrative slice
+Exact C2 head b5c462984d08632c49d2708a2afff395da9f2782 passed 47208809001 and 47208808889: 594 Windows, 587 Linux tests passed, zero failures. C2 deterministic/offline adapter and budget gate passes within implemented scope, live provider behavior unverified. C3 staged narrative implementation starts; see C3-NARRATIVE.md. No render, no live request, no main change or merge. C3 remains IN_PROGRESS.

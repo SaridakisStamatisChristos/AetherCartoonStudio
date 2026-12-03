@@ -20,3 +20,6 @@ Candidate 594703cd03debb5b3da71336fe9c408bffd68ac5: Windows units green, Linux 5
 
 ## Deterministic two-clock regression test repair
 Candidate fc7e110d8ad44477055edf3793aebbac9fb823fe: Linux units passed, Windows 592 passed/1 failed/11 skipped (47206844767). Failure was the new test's elapsed-duration assertion, not a failed retry-deadline check: the test mocked UTC but relied on a real monotonic clock that can measure zero on Windows. Independently mock both clocks in the provider module, parameterize zero elapsed and 0.8-second elapsed, require exact expected accounting (0 and 1), and preserve both persisted positive-deadline boundary assertions for each. Production code unchanged. No sleeps, no removed tests, no relaxed CI gate.
+
+## C2 verification
+Exact corrected revision b5c462984d08632c49d2708a2afff395da9f2782: 594 Windows/587 Linux pass, zero failures. CI 47208809001 and scoped C0 47208808889 green. C2 deterministic contracts and quota/no-network tests pass; live provider behavior and configured model/token limits remain unverified. This does not claim account-wide quotas or guaranteed zero cloud spending. C3 begins.

@@ -13,6 +13,8 @@ from .project_store import ProjectStore, read_limited
 
 def register(parser):
     sub = parser.add_subparsers(dest="project_command", required=True)
+    from .narrative_cli import register as register_plan
+    register_plan(sub.add_parser("plan", help="offline narrative plan proposal"))
     for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)
