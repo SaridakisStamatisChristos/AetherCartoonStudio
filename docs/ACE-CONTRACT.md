@@ -1,7 +1,7 @@
 # Character-engine dependency contract (A10 freeze for a future ACE fork)
 
 This preserves Studio's A10 requirements from the original `59e01db` dependency.
-The Campaign B integration branch selects character-engine candidate `1187f6e3`.
+The Campaign B integration branch selects character-engine candidate `47a402ba`.
 Its additive pinned character, environment, mechanical and costume contracts are
 documented in [FOUNDRY-ADAPTER.md](campaign-b/FOUNDRY-ADAPTER.md), with independent
 verification and compatibility tests. Candidate adoption remains provisional

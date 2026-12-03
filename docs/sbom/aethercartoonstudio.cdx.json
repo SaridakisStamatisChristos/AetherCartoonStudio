@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:4e4db2be-44d0-a30b-5b3d-903a12a51258",
+ "serialNumber": "urn:uuid:aa49dd61-1c19-2684-dcda-79a68566ade8",
  "version": 1,
  "metadata": {
   "component": {
@@ -28,7 +28,7 @@
   "properties": [
    {
     "name": "aether:lock-sha256",
-    "value": "998ec57543baaaede96088ee0fc79fc86df7d38658f74d73d58153cb6779e497"
+    "value": "2b325b4c5ece7e2cd00337afe5ebc53ca77fbedb7e79e37d87373cacad884203"
    }
   ]
  },
@@ -37,7 +37,7 @@
    "type": "application",
    "bom-ref": "git:character-skill-build",
    "name": "character-skill-build",
-   "version": "1187f6e3e6a2b5fa70f122dd123749badcd75b99",
+   "version": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
    "scope": "required",
    "licenses": [
     {
@@ -50,7 +50,7 @@
    "properties": [
     {
      "name": "aether:commit",
-     "value": "1187f6e3e6a2b5fa70f122dd123749badcd75b99"
+     "value": "47a402ba45d2af7a6d1b26669025c79fb0835eb2"
     }
    ]
   },

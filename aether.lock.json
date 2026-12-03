@@ -5,7 +5,7 @@
     "character-skill-build": {
       "origin": "https://github.com/SaridakisStamatisChristos/character-skill-build.git",
       "upstream": "https://github.com/tinhthanh/character-skill-build.git",
-      "commit": "1187f6e3e6a2b5fa70f122dd123749badcd75b99",
+      "commit": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
       "license": "MIT (bundled GSAP under its own license)",
       "role": "SVG/GSAP character rig, scene compiler (tools/scene.py), mouth-cue generator"
     },

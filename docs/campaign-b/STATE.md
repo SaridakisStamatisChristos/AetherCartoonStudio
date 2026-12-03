@@ -171,3 +171,33 @@ Windows offline production job that has not yet executed successfully. Do not
 present scoped results as full Campaign B acceptance. Blocker: existing upstream
 run still running (external wait). Rollback: revert this focused clone change;
 baseline worktrees, original vendor bytes and licenses remain untouched.
+
+## Scoped CI recovery released from wait — 2026-12-03
+
+The full character run `47128338555` finished SUCCESS at `1187f6e3`, including
+149 cases and HyperFrames lint/check. The external wait is resolved. Owner's
+existing instruction now authorizes fixing the remaining component failures and
+pushing scoped CI. Character candidate `47a402ba45d2af7a6d1b26669025c79fb0835eb2`
+adds Linux speech provisioning, bounded loopback connection capacity and network
+failure diagnostics. Studio's lock selects that candidate. Its runtime/rig/catalog
+bytes are unchanged by this recovery; server/qualification changes are explicit.
+
+Branch `campaign-b/ace-adoption`; parent `4be1ac0` (local installer repair),
+lifecycle SCOPED_CI_PREPARED. Local character tests: 39 cases, one platform skip;
+65 Node tests PASS; deterministic dist PASS; real authoring browser PASS; real
+Windows six-connection regression fails before / passes after. An initial local
+unit invocation without PYTHONUTF8 had three console-encoding failures; preserved
+logs show UnicodeEncodeError. The provisioned UTF-8 invocation matches CI and
+passes; no code or test was weakened. Studio scope/installer checks: nine PASS,
+one platform skip; SBOM regenerated and checked against the new pin.
+
+See `B12-SCOPED-CI.md` for precise scope: all component checks on both platforms;
+Studio full units and actual offline production on both platforms. Prior completed
+full and cold/warm runs retain their own revisions and are not rerun in this
+bounded recovery. Negative scope tests force full CI for runtime, arbitrary pin,
+other dependency-lock, unknown and traversal changes.
+
+Next: push both feature branches, inspect the scoped run and artifacts, repair any
+remaining failures, then resume outstanding Campaign B integration/review gates.
+Pending operations: PR #18 and #14 scoped CI; no main merge or release. No terminal
+blocker. Rollback remains focused revert plus prior pin; preserve all evidence.

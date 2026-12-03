@@ -103,7 +103,7 @@ $env:AETHER_INTEGRATION = '1'; .\.venv\Scripts\python.exe -m pytest tests\test_i
 ## Dependencies and pins
 
 All versions are pinned in [aether.lock.json](aether.lock.json) and [requirements.txt](requirements.txt):
-HyperFrames CLI `0.9.52`, character-skill-build commit `1187f6e3` (Campaign B integration candidate), HyperFrames source commit
+HyperFrames CLI `0.9.52`, character-skill-build commit `47a402ba` (Campaign B integration candidate), HyperFrames source commit
 `da8c087c` (optional, development only), kokoro-onnx `0.6.1`, and the Kokoro v1.0 model and voices by
 SHA-256. The two upstream projects stay **independent external checkouts** (default
 `%USERPROFILE%\character-skill-build`, override with `AETHER_CHAR_ROOT`). This repository contains
