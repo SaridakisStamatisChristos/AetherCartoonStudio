@@ -56,3 +56,70 @@ def test_provision_linux_stops_at_first_failing_native_command(tmp_path):
     out = p.stdout + p.stderr
     assert p.returncode != 0, out[-3000:]
     assert not (repo / ".venv").exists(), f"provisioning continued after a failed git clone:\n{out[-3000:]}"
+
+
+def _checkout_source(tmp_path):
+    source = tmp_path / "fixture origin ü"
+    source.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(source), *args], text=True, encoding="utf-8").strip()
+    git("init", "-b", "main")
+    git("config", "core.autocrlf", "false")
+    git("config", "user.name", "Checkout fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    (source / "tools").mkdir()
+    (source / "tools" / "scene.py").write_bytes(b"# Synthetic compiler fixture\n")
+    (source / "vendor").mkdir()
+    literal = b"// Synthetic vendor fixture; preserve these LF bytes\nconst fixture = 1;\n"
+    (source / "vendor" / "gsap-3.15.1.min.js").write_bytes(literal)
+    git("add", ".")
+    git("commit", "-m", "baseline without byte attributes")
+    base = git("rev-parse", "HEAD")
+    git("checkout", "-b", "candidate")
+    (source / ".gitattributes").write_bytes(b"/vendor/** -text\n")
+    git("add", ".gitattributes")
+    git("commit", "-m", "pin literal vendor bytes")
+    pin = git("rev-parse", "HEAD")
+    git("checkout", "main")
+    return source, base, pin, literal
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows installer checkout regression")
+@pytest.mark.parametrize("existing", [False, True])
+def test_install_ps1_preserves_literal_pinned_checkout_and_existing_files(tmp_path, existing):
+    """Use the real installer and Git, with a local origin and no downloads.
+
+    The default branch lacks attributes. Checking it out before the candidate
+    under autocrlf=true converts the unchanged vendor blob and leaves it dirty
+    when the candidate adds -text. Existing user edits must stay untouched.
+    """
+    import json
+    repo, _ = _sandbox(tmp_path)
+    source, base, pin, literal = _checkout_source(tmp_path)
+    char_root = tmp_path / "new checkout ü"
+    lock_file = repo / "aether.lock.json"
+    lock = json.loads(lock_file.read_text(encoding="utf-8"))
+    lock["dependencies"]["character-skill-build"].update(origin=str(source), upstream=str(source), commit=pin)
+    lock_file.write_text(json.dumps(lock), encoding="utf-8")
+    (repo / ".venv" / "Scripts").mkdir(parents=True)
+    shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32" / "where.exe", repo / ".venv" / "Scripts" / "python.exe")
+    env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf", GIT_CONFIG_VALUE_0="true")
+    if existing:
+        subprocess.run(["git", "clone", str(source), str(char_root)], env=env, check=True, capture_output=True)
+        vendor = char_root / "vendor" / "gsap-3.15.1.min.js"
+        vendor.write_bytes(literal + b"// user-owned edit\n")
+        before = vendor.read_bytes()
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(repo / "install.ps1"),
+                             "-CharRoot", str(char_root)], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    out = result.stdout + result.stderr
+    assert result.returncode != 0 and "pip install" in out, out[-3000:]  # intentional stop before provisioning
+    head = subprocess.check_output(["git", "-C", str(char_root), "rev-parse", "HEAD"], env=env, text=True).strip()
+    vendor = char_root / "vendor" / "gsap-3.15.1.min.js"
+    if existing:
+        assert head == base and vendor.read_bytes() == before
+        assert "left unchanged" in out
+    else:
+        assert head == pin
+        assert vendor.read_bytes() == literal
+        status = subprocess.check_output(["git", "-C", str(char_root), "status", "--porcelain"], env=env, text=True)
+        assert not status.strip(), status

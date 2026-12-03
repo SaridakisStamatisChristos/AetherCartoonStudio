@@ -1,5 +1,11 @@
 # Campaign A checkpoint
 
+Campaign B superseding checkpoint (owner request 2026-12-03): Campaign A is
+historical; current integration work is on `campaign-b/ace-adoption`. See
+`docs/campaign-b/STATE.md` for current authority, candidate revisions, evidence,
+findings and rollback. The historical statements below that Campaign B is not
+authorized are superseded by the owner's explicit request; retain them as history.
+
 ```yaml
 campaign: ACS-A-1.0
 lifecycle: PERFORMANCE_INSPECTED   # exploratory results recorded; no production defaults changed

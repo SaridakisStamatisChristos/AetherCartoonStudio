@@ -88,6 +88,10 @@ class ExpScene:
     lines: list[ExpLine] = field(default_factory=list)
     sounds: dict = field(default_factory=dict)        # A8: declared key -> {"file", "volume", "at", "sha256"}
     sfx: list[ExpSfx] = field(default_factory=list)   # A8: compiled sound-effect clips
+    world: dict | None = None
+    mechanical: list[dict] = field(default_factory=list)
+    world_offset: float = 0.0
+    appearances: dict = field(default_factory=dict)
 
     @property
     def offset(self) -> float:
@@ -245,6 +249,16 @@ def build(gen: Path, mf: dict) -> Expected:
     plan = screenplay.parse(read_json(gen / "screenplay.json"), None, source=None, library=lib,
                             overrides=film.get("overrides") or {})
     problems: list[str] = []
+    from .foundry import pin_record
+    appearance_pins = {sc.id: {name: pin_record(pin) for name, pin in sc.appearances.items()}
+                       for sc in plan.scenes if sc.appearances}
+    changed_costume = any(pin != plan.library[name].get("foundry")
+                          for sc in plan.scenes for name, pin in sc.appearances.items())
+    if "appearance_pins" in mf:
+        if mf["appearance_pins"] != appearance_pins:
+            problems.append("manifest appearance_pins differ from the screenplay/library")
+    elif changed_costume:
+        problems.append("manifest appearance_pins missing for intentional scene costumes")
     sfx_problems: list[str] = []
     fps = plan.fps
     for k, v in (("width", plan.width), ("height", plan.height), ("fps", plan.fps)):
@@ -272,6 +286,10 @@ def build(gen: Path, mf: dict) -> Expected:
         frames = scene_frames(dur, fps)
         cap = bool(sp.upstream.get("captions", False))
         esc = ExpScene(sp.id, sp.index, dur, frames, offset, fps, ev, sp.cast, cap)
+        esc.world = sp.upstream.get("foundryEnvironment")
+        esc.mechanical = sp.upstream.get("mechanicalCast", [])
+        esc.world_offset = float(sp.upstream["intro"].get("dur", 2.6)) if sp.upstream.get("intro") else 0.0
+        esc.appearances = sp.appearances
         t_lines = timings.get("lines", [])
         if len(t_lines) != len(sp.lines):
             problems.append(f"scene {sp.id}: the compiler timed {len(t_lines)} line(s), the screenplay has {len(sp.lines)}")

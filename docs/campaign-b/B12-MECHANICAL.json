@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "engineCandidate": "7da1722347e7aeaed6c61d78fbf692476cba2c2c",
+  "studioParent": "461269e",
+  "status": "PASS",
+  "scope": "local Windows integration slice; final B12 UNVERIFIED",
+  "scenes": 9,
+  "duration": 27.9167,
+  "filmSHA256": "a07baa62318d7da8ae98112ddebbe026844cc1e7378e7e5f57f047299def9353",
+  "checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS",
+    "sfx": "NOT_APPLICABLE"
+  },
+  "robotCases": [
+    [
+      "mechanical-0",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-0",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-1",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-1",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-2",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-2",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-3",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-3",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-4",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-4",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-5",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-5",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-6",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-6",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-7",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-7",
+      "beacon",
+      "PASS"
+    ],
+    [
+      "mechanical-8",
+      "atlas",
+      "PASS"
+    ],
+    [
+      "mechanical-8",
+      "beacon",
+      "PASS"
+    ]
+  ],
+  "mouth": {
+    "scene": "mechanical-0",
+    "who": "amira",
+    "text": "We can study these original local robots.",
+    "status": "PASS",
+    "basis": "mouth-local affine",
+    "samples": 36,
+    "r": 0.879,
+    "contrast": 5.53,
+    "mieng_spread": 0.86,
+    "cue_dom_link": 0.377,
+    "scale_unmatched": 0,
+    "roi_px": [
+      44,
+      19
+    ],
+    "problems": []
+  },
+  "negativeControls": [
+    {
+      "mutation": "frozen",
+      "failed": [
+        "motion",
+        "mouth"
+      ],
+      "detected": true
+    },
+    {
+      "mutation": "frozen_pan",
+      "failed": [
+        "motion",
+        "mouth"
+      ],
+      "detected": true
+    },
+    {
+      "mutation": "cues_delayed",
+      "failed": [
+        "cues",
+        "mouth"
+      ],
+      "detected": true
+    }
+  ],
+  "studioUnit": {
+    "pass": 468,
+    "skip": 11
+  },
+  "limits": [
+    "Same-agent visual/engineering review; not owner artistic acceptance.",
+    "Validated render caches were reused for the separately verified publication; no cold-render speed claim.",
+    "Original failed generations and measurement attempts retained.",
+    "Linux/portrait/camera/costume/full-English/final candidate CI remain open."
+  ],
+  "rawEvidence": "local ignored reports/a10/campaign-b-20261203",
+  "reportsSHA256": {
+    "mechanical-reverification-1.json": "8a5d50f8a7fe196148fb3d746c9750e329a600bff17b956f418e0a3570898747",
+    "mechanical-negative-summary.json": "bba3ff5b6dc8f6a5a58b038546204f90cd33f44f32acacace5d5a40f4e97d79b",
+    "studio-unit-mechanical-all.log": "e96c4e0c35ad0447d42fb454f5990dddde9888a3c6a06dcdf8651582dd36b538"
+  }
+}

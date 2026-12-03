@@ -27,7 +27,7 @@ from .util import sha256_file, stable_hash
 
 # Paths (relative to the character-skill-build root) whose bytes affect a compiled composition.
 CSB_RELEVANT = ("tools/scene.py", "tools/scenelib", "tools/cues.py", "tools/chrome_run.py", "tools/chrome.sh",
-                "tools/serve.py", "tools/action-catalog.json", "dist/character.slim.js", "vendor", "configs")
+                "tools/serve.py", "tools/action-catalog.json", "dist/character.slim.js", "vendor", "configs", "foundry")
 
 
 def _git(root: Path, *args) -> str:
@@ -152,7 +152,7 @@ class Provenance:
 
     # Inputs that change each stage's output:
     def compile_inputs(self) -> dict:
-        return {"csb": self.csb["content_sha256"], "browser": self.browser["sha256"]}
+        return {"csb": self.csb["content_sha256"], "browser": self.browser["sha256"], "node": self.node}
 
     def render_inputs(self) -> dict:
         return {"hyperframes": self.hyperframes, "node": self.node, "runtime": renderer.key_inputs(self.renderer)}

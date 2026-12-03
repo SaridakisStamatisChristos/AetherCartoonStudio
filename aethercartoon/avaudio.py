@@ -2,7 +2,7 @@
 
 Oracle: the source WAVs in the generation, placed at the compiler's <audio data-start> schedule and mixed with the
 documented transition model (acrossfade, linear 'tri' curves, over the blend), decoded and resampled by FFmpeg to
-16 kHz mono exactly like the film audio. This is an independent EXPECTED dialogue track; it is not derived from
+48 kHz mono on the final film's audio clock. This is an independent EXPECTED dialogue track; it is not derived from
 the film. Two checks:
 
   dialogue   per line: normalized cross-correlation (NCC) between the film and the expected track over the clip,
@@ -13,7 +13,7 @@ the film. Two checks:
              expected level - RESID_SNR_DB) in every RESID_WIN_S window: catches added tones/noise/music, wrong or extra audio, and verifies expected
              silence (a dialogue-free film must be silent: music/SFX are rejected by the screenplay layer).
 
-Bounded memory (A7 / AC-14): the film and the clips are decoded to temporary 16 kHz WAV files and read in windows.
+Bounded memory (A7 / AC-14): the film and the clips are decoded to temporary 48 kHz WAV files and read in windows.
 Per-line metrics read exactly the samples the full-array formulation sliced; the expected track is generated per
 window with the same per-sample operations (bit-identical, tested); the film gain is accumulated per block; the
 0-RESID_BAND_HZ brick-wall low-pass runs on blocks of BLOCK samples with PAD samples of context on each side
@@ -35,7 +35,12 @@ from pathlib import Path
 
 import numpy as np
 
-SR = 16000
+# Match the production audio clock. At 24 fps a frame is 2,000 native samples,
+# but 666 2/3 samples at 16 kHz. Resampling each clip first and then rounding
+# scene offsets introduced a fractional-sample phase error in a correct film.
+# No alignment is fitted to the observed film, and acceptance thresholds stay
+# unchanged. Fixed block/cache counts retain duration-independent working memory.
+SR = 48000
 NCC_MIN = 0.90
 LAG_MAX_S = 0.020
 SEARCH_S = 0.250
@@ -48,8 +53,8 @@ RESID_WIN_S = 0.25
 # is 80-96 % in 5-8 kHz with band SNR down to 2-4 dB, while 0-5 kHz SNR is 32-50 dB). The mix residual is therefore
 # measured on 0-RESID_BAND_HZ (film and expected filtered identically). Audio added only above it is not detected here.
 RESID_BAND_HZ = 5000.0
-BLOCK = 1 << 19              # samples per low-pass block (32.8 s at 16 kHz)
-PAD = 1 << 16                # context on each side of a block (4.1 s): sinc-tail error ~ -60 dB re the filtered signal
+BLOCK = 1 << 19              # samples per low-pass block (10.9 s at 48 kHz)
+PAD = 1 << 16                # context on each side of a block (1.37 s at 48 kHz)
 CLIP_CACHE = 16              # decoded clips kept in memory at once
 
 

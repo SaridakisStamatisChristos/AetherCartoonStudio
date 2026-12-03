@@ -42,3 +42,13 @@ Campaign A is confined to AetherCartoonStudio. Both external forks remain read-o
 ## PR and completion policy
 
 Use one coherent PR per milestone (or explicitly justified combined milestone). Include issue IDs, contract changes, reproducers, test outcomes, CI links, remaining risks and rollback. No auto-merge unless current user explicitly authorizes it. Do not start Campaign B merely because Campaign A looks good; Campaign A exit requires the full specification and user release decision.
+
+## Campaign B adoption — owner request 2026-12-03
+
+The owner explicitly requested completion of the existing character-engine Campaign B and integration into this
+repository, including necessary pin changes. That request authorizes in-scope character-engine repairs and Studio
+adoption work on feature branches; the earlier Campaign A read-only dependency boundary is historical to Campaign A.
+Preserve the installed baseline dependency and existing worktrees; use an isolated candidate checkout. HyperFrames
+and original upstream remain read-only. All integrity, concurrency, provenance and verification invariants above
+continue to apply. No Campaign C, new merge/release, rename or license change is implied. Resume from
+`docs/campaign-b/STATE.md`; distinguish the supplied reference documents from the current owner's action authority.
