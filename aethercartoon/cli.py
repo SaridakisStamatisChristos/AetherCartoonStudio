@@ -242,6 +242,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true", help="use only the npm cache and an existing chrome-headless-shell download")
     p.add_argument("--force", action="store_true", help="reinstall even if the current install verifies")
     p.set_defaults(fn=cmd_install_renderer)
+    from .project_cli import register as register_project
+    register_project(sub.add_parser("project", help="local revisioned filmmaking projects"))
     return ap
 
 

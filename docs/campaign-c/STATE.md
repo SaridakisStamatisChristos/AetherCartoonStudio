@@ -61,3 +61,6 @@ The owner explicitly requests one or two new videos maximum because many prior f
 
 ## C0 accepted scope closed; C1 implementation started
 C0 scoped qualification PASS; inspect `docs/campaign-c/C0-EVIDENCE.md`. C1 first slice: versioned envelope/structural schema, content store, CAS revisions, exact approvals, portable JSON import/export, standalone CLI and adversarial unit tests. C1 remains IN_PROGRESS; see C1-PROJECT.md for open gates. No runtime/pin changes, no merge. C2 not started.
+
+## C1 first slice verified; closure candidate
+Exact first-slice head 155f5c6a19d5865435e22237663e70acccd4029f green: 542 Windows, 535 Linux tests passed, zero failures; C0 pair intentionally skipped. Runs 47194114803, 47194114768. New additive lifecycle/migration/CLI candidate remains C1 IN_PROGRESS until CI and adversarial audit. C2 not started. No dependency writes or merges.

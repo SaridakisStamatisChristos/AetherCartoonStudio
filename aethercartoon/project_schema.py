@@ -182,7 +182,7 @@ def validate_data(kind, d):
     if kind == "brief":
         for key in ("concept", "genre", "audience", "language", "style", "mode"):
             text(d[key], key)
-        if d["mode"] not in {"clip", "dialogue", "lesson", "short", "episode", "manual"}:
+        if type(d["mode"]) is not str or d["mode"] not in {"clip", "dialogue", "lesson", "short", "episode", "manual"}:
             S.fail("mode", "unsupported mode")
         span(d["duration_seconds"], "duration_seconds")
         aspect = S.arr(d["aspect"], "aspect", min_len=2, max_len=2)
@@ -192,7 +192,7 @@ def validate_data(kind, d):
         S.arr(d["constraints"], "constraints", max_len=256)
         S.arr(d["sources"], "sources", max_len=256)
         fields(d["provider_policy"], "mode allow_external allow_billable", "provider_policy")
-        if d["provider_policy"]["mode"] not in {"manual", "replay", "fixture", "configured"}:
+        if type(d["provider_policy"]["mode"]) is not str or d["provider_policy"]["mode"] not in {"manual", "replay", "fixture", "configured"}:
             S.fail("provider_policy.mode", "unknown mode")
         external = S.boolean(d["provider_policy"]["allow_external"], "allow_external")
         billable = S.boolean(d["provider_policy"]["allow_billable"], "allow_billable")
@@ -232,6 +232,9 @@ def validate_data(kind, d):
             if span(r["time_seconds"], "action time")[1] > dur:
                 S.fail("action time", "exceeds scene")
         shots(d["shots"], "shots", dur)
+        for shot in d["shots"]:
+            if not set(shot["subjects"]) <= cast:
+                S.fail("shots.subjects", "not in scene cast")
         for k in ("entering_state", "exiting_state"):
             S.obj(d[k], k)
     elif kind == "cast":
@@ -249,7 +252,13 @@ def validate_data(kind, d):
     elif kind == "screenplay":
         S.obj(d["document"], "document")
         text(d["compiler_version"], "compiler_version", 128)
-        # This is an inert authored object, not PLAN_VALID. C8 must use the existing A parser.
+        # Structural A parser, no file reads from untrusted library references. Custom
+        # resolved libraries and assets are a separate C5/C8 semantic gate.
+        from . import screenplay
+        S.obj(d["document"], "document", allowed=screenplay.FILM_KEYS, required={"scenes"})
+        if "library" in d["document"]:
+            S.fail("document.library", "use resolved local library at C8; arbitrary library paths forbidden")
+        screenplay.parse(d["document"], None, library=screenplay.load_library(__import__("aethercartoon.config", fromlist=["Settings"]).Settings()))
     elif kind == "approval":
         digest(d["artifact_sha256"], "artifact_sha256")
         for key in ("policy_version", "reason", "reviewer", "timestamp"):
@@ -260,7 +269,7 @@ def validate_data(kind, d):
         digest(d["revision_sha256"], "revision_sha256")
         for k in ("stages", "provider", "usage", "dependencies", "outputs", "verification"):
             S.obj(d[k], k)
-        if d["status"] not in set(STATES) | TERMINAL:
+        if type(d["status"]) is not str or d["status"] not in set(STATES) | TERMINAL:
             S.fail("status", "unknown run state")
 
 
@@ -286,13 +295,16 @@ class Artifact:
             S.fail("kind", "unknown artifact kind")
         aid = ident(value["id"], "id")
         r = S.integer(value["revision"], "revision", lo=1, hi=2**31 - 1)
-        S.obj(value.get("extensions", {}), "extensions")
+        ext = S.obj(value.get("extensions", {}), "extensions")
+        for namespace, item in ext.items():
+            ident(namespace, "extension namespace")
+            S.obj(item, "extension namespace value")
         validate_data(k, value["data"])
         return cls(p, k, aid, r, raw, sha(raw))
 
 
 def transition(current, target):
-    if current not in STATES or current == "COMPLETE":
+    if type(current) is not str or type(target) is not str or current not in STATES or current == "COMPLETE":
         S.fail("state", "terminal state requires a new run")
     next_state = STATES[STATES.index(current) + 1]
     if target != next_state and target not in {"BLOCKED", "FAILED", "CANCELLED"}:

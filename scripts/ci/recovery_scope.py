@@ -30,15 +30,25 @@ C0_ALLOWED = {
 C1_BASE = "6c3d3fe5ef87d5d5d9918851e68b006b1edf9afc"
 C1_ALLOWED = {
     "aethercartoon/project_schema.py", "aethercartoon/project_store.py", "aethercartoon/project_cli.py",
+    "aethercartoon/project_jobs.py", "aethercartoon/project_migration.py", "tests/test_project_lifecycle.py",
+    "aethercartoon/cli.py",
     "tests/test_project_state.py", "docs/campaign-c/C0-EVIDENCE.md", "docs/campaign-c/C1-PROJECT.md",
     "docs/campaign-c/STATE.md", "scripts/ci/recovery_scope.py", ".github/workflows/ci.yml",
     ".github/workflows/campaign-c0.yml", "tests/test_ci_recovery_scope.py",
 }
 
 
-def accepts_c1(paths, before, after, *, branch, base, event):
+CLI_INSERT = "    from .project_cli import register as register_project\n    register_project(sub.add_parser(\"project\", help=\"local revisioned filmmaking projects\"))\n"
+
+
+def additive_cli(before, after):
+    return before.count("    return ap\n") == 1 and after == before.replace("    return ap\n", CLI_INSERT + "    return ap\n")
+
+
+def accepts_c1(paths, before, after, *, branch, base, event, cli_additive=False):
     return (event == "pull_request" and branch == C0_BRANCH and base == C0_BASE
             and bool(paths) and set(paths) <= C1_ALLOWED and before == after
+            and ("aethercartoon/cli.py" not in paths or cli_additive)
             and after.get("dependencies", {}).get("character-skill-build", {}).get("commit") == CHARACTER)
 
 
@@ -91,7 +101,8 @@ def main():
         c1_paths = git("diff", "--no-renames", "--name-only", C1_BASE, head).splitlines()
         before = json.loads(git("show", C1_BASE + ":aether.lock.json"))
         after = json.loads(git("show", head + ":aether.lock.json"))
-        c1 = accepts_c1(c1_paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"])
+        cli_ok = additive_cli(git("show", C1_BASE + ":aethercartoon/cli.py"), git("show", head + ":aethercartoon/cli.py"))
+        c1 = accepts_c1(c1_paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"], cli_additive=cli_ok)
         c1 = c1 and git("rev-parse", C1_BASE + ":aether.lock.json") == git("rev-parse", head + ":aether.lock.json")
     print(json.dumps({"c1Scoped":c1, "c1Base":C1_BASE, "c1ChangedPaths":c1_paths if c1 else [],
         "c1PriorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47190587507" if c1 else None,

@@ -24,6 +24,8 @@ CREATE TABLE revisions (number INTEGER PRIMARY KEY, digest TEXT UNIQUE NOT NULL,
 CREATE TABLE approvals (revision TEXT NOT NULL REFERENCES revisions(digest), artifact TEXT NOT NULL, policy TEXT NOT NULL, body BLOB NOT NULL,
     PRIMARY KEY(revision, artifact, policy));
 CREATE TABLE events (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, body BLOB NOT NULL);
+CREATE TABLE runs (id TEXT PRIMARY KEY, revision TEXT NOT NULL REFERENCES revisions(digest), body BLOB NOT NULL);
+CREATE TABLE run_steps (run_id TEXT NOT NULL REFERENCES runs(id), seq INTEGER NOT NULL, operation TEXT NOT NULL UNIQUE, body BLOB NOT NULL, PRIMARY KEY(run_id,seq));
 PRAGMA user_version=1;
 """
 
@@ -156,6 +158,8 @@ class ProjectStore:
 
     def commit(self, values, expected_head):
         """CAS: prepare objects before publishing a single new immutable revision."""
+        if not isinstance(values, (list, tuple)) or not 1 <= len(values) <= 512:
+            raise AetherError("commit needs 1..512 artifacts")
         arts = [Artifact.parse(v) for v in values]
         if not arts or len(arts) > 512:
             raise AetherError("commit needs 1..512 artifacts")
@@ -264,9 +268,11 @@ class ProjectStore:
             if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise AetherError("SQLite integrity check failed")
             chain, objects, approvals = self._snapshot(db)
+            from .project_jobs import snapshot as job_snapshot
+            jobs, steps = job_snapshot(self, db)
             orphan = sorted(p.name for p in self.objects.iterdir() if p.name not in objects)
             return {"project_id": self.project_id, "revisions": len(chain), "objects": len(objects),
-                    "approvals": len(approvals), "orphans": orphan, "status": "VALID"}
+                    "approvals": len(approvals), "runs": len(jobs), "run_steps": len(steps), "orphans": orphan, "status": "VALID"}
 
     def export(self, destination, dependencies):
         destination = Path(destination).absolute()
@@ -274,8 +280,12 @@ class ProjectStore:
             raise AetherError("export destination exists")
         with self.transaction(False) as db:
             chain, objects, approvals = self._snapshot(db)
+            from .project_jobs import snapshot as job_snapshot
+            runs, steps = job_snapshot(self, db)
+            events = [{"kind": k, "body": decode(bytes(raw))} for k, raw in db.execute("SELECT kind,body FROM events ORDER BY seq")]
             bundle = {"format": "aether-project", "schema_version": VERSION, "project_id": self.project_id,
-                      "dependencies": dependencies, "revisions": chain, "objects": objects, "approvals": approvals}
+                      "dependencies": dependencies, "revisions": chain, "objects": objects, "approvals": approvals,
+                      "runs": runs, "run_steps": steps, "events": events}
             raw = canonical(bundle, MAX_BUNDLE)
         write_new(destination, raw)
         return sha(raw)
@@ -283,9 +293,13 @@ class ProjectStore:
     @classmethod
     def import_bundle(cls, source, root):
         # No archive extraction, arbitrary paths, executable files or overwrite.
-        bundle = decode(read_limited(Path(source), MAX_BUNDLE), MAX_BUNDLE)
+        source_raw = read_limited(Path(source), MAX_BUNDLE)
+        bundle = decode(source_raw, MAX_BUNDLE)
         keys = {"format", "schema_version", "project_id", "dependencies", "revisions", "objects", "approvals"}
-        S.obj(bundle, "bundle", allowed=keys, required=keys)
+        S.obj(bundle, "bundle", allowed=keys | {"runs", "run_steps", "events"}, required=keys)
+        present = set(bundle) & {"runs", "run_steps", "events"}
+        if present and present != {"runs", "run_steps", "events"}:
+            raise AetherError("incomplete portable ledger")
         if bundle["format"] != "aether-project" or type(bundle["schema_version"]) is not int or bundle["schema_version"] != VERSION:
             raise AetherError("unsupported bundle format/version")
         pid = ident(bundle["project_id"], "project_id")
@@ -302,6 +316,7 @@ class ProjectStore:
             parsed[h] = art
         chain = S.arr(bundle["revisions"], "revisions", max_len=MAX_REVISIONS)
         previous = None
+        prior_mapping = {}
         used = set()
         for i, row in enumerate(chain, 1):
             S.obj(row, "revision entry", allowed={"digest","body"}, required={"digest","body"})
@@ -312,12 +327,17 @@ class ProjectStore:
             if sha(canonical(body)) != key or body["schema_version"] != VERSION or body["project_id"] != pid or body["number"] != i or body["parent"] != previous:
                 raise AetherError("invalid revision chain")
             mapping = S.obj(body["artifacts"], "artifacts")
+            if not set(prior_mapping) <= set(mapping) or len(mapping) > MAX_OBJECTS:
+                raise AetherError("artifact deletion or oversized revision")
             for aid, h in mapping.items():
                 digest(h, "artifact digest")
                 art = parsed.get(h)
                 if art is None or aid != art.kind + ":" + art.artifact_id or art.revision > i:
                     raise AetherError("missing or invalid artifact identity")
+                if prior_mapping.get(aid) != h and art.revision != i:
+                    raise AetherError("artifact revision rollback or future insertion")
                 used.add(h)
+            prior_mapping = mapping
             previous = key
         if used != set(parsed):
             raise AetherError("unreferenced bundle objects")
@@ -330,6 +350,16 @@ class ProjectStore:
             if k in seen:
                 raise AetherError("duplicate approval")
             seen.add(k)
+        from .project_jobs import validate_portable
+        runs = bundle.get("runs", [])
+        steps = bundle.get("run_steps", [])
+        events = bundle.get("events", [])
+        validate_portable(runs, steps, chain, approvals)
+        S.arr(events, "events", max_len=MAX_OBJECTS * 4)
+        for event in events:
+            S.obj(event, "event", allowed={"kind", "body"}, required={"kind", "body"})
+            S.string(event["kind"], "event.kind", min_len=1, max_len=64)
+            S.obj(event["body"], "event.body")
         store = cls.init(root, pid)
         with store.transaction() as db:
             for art in parsed.values():
@@ -341,6 +371,15 @@ class ProjectStore:
             for a in approvals:
                 db.execute("INSERT INTO approvals VALUES (?,?,?,?)", (a["revision"], a["artifact_sha256"], a["policy_version"], canonical(a)))
             db.execute("UPDATE meta SET value=? WHERE key='head'", (previous or "",))
-            store._event(db, "IMPORT", {"bundle_sha256": sha(canonical(bundle, MAX_BUNDLE)), "dependencies": bundle["dependencies"]})
+            for event in events:
+                store._event(db, event["kind"], event["body"])
+            for run in runs:
+                db.execute("INSERT INTO runs VALUES (?,?,?)", (run["id"], run["revision"], canonical(run)))
+            for step in steps:
+                db.execute("INSERT INTO run_steps VALUES (?,?,?,?)", (step["run_id"], step["seq"], step["operation"], canonical(step)))
+            db.execute("INSERT INTO meta VALUES (?,?)", ("import_source_sha256", sha(source_raw)))
+        # Preserve the exact source for explicit legacy-bundle upgrade; no rewrite.
+        if not present:
+            write_new(store.root / "import-original.json", source_raw)
         store.validate()
         return store

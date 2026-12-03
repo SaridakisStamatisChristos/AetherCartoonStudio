@@ -60,3 +60,15 @@ def test_c1_additive_scope_does_not_cover_production_or_lock_edits():
     changed=copy.deepcopy(current)
     changed["ffmpeg"]["version"]="10"
     assert not accepts_c1(["aethercartoon/project_store.py"],current,changed,**kwargs)
+
+
+def test_c1_cli_guard_exact_insertion():
+    from scripts.ci.recovery_scope import additive_cli, CLI_INSERT, accepts_c1, C0_BASE, C0_BRANCH
+    before = "def build_parser():\n    return ap\n"
+    assert additive_cli(before, before.replace("    return ap\n",CLI_INSERT+"    return ap\n"))
+    assert not additive_cli(before, before+"# changed\n")
+    current=lock()
+    current["dependencies"]["character-skill-build"]["commit"]=CHARACTER
+    kw=dict(branch=C0_BRANCH,base=C0_BASE,event="pull_request")
+    assert not accepts_c1(["aethercartoon/cli.py"],current,current,**kw)
+    assert accepts_c1(["aethercartoon/cli.py"],current,current,cli_additive=True,**kw)

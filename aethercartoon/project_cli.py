@@ -13,7 +13,7 @@ from .project_store import ProjectStore, read_limited
 
 def register(parser):
     sub = parser.add_subparsers(dest="project_command", required=True)
-    for name in ("init", "inspect", "validate", "commit", "approve", "export", "import"):
+    for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)
         if name == "init":
@@ -32,6 +32,26 @@ def register(parser):
             p.add_argument("destination", type=Path)
         elif name == "import":
             p.add_argument("source", type=Path)
+        elif name == "run-create":
+            p.add_argument("run_id")
+            p.add_argument("episode_id")
+            p.add_argument("revision")
+            p.add_argument("artifact")
+            p.add_argument("--policy", required=True)
+        elif name == "run-advance":
+            p.add_argument("run_id")
+            p.add_argument("expected_seq", type=int)
+            p.add_argument("target", choices=("PLANNED","VALIDATED","APPROVED","QUEUED","BLOCKED","FAILED","CANCELLED"))
+            p.add_argument("operation")
+            p.add_argument("evidence")
+        elif name == "migrate-screenplay":
+            p.add_argument("source", type=Path)
+            p.add_argument("destination", type=Path)
+            p.add_argument("--id", required=True)
+            p.add_argument("--revision", type=int, required=True)
+        elif name == "restore-screenplay":
+            p.add_argument("source", type=Path)
+            p.add_argument("destination", type=Path)
         p.set_defaults(fn=execute)
 
 
@@ -43,7 +63,18 @@ def execute(a):
             result = ProjectStore.import_bundle(a.source, a.root).inspect()
         else:
             store = ProjectStore(a.root)
-            if a.project_command == "inspect":
+            if a.project_command in ("runs","run-create","run-advance"):
+                from . import project_jobs as J
+                if a.project_command == "runs":
+                    result = J.inspect(store)
+                elif a.project_command == "run-create":
+                    result = J.create(store,a.run_id,a.episode_id,a.revision,a.artifact,a.policy)
+                else:
+                    result = J.advance(store,a.run_id,a.expected_seq,a.target,a.operation,a.evidence)
+            elif a.project_command in ("migrate-screenplay","restore-screenplay"):
+                from . import project_migration as M
+                result = {"sha256": M.migrate(a.source,a.destination,store.project_id,a.id,a.revision) if a.project_command == "migrate-screenplay" else M.restore(a.source,a.destination)}
+            elif a.project_command == "inspect":
                 result = store.inspect()
             elif a.project_command == "validate":
                 result = store.validate()
