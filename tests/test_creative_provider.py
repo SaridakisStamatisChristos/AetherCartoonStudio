@@ -155,6 +155,10 @@ def test_request_budget_denies_before_dispatch(tmp_path,monkeypatch):
 
 
 def test_bounded_corrections_no_raw_rejected_output(tmp_path,monkeypatch):
+    # Freeze UTC time so same-second correction cannot depend on runner speed.
+    from aethercartoon import creative_provider as C
+    monkeypatch.setattr(C.time,"time",lambda:1_800_000_000.1)
+    monkeypatch.setattr(C.time,"time_ns",lambda:1_800_000_000_100_000_000)
     sent=[]
     def transport(*args):
         sent.append(json.loads(args[4]))
@@ -173,6 +177,9 @@ def test_bounded_corrections_no_raw_rejected_output(tmp_path,monkeypatch):
 
 
 def test_transient_retry_and_no_branching(tmp_path,monkeypatch):
+    from aethercartoon import creative_provider as C
+    monkeypatch.setattr(C.time,"time",lambda:1_800_000_000.1)
+    monkeypatch.setattr(C.time,"time_ns",lambda:1_800_000_000_100_000_000)
     c,l=setup(tmp_path,monkeypatch,transport=lambda *a:(429,"0",b""))
     with pytest.raises(ProviderError,match="RATE_LIMIT"):
         c.generate_structured(REQ,SCHEMA,offline=False)
@@ -231,3 +238,41 @@ def test_config_template_and_explicit_enable(tmp_path):
     cfg["day_limits"]["input_tokens"]=10000
     path.write_text(json.dumps(cfg),encoding="utf-8")
     assert load(path)[0].enabled
+
+
+def test_retry_after_exact_completion_deadline_persisted(tmp_path,monkeypatch):
+    from aethercartoon import creative_provider as C
+    # Deliberately separate fractional start, completion and rounded accounting.
+    base=1_800_000_000_000_000_000
+    clock=[base+100_000_000]
+    monkeypatch.setattr(C.time,"time",lambda:clock[0]/1_000_000_000)
+    monkeypatch.setattr(C.time,"time_ns",lambda:clock[0])
+    c,l=setup(tmp_path,monkeypatch)
+    def rate_limited(*args):
+        clock[0]=base+900_000_000
+        return 429,"2",b""
+    c.transport=rate_limited
+    with pytest.raises(ProviderError,match="RATE_LIMIT"):
+        c.generate_structured(REQ,SCHEMA,offline=False)
+    assert l.usage()[0]["elapsed"]>=1
+    # Reopen the ledger: deadline must survive the process boundary.
+    c.ledger=Ledger(l.path)
+    c.transport=lambda *args:fixture()
+    retry=replace(REQ,operation="op-b")
+    clock[0]=base+2_899_999_999
+    with pytest.raises(ProviderError,match="RETRY_AFTER"):
+        c.generate_structured(retry,SCHEMA,offline=False,retry_of="op-a")
+    assert len(l.usage())==1
+    clock[0]=base+2_900_000_000
+    assert c.generate_structured(retry,SCHEMA,offline=False,retry_of="op-a")=={"action":"walk"}
+
+
+def test_missing_legacy_positive_deadline_fails_closed(tmp_path,monkeypatch):
+    c,l=setup(tmp_path,monkeypatch,transport=lambda *a:(429,"1",b""))
+    with pytest.raises(ProviderError,match="RATE_LIMIT"):
+        c.generate_structured(REQ,SCHEMA,offline=False)
+    with l.tx() as db:
+        db.execute("DELETE FROM retry_deadlines")
+    with pytest.raises(ProviderError,match="RETRY_DEADLINE_UNVERIFIED"):
+        c.generate_structured(replace(REQ,operation="op-b"),SCHEMA,offline=False,retry_of="op-a")
+    assert len(l.usage())==1

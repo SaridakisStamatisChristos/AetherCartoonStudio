@@ -240,6 +240,7 @@ class Ledger:
             db.execute("CREATE TABLE IF NOT EXISTS policies(provider TEXT,scope TEXT,scope_id TEXT,body BLOB NOT NULL, PRIMARY KEY(provider,scope,scope_id))")
             db.execute("CREATE TABLE IF NOT EXISTS retry_links(provider TEXT,operation TEXT,previous TEXT,root TEXT,category TEXT, PRIMARY KEY(provider,operation))")
             db.execute("CREATE TABLE IF NOT EXISTS reconciliations(provider TEXT,operation TEXT,evidence TEXT,at INTEGER, PRIMARY KEY(provider,operation))")
+            db.execute("CREATE TABLE IF NOT EXISTS retry_deadlines(provider TEXT,operation TEXT,not_before_ns INTEGER NOT NULL, PRIMARY KEY(provider,operation))")
 
     @contextmanager
     def tx(self):
@@ -295,8 +296,15 @@ class Ledger:
                 # Require the same logical request (operation is the only allowed change).
                 if previous["fingerprint"]!=fingerprint:
                     raise ProviderError("RETRY_CONTEXT_CHANGED")
-                if now<previous["started"]+previous["elapsed"]+previous["retry_after"]:
-                    raise ProviderError("RETRY_AFTER")
+                # Quota accounting rounds duration up; that is not a retry clock.
+                # Retry-After starts at response completion, not the rounded start.
+                # A zero delay permits immediate correction/retry even in the same second.
+                if previous["retry_after"] > 0:
+                    deadline=db.execute("SELECT not_before_ns FROM retry_deadlines WHERE provider=? AND operation=?",(provider,retry_of)).fetchone()
+                    if deadline is None:
+                        raise ProviderError("RETRY_DEADLINE_UNVERIFIED")
+                    if time.time_ns() < deadline["not_before_ns"]:
+                        raise ProviderError("RETRY_AFTER")
                 previous_link=db.execute("SELECT root FROM retry_links WHERE provider=? AND operation=?",(provider,retry_of)).fetchone()
                 root=previous_link["root"] if previous_link else retry_of
                 category="corrective" if correction else "transient"
@@ -340,13 +348,18 @@ class Ledger:
                 if i>row["input_reserved"] or o>row["output_reserved"]:
                     state="OVER_BUDGET"
                     output=None
+            retry_after=max(0,int(retry_after))
+            # Persist an independent exact deadline before making the attempt retryable.
+            if retry_after > 0:
+                db.execute("INSERT INTO retry_deadlines VALUES (?,?,?)",
+                           (profile.provider,req.operation,time.time_ns()+retry_after*1_000_000_000))
             seconds=max(0,math.ceil(elapsed))
             if seconds>profile.timeout and state=="PASS":
                 state="OVER_BUDGET"
                 output=None
             db.execute("""UPDATE attempts SET state=?,elapsed=?,input_actual=?,output_actual=?,cached=?,output=?,retry_after=?
                           WHERE provider=? AND operation=?""",
-                       (state,max(seconds,row["elapsed"]) if state=="UNKNOWN" else seconds,i,o,c,output,max(0,int(retry_after)),profile.provider,req.operation))
+                       (state,max(seconds,row["elapsed"]) if state=="UNKNOWN" else seconds,i,o,c,output,retry_after,profile.provider,req.operation))
         return state
 
     def recover(self):

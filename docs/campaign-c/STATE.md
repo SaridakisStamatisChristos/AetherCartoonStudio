@@ -73,3 +73,6 @@ C1 hardening candidate b0bc457621230278513079f926bdfd2ee186b0fc passed both CI w
 
 ## C2 first batch verified; closure candidate
 7f744cbf51c61ae3b8b1ba1c65541ceeb0629825: 583 Windows and 576 Linux tests passed, zero failures; 47203950925 and 47203950622 green. C2 second batch persists policy bindings, bounded correction/retry chains, conservative operator reconciliation, manual adapter, configuration CLI and subprocess request deadlines. C2 remains closure-testing. No live provider calls, renders, dependency edits, main writes, merges or C3 implementation.
+
+## C2 retry timing repair
+594703cd03debb5b3da71336fe9c408bffd68ac5 failed Linux unit checks (2 retry tests) while Windows passed. Root cause rounded budget duration used as retry eligibility clock. Fix uses independent persisted completion-based retry deadlines, including zero delay and fail-closed missing legacy deadline; deterministic regression tests added. C2 remains closure-testing until corrected candidate checks pass. No other campaign or main changes.
