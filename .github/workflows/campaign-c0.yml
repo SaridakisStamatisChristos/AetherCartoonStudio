@@ -48,6 +48,11 @@ jobs:
         run: |
           ./install.ps1 -Dev
           if ($LASTEXITCODE) { exit 1 }
+      - name: C0 independent comparison negative controls
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m pytest -q tests/test_campaign_c0_pair.py
       - name: Prepare separate old-pin checkout and actual Rhubarb
         shell: bash
         run: |
@@ -55,9 +60,10 @@ jobs:
           PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
           "$PY" -m aethercartoon install-rhubarb
           mkdir -p reports-c0
-          "$PY" -m aethercartoon doctor --json reports-c0/doctor.json
-          git clone --no-checkout https://github.com/SaridakisStamatisChristos/character-skill-build.git "$RUNNER_TEMP/ace-c0-old"
-          git -C "$RUNNER_TEMP/ace-c0-old" -c advice.detachedHead=false checkout 59e01db29626fd90a265a8d4b5b30b45a7c4f133
+          "$PY" -m aethercartoon doctor --json "$RUNNER_TEMP/c0-doctor.json"
+          "$PY" -c 'import json,sys; from pathlib import Path; d=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")); print("doctor pass:",d["pass"]); assert d["pass"]' "$RUNNER_TEMP/c0-doctor.json"
+          git -c core.autocrlf=false clone --no-checkout https://github.com/SaridakisStamatisChristos/character-skill-build.git "$RUNNER_TEMP/ace-c0-old"
+          git -C "$RUNNER_TEMP/ace-c0-old" -c core.autocrlf=false -c advice.detachedHead=false checkout 59e01db29626fd90a265a8d4b5b30b45a7c4f133
       - name: Render six frozen references with historical ACE
         id: old
         shell: bash

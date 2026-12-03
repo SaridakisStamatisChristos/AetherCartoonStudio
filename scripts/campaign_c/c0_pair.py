@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +21,9 @@ from aethercartoon.publish import resolve
 from aethercartoon.provenance import csb_fingerprint
 from aethercartoon.cli import build_parser
 import reference_suite as reference
+
+HEX = re.compile(r"[0-9a-f]{64}\Z")
+MEDIA_HASH = re.compile(r"SHA256=[0-9a-f]{64}\Z")
 
 OLD = "59e01db29626fd90a265a8d4b5b30b45a7c4f133"
 NEW = "47a402ba45d2af7a6d1b26669025c79fb0835eb2"
@@ -139,16 +143,59 @@ def run(args):
     return 0 if data["status"] == "PASS" else 1
 
 
+def is_digest(value):
+    return isinstance(value, str) and HEX.fullmatch(value) is not None
+
+
 def pair(old, new):
     failures = []
+    refs = {f["id"]: f for f in json.loads(reference.SUITE.read_text(encoding="utf-8"))["fixtures"]}
     expected = set(reference.SCREENPLAYS)
+    if set(refs) != expected or len(refs) != 6:
+        return {"status": "FAIL", "failures": ["frozen fixture inventory changed"], "comparisons": {}}
     for variant, data, pin in (("old", old, OLD), ("current", new, NEW)):
         if data.get("variant") != variant or data.get("status") != "PASS":
             failures.append(variant + " variant did not pass")
-        if data.get("inventory", {}).get("effective_character_pin") != pin:
+        inv = data.get("inventory", {})
+        char = inv.get("character", {})
+        if inv.get("effective_character_pin") != pin or char.get("commit") != pin:
             failures.append(variant + " wrong pin")
+        if char.get("dirty") != [] or not is_digest(char.get("content_sha256")):
+            failures.append(variant + " missing clean source fingerprint")
+        if not is_digest(inv.get("lock_sha256")) or not re.fullmatch(r"[0-9a-f]{40}", str(inv.get("source_commit", ""))):
+            failures.append(variant + " missing revision provenance")
+        if any(not isinstance(inv.get(k), str) or not inv[k] for k in ("python", "node", "ffmpeg", "renderer_cli")):
+            failures.append(variant + " missing toolchain")
+        if not inv.get("files") or "tools/action-catalog.json" not in inv["files"]:
+            failures.append(variant + " missing capability inventory")
         if set(data.get("fixtures", {})) != expected:
             failures.append(variant + " incomplete fixture coverage")
+        for fid, fixture in refs.items():
+            row = data.get("fixtures", {}).get(fid, {})
+            obs = row.get("observed", {})
+            if row.get("status") != "PASS" or row.get("problems") != []:
+                failures.append(variant + "/" + fid + " not verified")
+                continue
+            try:
+                problems, _ = reference.compare(fixture, obs)
+                if problems or any(obs["checks"].get(k) != v for k, v in fixture["checks"].items()):
+                    failures.append(variant + "/" + fid + " frozen oracle mismatch")
+                if obs["frames"] != fixture["frames"] or abs(obs["duration_s"] - fixture["duration_s"]) > 0.0001:
+                    failures.append(variant + "/" + fid + " frozen frame/duration mismatch")
+                if not is_digest(obs.get("film_sha256")) or any(
+                    not isinstance(obs.get(k), str) or MEDIA_HASH.fullmatch(obs[k]) is None
+                    for k in ("video_decoded", "audio_decoded")
+                ):
+                    failures.append(variant + "/" + fid + " missing decoded-media digest")
+                cues = obs.get("cue_files")
+                if not isinstance(cues, dict) or (fixture["lines"] and not cues) or any(
+                    not is_digest(v) for v in cues.values()
+                ):
+                    failures.append(variant + "/" + fid + " missing cue evidence")
+                if obs.get("subtitles_sha256") is not None and not is_digest(obs["subtitles_sha256"]):
+                    failures.append(variant + "/" + fid + " invalid subtitle digest")
+            except (KeyError, TypeError, ValueError):
+                failures.append(variant + "/" + fid + " malformed observation")
     for key in ("source_commit", "lock_sha256", "python", "node", "ffmpeg", "renderer_cli"):
         if old.get("inventory", {}).get(key) != new.get("inventory", {}).get(key):
             failures.append("unpaired environment: " + key)
