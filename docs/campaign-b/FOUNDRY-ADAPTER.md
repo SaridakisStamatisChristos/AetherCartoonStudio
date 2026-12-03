@@ -16,9 +16,19 @@ Node is required when reading Foundry libraries, including standalone verificati
 In this slice, per-scene placement supports `name`, `x`, `z`, `faces` and `side`.
 Identity, morphology and wardrobe come from the pinned library definition; a
 per-scene override cannot silently change them. Scene actions retain the engine's
-capability checks. This slice does not yet admit Foundry environments, mechanical
-tracks, or costume changes in the Studio screenplay schema. These remain active
-integration work rather than silently ignored properties.
+capability checks. Mechanical tracks and costume changes remain active integration
+work rather than silently ignored properties.
+
+A scene may instead select `foundryEnvironment`, the pinned output of
+`node foundry/b117-world.mjs environment classroom 16:9 day`. Its aspect must
+match the canvas. Every actor then uses `{"name":"amira","mark":"center"}`;
+native marks are `center`, `partner`, `seat` and `interaction`, with library
+heights from 100 to 350 world units. Legacy backgrounds/layout/camera/props/sounds
+cannot be mixed with this environment. Actual geometry remains the engine's
+responsibility; Studio compares the observed environment definition's independent
+digest and selection with the authored pin. The DOM probe recognizes native set
+hosts by their existing `data-name` as well as ordinary hosts by ID. Rig creation
+is observed after attachment, so late-connected native actors are included.
 
 The saved `library.json` preserves complete pins; manifest cast IDs use stable
 Foundry identity IDs. Compiled evidence includes the engine's content-addressed
@@ -40,3 +50,8 @@ contact sheet was visually inspected; both identities and grounded placement per
 across scenes. This is a same-agent inspection, not owner artistic acceptance or
 an independent final B12 review. Raw output is retained in the ignored local
 `reports/a10/campaign-b-20261203/foundry-film/` evidence directory.
+
+A separate actual 7.2-second classroom film with local speech passed every
+applicable verifier using a pinned environment and named actor mark. Its rendered
+continuity image was inspected. World schema/continuity positive and corrupted
+selection/geometry tests pass alongside legacy screenplay validation (104 tests).

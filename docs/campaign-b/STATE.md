@@ -69,5 +69,10 @@ full Linux/Windows qualification and final PR/release handoffs remain open.
 
 Next action: complete new world/mechanical/wardrobe contracts and their independent verification, account for the
 running character full sweep, then assemble final clean-head/platform gates and adoption evidence.
+World follow-up: pinned native environments and named actor marks now parse, with independent environment
+definition/digest continuity checks. The DOM probe now resolves native set `data-name` hosts and observes rigs
+after attachment. An actual local classroom speech film passes all applicable checks; rendered artifact inspected.
+World/legacy focused suite: 104 pass. Mechanical tracks, camera tracks and scene costume overrides remain closed
+until their own identity, timing and rendered-motion contracts are implemented.
 Pending operations: no remote writes or tracked dependency-pin changes yet. Blockers: no terminal blocker.
 Rollback: retain Studio `573f37a` and pin `59e01db`; abandon feature branches if needed. No user files are removed.

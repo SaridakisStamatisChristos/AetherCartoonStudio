@@ -27,12 +27,12 @@ QUALITIES = ("draft", "looks", "standard", "high", "delivery")
 LIPSYNC_BACKENDS = ("auto", "rhubarb", "spectral", "amplitude")   # = lipsync.BACKENDS (first is the default)
 TRANSITIONS = {"fade": "fade", "cut": None, "slide": "slideleft", "wipe": "wipeleft", "dissolve": "dissolve", "fadeblack": "fadeblack"}
 # Scene keys passed through to tools/scene.py (its TOP_KEYS minus what the engine manages).
-SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook"}
+SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook", "foundryEnvironment"}
 SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
 # Upstream turn keys (character-skill-build tools/scenelib/schema.py TURN_KEYS) plus "together".
 TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
 # Per-scene placement keys a screenplay may set on a library character (upstream CHARACTER_KEYS minus identity).
-PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub"}
+PLACEMENT_KEYS = {"name", "x", "enter", "seated", "faces", "holds", "holdsHidden", "z", "on", "wears", "side", "rides", "inTub", "mark"}
 IDENTITY_KEYS = {"id", "rig", "species", "height", "voice", "foundry"}
 LIBRARY_KEYS = {"rig", "species", "height", "voice", "speed", "lang", "narrator", "description", "wears", "foundry"}
 LANGS = ("en-us", "en-gb")
@@ -265,6 +265,15 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     S.get(sc, "seed", p, S.integer, lo=0, hi=2**31 - 1)
     S.get(sc, "captions", p, S.boolean)
     S.get(sc, "background", p, S.obj)
+    world = "foundryEnvironment" in sc
+    if world:
+        env = foundry.validate_environment(sc["foundryEnvironment"], f"{p}.foundryEnvironment")
+        if set(sc) & {"set", "background", "props", "camera", "layout", "sides", "marks", "sounds"}:
+            S.fail(p, "Foundry environment cannot mix legacy layout, props, sounds or camera options")
+        cw, ch = canvas
+        aspect_w, aspect_h = (16, 9) if env["aspect"] == "16:9" else (9, 16)
+        if cw * aspect_h != ch * aspect_w:
+            S.fail(f"{p}.foundryEnvironment.aspect", "must match the canvas")
     if "props" in sc:
         for i, prop in enumerate(S.arr(sc["props"], f"{p}.props", max_len=64)):
             S.obj(prop, f"{p}.props[{i}]")
@@ -298,14 +307,23 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
             S.fail(f"{cp}.name", f"character {name!r} listed twice")
         S.get(placement, "x", cp, S.number, lo=-10000, hi=20000)
         lib = library[name]
+        if world and ("foundry" not in lib or "mark" not in placement):
+            S.fail(cp, "Foundry environment requires pinned native characters with named marks")
+        if not world and "mark" in placement:
+            S.fail(f"{cp}.mark", "requires a Foundry environment")
         entry = {"name": name}
         if lib.get("narrator"):
             entry["narrator"] = True
         else:
             if "foundry" in lib:
-                allowed = {"name", "x", "z", "faces", "side"}
+                allowed = {"name", "mark"} if world else {"name", "x", "z", "faces", "side"}
                 if set(placement) - allowed:
                     S.fail(cp, "Foundry placement supports x/z/faces/side; use pinned wardrobe")
+                if world:
+                    mark = S.string(placement["mark"], f"{cp}.mark")
+                    if mark not in ("center", "partner", "seat", "interaction"):
+                        S.fail(f"{cp}.mark", "unsupported native world mark")
+                    S.number(lib["height"], f"library.characters.{name}.height", lo=100, hi=350)
                 entry["foundry"] = copy.deepcopy(lib["foundry"])
             if lib.get("rig"):
                 entry["id"] = lib["rig"]

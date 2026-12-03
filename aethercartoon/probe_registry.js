@@ -27,6 +27,20 @@
       foundryAPI = Object.freeze(wrapped);
     }
   });
+  var worldAPI;
+  Object.defineProperty(window, 'ACEB117World', {
+    configurable: true,
+    get: function () { return worldAPI; },
+    set: function (api) {
+      var wrapped = Object.assign({}, api);
+      wrapped.create = function () {
+        var world = api.create.apply(api, arguments);
+        window.__AETHER_WORLD = world;
+        return world;
+      };
+      worldAPI = Object.freeze(wrapped);
+    }
+  });
   if (!V) return;
   [['createCharacter', 'id'], ['createPet', 'species']].forEach(function (pair) {
     var name = pair[0], key = pair[1], orig = V[name];
@@ -34,7 +48,7 @@
     try {
       V[name] = function (host, opts) {
         var made = orig.apply(this, arguments);
-        if (host && host.id && host.isConnected) window.__AETHER_RIGS.push({ host: host.id, rig: (opts && opts[key]) || null });
+        if (host) window.__AETHER_RIGS.push({ element: host, rig: (opts && opts[key]) || null });
         return made;
       };
     } catch (e) { /* frozen runtime: no registry */ }

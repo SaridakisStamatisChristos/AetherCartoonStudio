@@ -38,6 +38,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .config import AetherError
+
 MOUTH_R_MIN = 0.8
 MOUTH_CONTRAST_MIN = 5.0
 MOUTH_MIENG_SPREAD = 0.15
@@ -673,6 +675,22 @@ def check_continuity(exp, probes, probe_errors) -> dict:
                 digests.setdefault(f, set()).add(hashlib.sha256(p.read_bytes()).hexdigest())
         if sc.id in probe_errors:
             continue
+        expected_world = getattr(sc, "world", None)
+        actual_world = probes[sc.id].get("world")
+        if expected_world:
+            if not isinstance(actual_world, dict) or actual_world.get("selection") != expected_world:
+                problems.append(f"{sc.id}: Foundry environment differs from its pinned selection")
+            elif not isinstance(actual_world.get("definition"), dict):
+                problems.append(f"{sc.id}: no observed Foundry environment definition")
+            else:
+                try:
+                    digest = foundry.definition_digest(actual_world["definition"], f"{sc.id}.environment")
+                    if digest != expected_world["assetDigest"]:
+                        problems.append(f"{sc.id}: Foundry environment geometry differs from its asset digest")
+                except AetherError as exc:
+                    problems.append(str(exc))
+        elif actual_world is not None:
+            problems.append(f"{sc.id}: unexpected Foundry environment")
         rigs = {s["host"]: s["rig"] for s in probes[sc.id].get("sequences", []) if s.get("host")}
         # A8 / NEW-A8-04: a cast member with no action steps has no timeline sequence; the probe's rig registry
         # (characters/pets created on the page) still shows it. A sequence's rig, where present, is the identity used.

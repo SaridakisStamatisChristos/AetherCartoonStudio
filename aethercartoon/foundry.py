@@ -93,3 +93,21 @@ def identity(entry: dict) -> str:
 
 def human(pin: dict) -> bool:
     return pin["kind"] != "species" and pin["definition"].get("family") == "human"
+
+
+def validate_environment(value, where: str) -> dict:
+    keys = {"schemaVersion", "id", "assetDigest", "aspect", "lighting"}
+    env = S.obj(value, where, allowed=keys, required=keys)
+    if S.integer(env["schemaVersion"], f"{where}.schemaVersion") != 1:
+        S.fail(f"{where}.schemaVersion", "must be 1")
+    name = S.string(env["id"], f"{where}.id", min_len=1, max_len=64)
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        S.fail(f"{where}.id", "must be a catalog ID")
+    digest = S.string(env["assetDigest"], f"{where}.assetDigest", min_len=64, max_len=64)
+    if not SHA256.fullmatch(digest):
+        S.fail(f"{where}.assetDigest", "must be lowercase SHA-256")
+    if env["aspect"] not in ("16:9", "9:16"):
+        S.fail(f"{where}.aspect", "must be 16:9 or 9:16")
+    if env["lighting"] not in ("day", "evening", "night"):
+        S.fail(f"{where}.lighting", "must be day, evening or night")
+    return env

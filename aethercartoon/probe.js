@@ -7,6 +7,9 @@
   'use strict';
   function run() {
   var cfg = window.__AETHER_PROBE || { times: [] };
+  function hostName(host) {
+    return host ? host.id || (host.dataset && host.dataset.name) || null : null;
+  }
   function seek(root, tl, t) {
     tl.pause();
     tl.totalTime(t, false);
@@ -67,7 +70,7 @@
       var rig = c.data.rig || {}, base = c.startTime();
       return {
         rig: c.data.character || null,
-        host: rig.host && rig.host.id ? rig.host.id : null,
+        host: hostName(rig.host),
         start: +base.toFixed(4),
         steps: (c.data.steps || []).map(function (s) {
           return { name: s.name, start: +(base + s.start).toFixed(4), duration: +(+s.duration || 0).toFixed(4), off: !!s.off,
@@ -77,13 +80,17 @@
       };
     });
     // A8 / NEW-A8-04: every rig the composition created on the page (probe_registry.js), with or without steps.
-    out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.slice() : null;
+    out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.filter(function (r) {
+      return r.element && r.element.isConnected && hostName(r.element);
+    }).map(function (r) { return { host: hostName(r.element), rig: r.rig }; }) : null;
     out.foundryRigs = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (r) {
-      return r.host && r.host.id && r.host.isConnected;
+      return r.host && hostName(r.host) && r.host.isConnected;
     }).map(function (r) {
-      return { host: r.host.id, rig: r.rig.publicId || null,
+      return { host: hostName(r.host), rig: r.rig.publicId || null,
         definition: r.definition, selection: r.selection };
     });
+    var world = window.__AETHER_WORLD;
+    out.world = world ? { selection: world.selection, definition: world.definition } : null;
     var cap = document.getElementById('caption');
     out.samples = (cfg.times || []).map(function (t) {
       seek(root, tl, t);
@@ -92,7 +99,7 @@
         var rig = c.data.rig;
         if (!rig || !rig.el) return { host: null };
         var host = rig.host || rig.svg;
-        return { host: rig.host ? rig.host.id : null, visible: host ? shown(host) : false,
+        return { host: hostName(rig.host), visible: host ? shown(host) : false,
                  body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(rig.el.momG, rr), mouth_origin: origin(rig.el.momG, rr),
                  limbs: limbs(rig.el, rr),
                  mieng: +(+(rig.s && rig.s.mieng) || 0).toFixed(4), pose: cfg.pose ? pose(rig) : undefined };

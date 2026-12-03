@@ -104,3 +104,54 @@ def test_continuity_compares_actual_factory_definition_and_sequence(tmp_path):
     wrong = copy.deepcopy(probe)
     wrong["foundryRigs"].append(observed)
     assert check(wrong)["status"] == "FAIL"
+
+
+def environment():
+    return {"schemaVersion": 1, "id": "classroom", "assetDigest": "1" * 64, "aspect": "16:9", "lighting": "day"}
+
+
+def test_world_uses_named_marks_and_library_height():
+    data, lib = film(), library()
+    data["scenes"][0]["foundryEnvironment"] = environment()
+    data["scenes"][0]["characters"] = [{"name": "hero", "mark": "center"}]
+    lib["hero"]["height"] = 300
+    plan = screenplay.parse(data, None, library=lib)
+    assert plan.scenes[0].upstream["characters"][0] == {"name": "hero", "height": 300, "foundry": pin(), "mark": "center"}
+    assert plan.scenes[0].upstream["foundryEnvironment"] == environment()
+    data["scenes"][0]["camera"] = False
+    with pytest.raises(AetherError, match="cannot mix"):
+        screenplay.parse(data, None, library=lib)
+    del data["scenes"][0]["camera"]
+    data["scenes"][0]["characters"][0]["mark"] = "on_roof"
+    with pytest.raises(AetherError, match="unsupported native world mark"):
+        screenplay.parse(data, None, library=lib)
+
+
+def test_world_rejects_missing_marks_and_wrong_aspect():
+    data, lib = film(), library()
+    lib["hero"]["height"] = 300
+    data["scenes"][0]["foundryEnvironment"] = environment()
+    with pytest.raises(AetherError, match="named marks"):
+        screenplay.parse(data, None, library=lib)
+    data["scenes"][0]["characters"] = [{"name": "hero", "mark": "center"}]
+    data["scenes"][0]["foundryEnvironment"]["aspect"] = "9:16"
+    with pytest.raises(AetherError, match="match the canvas"):
+        screenplay.parse(data, None, library=lib)
+
+
+def test_continuity_checks_actual_world_definition(tmp_path):
+    definition = {"id": "classroom", "geometry": 1}
+    env = environment()
+    env["assetDigest"] = hashlib.sha256(b'{"geometry":1,"id":"classroom"}').hexdigest()
+    sc = SimpleNamespace(id="one", evidence=tmp_path, cast={}, world=env)
+    exp = SimpleNamespace(scenes=[sc], library={})
+    probe = {"world": {"definition": definition, "selection": env}, "sequences": []}
+    check = lambda p: avvisual.check_continuity(exp, {"one": p}, {})
+    assert check(probe)["status"] == "PASS"
+    assert check({"sequences": []})["status"] == "FAIL"
+    wrong = copy.deepcopy(probe)
+    wrong["world"]["definition"]["geometry"] = 2
+    assert check(wrong)["status"] == "FAIL"
+    wrong = copy.deepcopy(probe)
+    wrong["world"]["selection"]["lighting"] = "night"
+    assert check(wrong)["status"] == "FAIL"
