@@ -2,9 +2,9 @@
 
 ```yaml
 campaign: ACS-A-1.0
-lifecycle: REVIEWING   # post-A10 correctness review requested 2026-12-03; historical qualification preserved below
+lifecycle: REVIEWED_LOCAL   # post-A10 fixes verified locally; full candidate CI pending; historical qualification preserved below
 branch: review/claude-implementation-gaps
-head: (resolve actual git HEAD; review implementation commit pending)
+head: 266be91dfaabde50ea7aec7192490b17ed75fd62   # tested implementation; checkpoint/evidence-only commit follows, reconcile git HEAD
 parent: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc   # main, merged v0.2.0 version bump (#11)
 baseline: 6175e1881096d8ea56b5d5bdfa83a6f3c4f4e9bb
 last_accepted_milestone: A10   # PRs #1-#10 merged by owner approval; A10 merge commit e4e8751; version 0.2.0 bump PR follows
@@ -16,8 +16,9 @@ post_a10_review:
   baseline: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc
   baseline_ci: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/46879138427 # inspected success; not candidate evidence
   findings: [NEW-RV-01, NEW-RV-02, NEW-RV-03, NEW-RV-04]
-  local: targeted regressions PASS; full suite and final-candidate checks pending
-  candidate_ci: UNVERIFIED
+  local: "266be91: 403 passed / 11 expected skips; real E2E 3 passed / 0 skips; all four findings repaired"
+  candidate_ci: "UNVERIFIED as a full gate; run 47055328204 on 266be91: both unit + both offline jobs PASS, both E2E jobs in progress when recorded; recheck latest PR head"
+  pr: https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/pull/12 # draft, not merged
   evidence: docs/campaign-a/evidence/REVIEW-20261203.md
 gates:
   G1:
@@ -146,7 +147,7 @@ findings:
   NEW-A7-06: {state: informational, note: "HyperFrames x264 uses -threads = logical CPUs (~0.85 GB RSS); film bytes can differ across machines"}
   # Resume protocol: read CLAUDE.md, AGENTS.md, docs/CAMPAIGN-A.md and this file; reconcile git/CI; start at next_action. Do not repeat A1-A3.
 operations: []
-next_action: "Finish post-A10 review checks, publish a review PR with candidate-scoped evidence, and await owner merge decision. No tag or Campaign B authorization."
+next_action: "Inspect all six required CI jobs on the latest PR #12 head; resolve any failures, then mark ready for review. Owner approval is required for merge. No tag or Campaign B authorization."
 blockers: []
 rollback: "Review fixes are isolated on review/claude-implementation-gaps; abandon/revert this PR to retain main 4b6603a. Historical v0.1 anchor is 6175e18. No user files or forks modified."
 ```
