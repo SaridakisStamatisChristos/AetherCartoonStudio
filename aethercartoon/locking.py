@@ -7,6 +7,8 @@ into the file by the holder). Guarantees hold on a local filesystem; network fil
 
 Ordering rule (deadlock freedom): a job holds at most one STAGE lock at a time, and may hold the OUTPUT
 lock of its film while taking stage locks; nothing takes an output lock while holding a stage lock.
+CacheStore's short-lived cacheio lock is innermost: lookup/publication/quarantine never acquire a stage
+or output lock. Metadata-validator callbacks must follow the same rule and must not re-enter CacheStore.
 """
 from __future__ import annotations
 

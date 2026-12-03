@@ -49,6 +49,10 @@ render time per 15 seconds of 1080p film on a typical laptop CPU.
 | `.\aether.ps1 tts --text "Hi!" --voice af_heart --out hi.wav` | One line of speech |
 | `.\aether.ps1 voices` / `cast` / `doctor` | List voices / the character library / check the install |
 
+`produce` exits 2 when verification fails or a required check remains UNVERIFIED. `batch` reports either
+case as a failed item and exits 1. Explicit `--no-verify` and `--dry-run` requests can exit 0 without a
+verified film; `--no-verify` results remain under `unverified/` and never replace `CURRENT.json`.
+
 `aether.ps1` is a thin wrapper around `python -m aethercartoon`, which works on any OS where the
 dependencies exist.
 

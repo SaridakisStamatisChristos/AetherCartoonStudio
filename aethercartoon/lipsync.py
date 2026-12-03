@@ -30,7 +30,6 @@ import subprocess
 import sys
 import zipfile
 from dataclasses import dataclass, field
-from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 from .config import AetherError, Settings
@@ -84,15 +83,8 @@ def runtime_files(exe: Path) -> list[Path]:
 def runtime_digest(exe: Path) -> str:
     """SHA-256 over (relative path, file SHA-256) of the executable and every file under res/ (portable: / paths)."""
     exe = Path(exe)
-    files = runtime_files(exe)
-    stamp = tuple((str(f), f.stat().st_size, f.stat().st_mtime_ns) for f in files)
-    return _digest(stamp, str(exe))
-
-
-@lru_cache(maxsize=8)
-def _digest(stamp: tuple, exe: str) -> str:
-    root = Path(exe).parent
-    entries = [[("rhubarb" if Path(p) == Path(exe) else Path(p).relative_to(root).as_posix()), sha256_file(p)] for p, _, _ in stamp]
+    # Re-identify each run by bytes; same-size edits can preserve all stat fields.
+    entries = [[("rhubarb" if p == exe else p.relative_to(exe.parent).as_posix()), sha256_file(p)] for p in runtime_files(exe)]
     return stable_hash(entries)
 
 

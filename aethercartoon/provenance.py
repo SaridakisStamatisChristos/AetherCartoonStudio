@@ -18,7 +18,6 @@ import hashlib
 import shutil
 import subprocess
 import sys
-from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 
@@ -61,7 +60,6 @@ def csb_fingerprint(root: Path) -> dict:
     return {"commit": head, "dirty": dirty, "content_sha256": h.hexdigest(), "files": len(files)}
 
 
-@lru_cache(maxsize=None)
 def _tool_line(exe: str) -> tuple[str, str]:
     p = subprocess.run([exe, "-hide_banner", "-version"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = p.stdout.splitlines()
@@ -78,8 +76,9 @@ def ffmpeg_identity() -> dict:
     return {"version": v.replace("ffmpeg version ", "").split(" Copyright")[0], "configuration_sha": cfg, "sha256": _file_digest(exe)}
 
 
-@lru_cache(maxsize=None)
 def _file_digest(path: str) -> str:
+    # A process can produce several films (batch/API). A file path is not a content identity;
+    # hash again for each run, even if its size and timestamp are unchanged.
     return sha256_file(path)
 
 
