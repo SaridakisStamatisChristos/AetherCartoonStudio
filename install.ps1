@@ -63,7 +63,9 @@ if (Test-Path (Join-Path $CharRoot 'tools\scene.py')) {
   if ($head -ne $csb.commit) { Write-Warning "it is not at the pinned commit $($csb.commit.Substring(0,12)); left unchanged (renders are keyed by the actual commit)" }
 } else {
   Say "Cloning character-skill-build fork -> $CharRoot"
-  Invoke-Checked "git clone $($csb.origin)" { git clone $csb.origin $CharRoot }
+  # Materialize only the pinned tree: checking out the default branch first can
+  # convert unchanged vendor files under autocrlf before the pin adds -text.
+  Invoke-Checked "git clone $($csb.origin)" { git clone --no-checkout $csb.origin $CharRoot }
   Invoke-Checked 'git remote add upstream' { git -C $CharRoot remote add upstream $csb.upstream }
   Invoke-Checked "git checkout $($csb.commit)" { git -C $CharRoot -c advice.detachedHead=false checkout $csb.commit }
 }

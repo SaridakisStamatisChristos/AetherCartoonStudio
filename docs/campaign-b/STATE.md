@@ -136,3 +136,38 @@ English acceptance, Linux offline production and final release remain open.
 Pending operations: draft Studio integration PR/hosted CI; no main merge.
 Blockers: no terminal blocker. Rollback: revert this branch's changes and restore
 pin `59e01db`; preserve baseline, failed generations, reports and original worktrees.
+
+## Studio #14 checkout repair held for scoped CI — 2026-12-03
+
+Owner instruction: fix Studio's dirty GSAP checkout first; wait for character
+consolidation run `47128338555` to finish, inspect/fix both repositories, then
+perform scoped CI. Do not push this repair or trigger another run beforehand.
+
+Branch `campaign-b/ace-adoption`, repair parent
+`2e795a8d596b3da8ff77fa1d47f8f5979183caeb`; lifecycle WAITING_FOR_EXISTING_CI.
+Studio #14's accepted hosted observations at that parent: both platform unit and
+cold/warm render jobs PASS, Linux enforced offline PASS, Windows offline job FAIL
+during provisioning (no offline production executed). Character #18 component
+failures: Linux local eSpeak unavailable; Windows authoring catalog fetch failed.
+The full upstream character/action run is still executing; preserve its result.
+
+The actual Windows installer reproduces the GSAP defect with a disposable local
+origin: default branch without attributes converts LF vendor bytes under
+`core.autocrlf=true`; checkout of a pin adding `-text` does not rematerialize the
+unchanged blob. Regression before fix: fresh clone FAIL, existing-edit preservation
+PASS. The installer now uses `git clone --no-checkout`, then the existing pinned
+checkout command. Existing user checkouts are still left untouched.
+
+After repair, installer/cache/doctor suite: 54 PASS, one explicit POSIX installer
+skip on Windows. A separate fresh checkout of actual engine pin `1187f6e3` with
+autocrlf enabled matches the literal vendored GSAP blob, SHA-256
+`3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b`, and is clean.
+Local ignored evidence: `reports/a10/campaign-b-20261203/installer-literal-before.log`,
+`installer-literal-after.log`, `installer-actual-pin-result.json`.
+
+Pending operations: hold local repair commit; inspect the completed consolidation
+run, repair remaining diagnosed failures, prepare bounded scoped CI including the
+Windows offline production job that has not yet executed successfully. Do not
+present scoped results as full Campaign B acceptance. Blocker: existing upstream
+run still running (external wait). Rollback: revert this focused clone change;
+baseline worktrees, original vendor bytes and licenses remain untouched.
