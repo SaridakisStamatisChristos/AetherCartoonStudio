@@ -27,6 +27,9 @@ MEDIA_HASH = re.compile(r"SHA256=[0-9a-f]{64}\Z")
 
 OLD = "59e01db29626fd90a265a8d4b5b30b45a7c4f133"
 NEW = "47a402ba45d2af7a6d1b26669025c79fb0835eb2"
+# Owner-scoped C0: one short two-scene film with overlapping speech, silence and fade.
+SELECTED = frozenset({"acceptance"})
+DEFERRED = sorted(set(reference.SCREENPLAYS) - SELECTED)
 
 
 def sha(path):
@@ -114,6 +117,8 @@ def run(args):
         raise RuntimeError("frozen fixture suite changed")
     for fixture in fixtures:
         fid = fixture["id"]
+        if fid not in SELECTED:
+            continue
         start = time.monotonic()
         try:
             path = ROOT / reference.SCREENPLAYS[fid]
@@ -138,7 +143,7 @@ def run(args):
             data["fixtures"][fid] = {"status": "FAIL", "error_type": type(exc).__name__}
         data["fixtures"][fid]["seconds"] = round(time.monotonic() - start, 3)
         write(report, data)
-    data["status"] = "PASS" if all(x["status"] == "PASS" for x in data["fixtures"].values()) else "FAIL"
+    data["status"] = "PASS" if set(data["fixtures"]) == SELECTED and all(x["status"] == "PASS" for x in data["fixtures"].values()) else "FAIL"
     write(report, data)
     return 0 if data["status"] == "PASS" else 1
 
@@ -150,9 +155,10 @@ def is_digest(value):
 def pair(old, new):
     failures = []
     refs = {f["id"]: f for f in json.loads(reference.SUITE.read_text(encoding="utf-8"))["fixtures"]}
-    expected = set(reference.SCREENPLAYS)
-    if set(refs) != expected or len(refs) != 6:
+    expected = SELECTED
+    if set(refs) != set(reference.SCREENPLAYS) or len(refs) != 6 or not expected <= set(refs):
         return {"status": "FAIL", "failures": ["frozen fixture inventory changed"], "comparisons": {}}
+    refs = {fid: refs[fid] for fid in expected}
     for variant, data, pin in (("old", old, OLD), ("current", new, NEW)):
         if data.get("variant") != variant or data.get("status") != "PASS":
             failures.append(variant + " variant did not pass")
@@ -215,7 +221,9 @@ def pair(old, new):
         comparisons[fid] = differences
         if differences:
             failures.append(fid + ": " + ", ".join(differences))
-    return {"status": "FAIL" if failures else "PASS", "failures": failures, "comparisons": comparisons}
+    return {"status": "FAIL" if failures else "PASS", "scope": "owner-approved Linux one-fixture pair",
+            "deferred_fixtures": DEFERRED, "deferred_platforms": ["windows-2022"],
+            "failures": failures, "comparisons": comparisons}
 
 
 def main():

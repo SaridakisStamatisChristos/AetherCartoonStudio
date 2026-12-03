@@ -25,7 +25,7 @@ def report(variant, pin):
                 **copy.deepcopy(f), "film_sha256": h, "video_decoded": "SHA256=" + h,
                 "audio_decoded": "SHA256=" + h, "subtitles_sha256": h,
                 "cue_files": {"cue": h} if f["lines"] else {},
-            }} for f in FIXTURES
+            }} for f in FIXTURES if f["id"] in C.SELECTED
         },
     }
 
@@ -39,18 +39,18 @@ def test_paired_frozen_facts_match():
 
 
 @pytest.mark.parametrize("mutate", [
-    lambda a, b: b["fixtures"].pop("silent"),
+    lambda a, b: b["fixtures"].pop("acceptance"),
     lambda a, b: b["inventory"]["character"].update(commit=C.OLD),
     lambda a, b: b["inventory"]["character"].update(dirty=["changed"]),
     lambda a, b: [r["inventory"].pop("source_commit") for r in (a, b)],
     lambda a, b: b["inventory"].update(ffmpeg="other"),
-    lambda a, b: b["fixtures"]["hello"]["observed"].update(video_decoded="SHA256=" + "b"*64),
-    lambda a, b: [r["fixtures"]["hello"]["observed"].update(video_decoded=None) for r in (a, b)],
-    lambda a, b: [r["fixtures"]["hello"]["observed"].update(cue_files={}) for r in (a, b)],
-    lambda a, b: [r["fixtures"]["hello"]["observed"]["checks"].update(mouth="NOT_APPLICABLE") for r in (a, b)],
-    lambda a, b: [r["fixtures"]["hello"]["observed"].update(frames=1) for r in (a, b)],
-    lambda a, b: [r["fixtures"]["hello"]["observed"]["lines"][0].update(text="wrong") for r in (a, b)],
-    lambda a, b: b["fixtures"]["hello"].update(status="FAIL"),
+    lambda a, b: b["fixtures"]["acceptance"]["observed"].update(video_decoded="SHA256=" + "b"*64),
+    lambda a, b: [r["fixtures"]["acceptance"]["observed"].update(video_decoded=None) for r in (a, b)],
+    lambda a, b: [r["fixtures"]["acceptance"]["observed"].update(cue_files={}) for r in (a, b)],
+    lambda a, b: [r["fixtures"]["acceptance"]["observed"]["checks"].update(mouth="NOT_APPLICABLE") for r in (a, b)],
+    lambda a, b: [r["fixtures"]["acceptance"]["observed"].update(frames=1) for r in (a, b)],
+    lambda a, b: [r["fixtures"]["acceptance"]["observed"]["lines"][0].update(text="wrong") for r in (a, b)],
+    lambda a, b: b["fixtures"]["acceptance"].update(status="FAIL"),
 ])
 def test_false_acceptance_rejected(mutate):
     a, b = reports()

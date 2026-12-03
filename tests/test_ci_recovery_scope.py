@@ -30,3 +30,19 @@ def test_empty_scope_or_other_lock_changes_force_full_ci():
         changed = copy.deepcopy(lock())
         edit(changed)
         assert not accepts(["aether.lock.json"],lock(),changed)
+
+
+def test_c0_scope_requires_exact_base_branch_and_unchanged_lock():
+    from scripts.ci.recovery_scope import accepts_c0, C0_BASE, C0_BRANCH
+    current = lock()
+    current["dependencies"]["character-skill-build"]["commit"] = CHARACTER
+    kwargs = dict(branch=C0_BRANCH, base=C0_BASE, event="pull_request")
+    assert accepts_c0(["AGENTS.md", "scripts/campaign_c/c0_pair.py"], current, current, **kwargs)
+    for path in ("aethercartoon/pipeline.py", "aether.lock.json", "tests/test_integration.py", "scripts/unknown.py"):
+        assert not accepts_c0(["AGENTS.md", path], current, current, **kwargs)
+    for override in (dict(branch="main"), dict(base="0"*40), dict(event="workflow_dispatch")):
+        assert not accepts_c0(["AGENTS.md"], current, current, **(kwargs | override))
+    changed = copy.deepcopy(current)
+    changed["ffmpeg"]["version"] = "10"
+    assert not accepts_c0(["AGENTS.md"], current, changed, **kwargs)
+    assert not accepts_c0([], current, current, **kwargs)

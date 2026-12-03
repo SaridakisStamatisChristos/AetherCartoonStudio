@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/campaign_c/**'
+      - 'tests/test_campaign_c0_pair.py'
+      - 'scripts/ci/recovery_scope.py'
+      - '.github/workflows/ci.yml'
       - '.github/workflows/campaign-c0.yml'
   workflow_dispatch:
 permissions:
@@ -13,12 +16,8 @@ concurrency:
 jobs:
   paired:
     if: github.head_ref == 'campaign-c/c0-integration-baseline' || github.ref_name == 'campaign-c/c0-integration-baseline'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       PYTHONUTF8: '1'
       HYPERFRAMES_NO_TELEMETRY: '1'
@@ -39,15 +38,8 @@ jobs:
           path: models/kokoro
           key: kokoro-${{ hashFiles('aether.lock.json') }}
       - name: Provision current pinned toolchain (Linux)
-        if: runner.os == 'Linux'
         shell: bash
         run: PYTHON=python bash scripts/provision-linux.sh
-      - name: Provision current pinned toolchain (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          ./install.ps1 -Dev
-          if ($LASTEXITCODE) { exit 1 }
       - name: C0 independent comparison negative controls
         shell: bash
         run: |
@@ -64,13 +56,13 @@ jobs:
           "$PY" -c 'import json,sys; from pathlib import Path; d=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")); print("doctor pass:",d["pass"]); assert d["pass"]' "$RUNNER_TEMP/c0-doctor.json"
           git -c core.autocrlf=false clone --no-checkout https://github.com/SaridakisStamatisChristos/character-skill-build.git "$RUNNER_TEMP/ace-c0-old"
           git -C "$RUNNER_TEMP/ace-c0-old" -c core.autocrlf=false -c advice.detachedHead=false checkout 59e01db29626fd90a265a8d4b5b30b45a7c4f133
-      - name: Render six frozen references with historical ACE
+      - name: Render one frozen acceptance film with historical ACE
         id: old
         shell: bash
         run: |
           PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
           "$PY" scripts/campaign_c/c0_pair.py run --variant old --char-root "$RUNNER_TEMP/ace-c0-old" --work "$RUNNER_TEMP/c0-old" --report reports-c0
-      - name: Render six frozen references with current ACE
+      - name: Render one frozen acceptance film with current ACE
         if: always() && steps.old.outcome != 'skipped'
         shell: bash
         run: |
@@ -85,7 +77,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: c0-evidence-${{ matrix.os }}
+          name: c0-evidence-ubuntu-24.04
           path: reports-c0/
           if-no-files-found: error
           retention-days: 14
