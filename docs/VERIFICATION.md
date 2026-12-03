@@ -19,6 +19,14 @@ control (`aethercartoon/expect.py`):
 Rendered part durations are never used as expectations. Frame counts use exact decimal arithmetic:
 scene frames = ⌈D·fps⌉, blend frames = transition·fps, film frames = ΣNᵢ − (n−1)·B.
 
+Audio correspondence uses the production 48 kHz clock, rounding authored clip
+positions to that sample grid. Downsampling clips independently to 16 kHz before
+placing them introduced fractional-sample phase errors at 24 fps scene boundaries
+(one frame is 2,000 samples at 48 kHz and 666⅔ at 16 kHz). The native-clock oracle
+avoids that measurement error without fitting positions to observed audio or
+changing the 0–5 kHz band, residual, correlation, lag or gain thresholds. Audio
+processing still uses fixed-size windows and a bounded decoded-clip cache.
+
 | Check | What it measures | PASS needs | N/A when |
 |---|---|---|---|
 | decode | full video and audio decode (`-xerror`) | no error | — |
