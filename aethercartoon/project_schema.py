@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .config import AetherError
+from .config import AetherError, Settings
 from . import schema as S
 
 VERSION = 1
@@ -177,6 +177,34 @@ def shots(values, path, limit=86400):
         text(row["rationale"], path)
 
 
+def portable_asset(ref, path, extensions):
+    """C1 path syntax only; C5/C8 separately resolve and verify bytes in trusted roots."""
+    S.string(ref, path, min_len=1, max_len=512)
+    parts = ref.split("/")
+    if any(not p or p in (".", "..") or p[-1] in ". " or
+           not re.fullmatch(r"[a-zA-Z0-9._ -]+", p) or
+           p.split(".")[0].lower() in (RESERVED | {"com0", "lpt0"})
+           for p in parts):
+        S.fail(path, "nonportable or escaping asset reference")
+    from pathlib import PurePosixPath
+    if PurePosixPath(ref).suffix.lower() not in extensions:
+        S.fail(path, "unsupported asset type")
+
+
+def validate_screenplay(document):
+    from . import screenplay, assets
+    S.obj(document, "document", allowed=screenplay.FILM_KEYS, required={"scenes"})
+    if "library" in document:
+        S.fail("document.library", "use resolved local library at C8; arbitrary library paths forbidden")
+    plan = screenplay.parse(document, None, library=screenplay.load_library(Settings()))
+    # Work with the normalised scene documents (including card logos and sounds).
+    for scene in plan.scenes:
+        for container, key, path in assets._image_refs(scene.upstream, scene.index):
+            portable_asset(container[key], path, {".png", ".jpg", ".jpeg", ".webp", ".gif"})
+        for container, key, path in assets._sound_refs(scene.upstream, scene.index):
+            portable_asset(container[key], path, {".wav"})
+
+
 def validate_data(kind, d):
     fields(d, FIELDS[kind], kind)
     if kind == "brief":
@@ -254,11 +282,7 @@ def validate_data(kind, d):
         text(d["compiler_version"], "compiler_version", 128)
         # Structural A parser, no file reads from untrusted library references. Custom
         # resolved libraries and assets are a separate C5/C8 semantic gate.
-        from . import screenplay
-        S.obj(d["document"], "document", allowed=screenplay.FILM_KEYS, required={"scenes"})
-        if "library" in d["document"]:
-            S.fail("document.library", "use resolved local library at C8; arbitrary library paths forbidden")
-        screenplay.parse(d["document"], None, library=screenplay.load_library(__import__("aethercartoon.config", fromlist=["Settings"]).Settings()))
+        validate_screenplay(d["document"])
     elif kind == "approval":
         digest(d["artifact_sha256"], "artifact_sha256")
         for key in ("policy_version", "reason", "reviewer", "timestamp"):

@@ -64,3 +64,6 @@ C0 scoped qualification PASS; inspect `docs/campaign-c/C0-EVIDENCE.md`. C1 first
 
 ## C1 first slice verified; closure candidate
 Exact first-slice head 155f5c6a19d5865435e22237663e70acccd4029f green: 542 Windows, 535 Linux tests passed, zero failures; C0 pair intentionally skipped. Runs 47194114803, 47194114768. New additive lifecycle/migration/CLI candidate remains C1 IN_PROGRESS until CI and adversarial audit. C2 not started. No dependency writes or merges.
+
+## C1 second batch verified; final closure hardening
+At 86ae4b77e8f312ae1fa9f581486e3cddfbae73c8 both workflows green, 553 Windows and 546 Linux tests passed, zero failures. Final candidate hardens path syntax, local revision causality and imported historical run authority, with focused tests. C1 remains closure-testing until this exact new revision passes. No changes to legacy producer, dependency pins, main, or upstream repositories. C2 implementation not started.

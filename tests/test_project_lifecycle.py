@@ -123,3 +123,35 @@ def test_legacy_bundle_preserved(tmp_path):
     q=ProjectStore.import_bundle(legacy,tmp_path/"q")
     assert (q.root/"import-original.json").read_bytes()==legacy.read_bytes()
     assert q.inspect()==p.inspect()
+
+
+@pytest.mark.parametrize("ref", ["../outside.png","C:/secret.png","//host/a.png","assets\\a.png","assets/CON.png","assets/x.png ","https://host/a.png","assets/x.svg","assets/x.exe","assets/../a.png"])
+def test_project_screenplay_rejects_unsafe_asset_refs(ref):
+    a=brief()
+    document=json.loads((ROOT/"examples/films/hello.screenplay.json").read_bytes())
+    document["scenes"][0]["background"]={"image":ref}
+    a.update(kind="screenplay",id="screenplay",data={"document":document,"compiler_version":"test"})
+    with pytest.raises(AetherError):
+        Artifact.parse(a)
+
+
+def test_portable_screenplay_asset_syntax():
+    a=brief()
+    document=json.loads((ROOT/"examples/films/hello.screenplay.json").read_bytes())
+    document["scenes"][0]["background"]={"image":"assets/park.png"}
+    a.update(kind="screenplay",id="screenplay",data={"document":document,"compiler_version":"test"})
+    Artifact.parse(a)
+
+
+def test_imported_history_cannot_resume(tmp_path):
+    p,h,a=setup(tmp_path)
+    J.create(p,"run-a","episode-a",h,a,"v1")
+    p.export(tmp_path/"bundle.json",{})
+    q=ProjectStore.import_bundle(tmp_path/"bundle.json",tmp_path/"q")
+    with pytest.raises(AetherError,match="historical"):
+        J.advance(q,"run-a",0,"PLANNED","op-a",E)
+    with pytest.raises(AetherError,match="historical"):
+        J.create(q,"run-b","episode-a",h,a,"v1")
+    b=brief(2)
+    h2=q.commit([b],h)
+    assert J.create(q,"run-b","episode-a",h2,Artifact.parse(b).sha256,"v1")["state"]=="DRAFT"

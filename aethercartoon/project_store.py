@@ -230,10 +230,17 @@ class ProjectStore:
         chain = []
         objects = {}
         parent = None
+        prior_mapping = {}
         for number, key in db.execute("SELECT number,digest FROM revisions ORDER BY number"):
             r = self._revision(db, key)
             if number != len(chain) + 1 or r["parent"] != parent:
                 raise AetherError("broken revision chain")
+            if not set(prior_mapping) <= set(r["artifacts"]):
+                raise AetherError("revision deleted an immutable artifact identity")
+            for aid, h in r["artifacts"].items():
+                if prior_mapping.get(aid) != h and self._object(h).revision != number:
+                    raise AetherError("artifact revision rollback or future insertion")
+            prior_mapping = r["artifacts"]
             chain.append({"digest": key, "body": r})
             parent = key
             for h in r["artifacts"].values():
@@ -265,7 +272,7 @@ class ProjectStore:
 
     def validate(self):
         with self.transaction(False) as db:
-            if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            if db.execute("PRAGMA quick_check").fetchone()[0] != "ok" or db.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise AetherError("SQLite integrity check failed")
             chain, objects, approvals = self._snapshot(db)
             from .project_jobs import snapshot as job_snapshot
@@ -378,6 +385,8 @@ class ProjectStore:
             for step in steps:
                 db.execute("INSERT INTO run_steps VALUES (?,?,?,?)", (step["run_id"], step["seq"], step["operation"], canonical(step)))
             db.execute("INSERT INTO meta VALUES (?,?)", ("import_source_sha256", sha(source_raw)))
+            db.execute("INSERT INTO meta VALUES (?,?)", ("import_head", previous or ""))
+            db.execute("INSERT INTO meta VALUES (?,?)", ("imported_runs", canonical([r["id"] for r in runs]).decode("utf-8")))
         # Preserve the exact source for explicit legacy-bundle upgrade; no rewrite.
         if not present:
             write_new(store.root / "import-original.json", source_raw)

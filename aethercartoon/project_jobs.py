@@ -104,6 +104,9 @@ def create(store, run_id, episode_id, revision, artifact, policy):
             return prior
         if store.meta(db,"head") != revision:
             raise AetherError("stale run revision")
+        imported = db.execute("SELECT value FROM meta WHERE key='import_head'").fetchone()
+        if imported is not None and imported[0] == revision:
+            raise AetherError("imported revision is historical; commit and approve a local superseding revision")
         rec = store._revision(db,revision)
         if artifact not in rec["artifacts"].values():
             raise AetherError("run artifact not in revision")
@@ -139,6 +142,9 @@ def advance(store, run_id, expected_seq, target, operation, evidence, *, media_v
             if (s["run_id"],s["seq"],s["to"],s["evidence"]) != (run_id,expected_seq+1,target,evidence):
                 raise AetherError("idempotency key conflict")
             return s
+        imported = db.execute("SELECT value FROM meta WHERE key='imported_runs'").fetchone()
+        if imported and run_id in decode(imported[0].encode("utf-8")):
+            raise AetherError("imported run is historical; create a local superseding run")
         if r["seq"] != expected_seq:
             raise AetherError("stale run sequence")
         transition(r["state"],target)
