@@ -1,7 +1,10 @@
 """C2 fixed-endpoint REST adapters; no SDK, redirects, proxy or model-selected URL."""
 from __future__ import annotations
 
+import base64
 import http.client
+import subprocess
+import sys
 import json
 import os
 import ssl
@@ -121,7 +124,54 @@ def parse_response(provider,raw):
         raise ProviderError("UNKNOWN") from None
 
 
-def generate(profile,req,schema,pack,transport=None):
+def bounded_transport(host,port,path,headers,body,timeout,local,cancellation=lambda:False, *, command=None):
+    """Kill the transport on deadline/cancellation, including DNS and header stalls.
+
+    IPC is stdin/stdout only. Keys never appear in argv, files or stderr.
+    A killed worker may already have dispatched; outcome is UNKNOWN.
+    command is a trusted test-only override, not accepted from project data.
+    """
+    wire=json.dumps({"host":host,"port":port,"path":path,"headers":headers,
+                     "body":base64.b64encode(body).decode("ascii"),"timeout":timeout,"local":local},
+                    ensure_ascii=True,separators=(",",":")).encode("ascii")
+    deadline=time.monotonic()+timeout
+    # Retain ordinary runtime environment for TLS trust, but no provider secrets
+    # other than the one private request carried through stdin.
+    env={k:v for k,v in os.environ.items() if k not in KEYS.values()}
+    proc=subprocess.Popen(command or [sys.executable,"-m","aethercartoon.provider_worker"],
+                          stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=env)
+    try:
+        pending=wire
+        while True:
+            left=deadline-time.monotonic()
+            if left<=0 or cancellation():
+                raise ProviderError("UNKNOWN")
+            try:
+                raw,_=proc.communicate(input=pending,timeout=min(left,0.2))
+                break
+            except subprocess.TimeoutExpired:
+                pending=None
+        if proc.returncode!=0 or len(raw)>MAX_REPLY*2:
+            raise ProviderError("UNKNOWN")
+        try:
+            v=json.loads(raw)
+            status=S.integer(v["status"],"status",lo=100,hi=599)
+            retry=v["retry_after"]
+            if retry is not None and (not isinstance(retry,str) or len(retry)>128):
+                raise ValueError("invalid retry")
+            body=base64.b64decode(v["body"],validate=True)
+            if len(body)>MAX_REPLY:
+                raise ValueError("oversize")
+            return status,retry,body
+        except (ValueError,TypeError,KeyError,UnicodeError):
+            raise ProviderError("UNKNOWN") from None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
+
+
+def generate(profile,req,schema,pack,transport=None,*,cancellation=lambda:False):
     path,body=payload(profile,req,schema,pack)
     local=profile.provider=="local"
     headers={"Content-Type":"application/json","Accept":"application/json"}
@@ -138,7 +188,8 @@ def generate(profile,req,schema,pack,transport=None):
             headers.update({"x-api-key":key,"anthropic-version":"2023-06-01"})
         else:
             headers["Authorization"]="Bearer "+key
-    status,retry_after,raw=(transport or real_transport)(host,port,path,headers,canonical(body),profile.timeout,local)
+    args=(host,port,path,headers,canonical(body),profile.timeout,local)
+    status,retry_after,raw=transport(*args) if transport is not None else bounded_transport(*args,cancellation=cancellation)
     if status==429:
         # HTTP-date or malformed values require manual reconciliation instead of guessing.
         if retry_after is not None and (not retry_after.isascii() or not retry_after.isdigit() or len(retry_after)>6):

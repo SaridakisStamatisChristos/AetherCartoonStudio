@@ -136,3 +136,98 @@ def test_cancel_before_dispatch(tmp_path,monkeypatch):
     with pytest.raises(ProviderError,match="CANCELLED"):
         c.generate_structured(REQ,SCHEMA,offline=False,cancellation=lambda:True)
     assert l.usage()==[]
+
+
+def test_policy_is_pinned_across_reopen(tmp_path,monkeypatch):
+    c,l=setup(tmp_path,monkeypatch)
+    c.generate_structured(REQ,SCHEMA,offline=False)
+    other=Creative(c.profile,Ledger(l.path),replace(LIMIT,requests=6),LIMIT,c.transport)
+    with pytest.raises(ProviderError,match="POLICY_CHANGED"):
+        other.generate_structured(replace(REQ,operation="op-b"),SCHEMA,offline=False)
+    assert len(l.usage())==1
+
+
+def test_request_budget_denies_before_dispatch(tmp_path,monkeypatch):
+    c,l=setup(tmp_path,monkeypatch,transport=lambda *a:pytest.fail("network"))
+    with pytest.raises(ProviderError,match="REQUEST_BUDGET"):
+        c.generate_structured(REQ,SCHEMA,offline=False,budget=replace(LIMIT,input_tokens=999))
+    assert l.usage()==[]
+
+
+def test_bounded_corrections_no_raw_rejected_output(tmp_path,monkeypatch):
+    sent=[]
+    def transport(*args):
+        sent.append(json.loads(args[4]))
+        return fixture(content='{"action":"BAD_SENTINEL"}')
+    limits=Limits(10,100000,1000,8,300)
+    c,l=setup(tmp_path,monkeypatch,transport=transport,limits=limits)
+    for i,previous in enumerate([None,"op-a","op-b"]):
+        req=replace(REQ,operation=["op-a","op-b","op-c"][i])
+        with pytest.raises(ProviderError,match="INVALID_RESPONSE"):
+            c.generate_structured(req,SCHEMA,offline=False,retry_of=previous,correction=previous is not None)
+    with pytest.raises(ProviderError,match="STAGE_RETRY_LIMIT"):
+        c.generate_structured(replace(REQ,operation="op-d"),SCHEMA,offline=False,retry_of="op-c",correction=True)
+    assert len(sent)==3
+    assert "correction" in json.loads(sent[1]["messages"][1]["content"])
+    assert "BAD_SENTINEL" not in json.dumps(sent)
+
+
+def test_transient_retry_and_no_branching(tmp_path,monkeypatch):
+    c,l=setup(tmp_path,monkeypatch,transport=lambda *a:(429,"0",b""))
+    with pytest.raises(ProviderError,match="RATE_LIMIT"):
+        c.generate_structured(REQ,SCHEMA,offline=False)
+    with pytest.raises(ProviderError,match="RATE_LIMIT"):
+        c.generate_structured(replace(REQ,operation="op-b"),SCHEMA,offline=False,retry_of="op-a")
+    with pytest.raises(ProviderError,match="RETRY_ALREADY_USED"):
+        c.generate_structured(replace(REQ,operation="op-c"),SCHEMA,offline=False,retry_of="op-a")
+
+
+def test_unknown_reconciliation_keeps_reservation(tmp_path,monkeypatch):
+    c,l=setup(tmp_path,monkeypatch,transport=lambda *a:(503,None,b""))
+    with pytest.raises(ProviderError,match="UNKNOWN"):
+        c.generate_structured(REQ,SCHEMA,offline=False)
+    with pytest.raises(ProviderError,match="RECONCILIATION_DENIED"):
+        l.reconcile("openai","op-a","1"*64)
+    l.reconcile("openai","op-a","1"*64,confirmed=True)
+    assert l.usage()[0]["state"]=="RECONCILED"
+    assert l.usage()[0]["input_actual"] is None
+    assert l.usage()[0]["input_reserved"]==10000
+    with pytest.raises(ProviderError,match="EXISTING_RECONCILED"):
+        c.generate_structured(REQ,SCHEMA,offline=False)
+    c.transport=lambda *a:fixture()
+    assert c.generate_structured(replace(REQ,operation="op-b"),SCHEMA,offline=False)=={"action":"walk"}
+
+
+def test_manual_no_network(monkeypatch):
+    from aethercartoon.creative_provider import Manual
+    monkeypatch.setattr(socket,"socket",lambda *a,**k:pytest.fail("network"))
+    assert Manual(b'{"action":"idle"}').generate_structured(REQ,SCHEMA)=={"action":"idle"}
+    with pytest.raises(AetherError):
+        Manual(b'{"action":"fly"}').generate_structured(REQ,SCHEMA)
+
+
+def test_subprocess_hard_deadline_no_network():
+    from aethercartoon.provider_http import bounded_transport
+    import sys,time
+    start=time.monotonic()
+    with pytest.raises(ProviderError,match="UNKNOWN"):
+        bounded_transport("127.0.0.1",1,"/v1/chat/completions",{},b"{}",1,True,
+                          command=[sys.executable,"-c","import sys,time; sys.stdin.buffer.read(); time.sleep(20)"])
+    assert time.monotonic()-start<5
+
+
+def test_config_template_and_explicit_enable(tmp_path):
+    from aethercartoon.provider_config import template,load
+    path=tmp_path/"profile.json"
+    cfg=template("gemini")
+    path.write_text(json.dumps(cfg),encoding="utf-8")
+    assert not load(path)[0].enabled
+    cfg["profile"]["enabled"]=True
+    path.write_text(json.dumps(cfg),encoding="utf-8")
+    with pytest.raises(AetherError):
+        load(path)
+    cfg["profile"].update(models=["owner-selected"],allow_external=True,allow_billable=True,input_ceiling=10000)
+    cfg["run_limits"]["input_tokens"]=10000
+    cfg["day_limits"]["input_tokens"]=10000
+    path.write_text(json.dumps(cfg),encoding="utf-8")
+    assert load(path)[0].enabled

@@ -1,6 +1,7 @@
 """C2 bounded, optional creative planning. No network imports or calls in replay."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -55,8 +56,10 @@ class Profile:
     local_port: int = 11434
 
     def check(self, model, offline):
-        if self.provider not in PROVIDERS or not self.enabled:
+        if not isinstance(self.provider,str) or self.provider not in PROVIDERS or not self.enabled:
             raise ProviderError("DISABLED")
+        if not isinstance(self.models,tuple) or not self.models or len(self.models)>128 or any(not isinstance(m,str) or not MODEL.fullmatch(m) for m in self.models) or len(set(self.models))!=len(self.models):
+            raise ProviderError("INVALID_MODEL_LIST")
         if not isinstance(model,str) or not MODEL.fullmatch(model) or model not in self.models:
             raise ProviderError("MODEL_NOT_ALLOWED")
         if type(offline) is not bool or any(type(getattr(self,k)) is not bool for k in
@@ -193,6 +196,29 @@ class Replay:
         return decode(accepted(self.records[key],schema,semantic),MAX_REPLY)
 
 
+class Manual:
+    """Explicit authored response, validated against the same stage contract."""
+    def __init__(self, raw):
+        if not isinstance(raw,bytes) or len(raw)>MAX_REPLY:
+            raise ProviderError("INVALID_RESPONSE")
+        self.raw=raw
+
+    def capabilities(self):
+        return {"network":False,"structured":True}
+
+    def health(self):
+        return "LOCAL_READY"
+
+    def usage(self):
+        return {"network_requests":0}
+
+    def generate_structured(self,request,schema,budget=None,cancellation=lambda:False,semantic=None):
+        request.pack(schema)
+        if cancellation():
+            raise ProviderError("CANCELLED")
+        return decode(accepted(self.raw,schema,semantic),MAX_REPLY)
+
+
 class Ledger:
     """One trusted shared SQLite path per owner/account group.
 
@@ -211,6 +237,9 @@ class Ledger:
                 input_actual INTEGER, output_actual INTEGER, cached INTEGER, retry INTEGER NOT NULL,
                 elapsed INTEGER NOT NULL, retry_after INTEGER NOT NULL DEFAULT 0, output BLOB,
                 PRIMARY KEY(provider,operation))""")
+            db.execute("CREATE TABLE IF NOT EXISTS policies(provider TEXT,scope TEXT,scope_id TEXT,body BLOB NOT NULL, PRIMARY KEY(provider,scope,scope_id))")
+            db.execute("CREATE TABLE IF NOT EXISTS retry_links(provider TEXT,operation TEXT,previous TEXT,root TEXT,category TEXT, PRIMARY KEY(provider,operation))")
+            db.execute("CREATE TABLE IF NOT EXISTS reconciliations(provider TEXT,operation TEXT,evidence TEXT,at INTEGER, PRIMARY KEY(provider,operation))")
 
     @contextmanager
     def tx(self):
@@ -227,32 +256,59 @@ class Ledger:
         finally:
             db.close()
 
-    def reserve(self,profile,req,fingerprint,run_limits,day_limits,*,retry_of=None):
+    def reserve(self,profile,req,fingerprint,run_limits,day_limits,*,retry_of=None,correction=False,request_budget=None):
         now=int(time.time())
         day=datetime.fromtimestamp(now,timezone.utc).date().isoformat()
         provider=profile.provider
+        if not isinstance(run_limits,Limits) or not isinstance(day_limits,Limits) or (request_budget is not None and not isinstance(request_budget,Limits)):
+            raise ProviderError("INVALID_BUDGET")
+        if type(correction) is not bool or (correction and retry_of is None):
+            raise ProviderError("INVALID_RETRY")
+        policy=asdict(profile)
+        policy["models"]=list(policy["models"])
         with self.tx() as db:
+            # Pin the complete owner-selected configuration per run and provider/day.
+            # No caller can silently raise limits after the first reservation.
+            for kind,key,limits in (("run",req.run_id,run_limits),("day",day,day_limits)):
+                body=canonical({"profile":policy,"limits":asdict(limits)})
+                prior=db.execute("SELECT body FROM policies WHERE provider=? AND scope=? AND scope_id=?",(provider,kind,key)).fetchone()
+                if prior is not None and bytes(prior["body"])!=body:
+                    raise ProviderError("POLICY_CHANGED")
+                if prior is None:
+                    db.execute("INSERT INTO policies VALUES (?,?,?,?)",(provider,kind,key,body))
             row=db.execute("SELECT * FROM attempts WHERE provider=? AND operation=?",(provider,req.operation)).fetchone()
             if row:
-                if row["fingerprint"]!=fingerprint:
+                link=db.execute("SELECT previous,category FROM retry_links WHERE provider=? AND operation=?",(provider,req.operation)).fetchone()
+                if row["fingerprint"]!=fingerprint or (link["previous"] if link else None)!=retry_of or (link["category"]=="corrective" if link else False)!=correction:
                     raise ProviderError("IDEMPOTENCY_CONFLICT")
                 if row["state"]=="PASS" and row["output"] is not None:
                     return bytes(row["output"])
                 raise ProviderError("EXISTING_"+row["state"])
             retry=0
+            root=req.operation
+            category="initial"
             if retry_of is not None:
                 ident(retry_of,"retry_of")
                 previous=db.execute("SELECT * FROM attempts WHERE provider=? AND operation=?",(provider,retry_of)).fetchone()
-                if previous is None or previous["run"]!=req.run_id or previous["state"] not in ("RATE_LIMIT","INVALID_RESPONSE"):
+                if previous is None or previous["run"]!=req.run_id or previous["state"] != ("INVALID_RESPONSE" if correction else "RATE_LIMIT"):
                     raise ProviderError("RETRY_NOT_AUTHORIZED")
                 # Require the same logical request (operation is the only allowed change).
                 if previous["fingerprint"]!=fingerprint:
                     raise ProviderError("RETRY_CONTEXT_CHANGED")
                 if now<previous["started"]+previous["elapsed"]+previous["retry_after"]:
                     raise ProviderError("RETRY_AFTER")
+                previous_link=db.execute("SELECT root FROM retry_links WHERE provider=? AND operation=?",(provider,retry_of)).fetchone()
+                root=previous_link["root"] if previous_link else retry_of
+                category="corrective" if correction else "transient"
+                if db.execute("SELECT COUNT(*) FROM retry_links WHERE provider=? AND root=? AND category=?",(provider,root,category)).fetchone()[0] >= (2 if correction else 3):
+                    raise ProviderError("STAGE_RETRY_LIMIT")
+                if db.execute("SELECT 1 FROM retry_links WHERE provider=? AND previous=?",(provider,retry_of)).fetchone():
+                    raise ProviderError("RETRY_ALREADY_USED")
                 retry=1
             if db.execute("SELECT 1 FROM attempts WHERE provider=? AND state IN ('UNKNOWN','PENDING','OVER_BUDGET') LIMIT 1",(provider,)).fetchone():
                 raise ProviderError("UNRECONCILED_ATTEMPT")
+            if request_budget is not None and (profile.input_ceiling>request_budget.input_tokens or req.output_tokens>request_budget.output_tokens or retry>request_budget.retries or profile.timeout>request_budget.seconds):
+                raise ProviderError("REQUEST_BUDGET_EXHAUSTED")
             for where,args,lim in (("run=?",(req.run_id,),run_limits),("day=?",(day,),day_limits)):
                 rows=db.execute("SELECT * FROM attempts WHERE provider=? AND "+where,(provider,*args)).fetchall()
                 inp=sum(r["input_actual"] if r["input_actual"] is not None else r["input_reserved"] for r in rows)
@@ -266,6 +322,8 @@ class Ledger:
             db.execute("""INSERT INTO attempts(provider,operation,run,day,fingerprint,started,state,input_reserved,output_reserved,retry,elapsed)
                           VALUES (?,?,?,?,?,?,'PENDING',?,?,?,?)""",
                        (provider,req.operation,req.run_id,day,fingerprint,now,profile.input_ceiling,req.output_tokens,retry,profile.timeout))
+            if retry:
+                db.execute("INSERT INTO retry_links VALUES (?,?,?,?,?)",(provider,req.operation,retry_of,root,category))
         return None
 
     def finish(self,profile,req,state,elapsed,usage=None,output=None,retry_after=0):
@@ -282,15 +340,36 @@ class Ledger:
                 if i>row["input_reserved"] or o>row["output_reserved"]:
                     state="OVER_BUDGET"
                     output=None
+            seconds=max(0,math.ceil(elapsed))
+            if seconds>profile.timeout and state=="PASS":
+                state="OVER_BUDGET"
+                output=None
             db.execute("""UPDATE attempts SET state=?,elapsed=?,input_actual=?,output_actual=?,cached=?,output=?,retry_after=?
                           WHERE provider=? AND operation=?""",
-                       (state,max(0,int(elapsed)),i,o,c,output,max(0,int(retry_after)),profile.provider,req.operation))
+                       (state,max(seconds,row["elapsed"]) if state=="UNKNOWN" else seconds,i,o,c,output,max(0,int(retry_after)),profile.provider,req.operation))
         return state
 
     def recover(self):
         """Explicit operator recovery after process death. Never releases reserved tokens."""
         with self.tx() as db:
             return db.execute("UPDATE attempts SET state='UNKNOWN' WHERE state='PENDING'").rowcount
+
+    def reconcile(self,provider,operation,evidence_sha256,*,confirmed=False):
+        """Explicit operator acknowledgement of external evidence, never automatic retry.
+
+        Preserve the full uncertain reservation. This is not provider verification.
+        An over-budget attempt remains blocked; owner must establish a new reviewed policy.
+        """
+        if confirmed is not True or provider not in PROVIDERS:
+            raise ProviderError("RECONCILIATION_DENIED")
+        ident(operation,"operation")
+        digest(evidence_sha256,"evidence_sha256")
+        with self.tx() as db:
+            row=db.execute("SELECT state FROM attempts WHERE provider=? AND operation=?",(provider,operation)).fetchone()
+            if row is None or row["state"]!="UNKNOWN":
+                raise ProviderError("NOT_UNKNOWN")
+            db.execute("INSERT INTO reconciliations VALUES (?,?,?,?)",(provider,operation,evidence_sha256,int(time.time())))
+            db.execute("UPDATE attempts SET state='RECONCILED' WHERE provider=? AND operation=?",(provider,operation))
 
     def usage(self):
         with self.tx() as db:
@@ -316,7 +395,7 @@ class Creative:
     def usage(self):
         return self.ledger.usage()
 
-    def generate_structured(self,request,schema,budget=None,cancellation=lambda:False,semantic=None,*,offline=True,retry_of=None):
+    def generate_structured(self,request,schema,budget=None,cancellation=lambda:False,semantic=None,*,offline=True,retry_of=None,correction=False):
         self.profile.check(request.model,offline)
         pack=request.pack(schema)
         # Input ceiling is a configured conservative model bound, not a billing estimate.
@@ -327,7 +406,15 @@ class Creative:
             raise ProviderError("CANCELLED")
         fingerprint=sha(canonical({"provider":self.profile.provider,"run":request.run_id,"model":request.model,
                                    "output_tokens":request.output_tokens,"pack":sha(pack),"system":SYSTEM}))
-        old=self.ledger.reserve(self.profile,request,fingerprint,self.run_limits,self.day_limits,retry_of=retry_of)
+        if correction:
+            # No rejected model text is replayed. The error is locally generated,
+            # bounded and task-specific; original schema/context stays unchanged.
+            repair=decode(pack,MAX_CONTEXT)
+            repair["correction"]={"error":"INVALID_RESPONSE","task":request.task,"instruction":"Return one complete JSON object matching the supplied schema and capability constraints. Correct the schema or semantic validation failure; do not include Markdown or extra fields."}
+            pack=canonical(repair,MAX_CONTEXT)
+            if len(pack)+len(SYSTEM.encode())+1024>self.profile.input_ceiling:
+                raise ProviderError("INPUT_BOUND")
+        old=self.ledger.reserve(self.profile,request,fingerprint,self.run_limits,self.day_limits,retry_of=retry_of,correction=correction,request_budget=budget)
         if old is not None:
             return decode(accepted(old,schema,semantic),MAX_REPLY)
         start=time.monotonic()
@@ -340,7 +427,7 @@ class Creative:
                 state="CANCELLED"
                 raise ProviderError(state)
             from .provider_http import generate
-            raw,usage=generate(self.profile,request,schema,pack,self.transport)
+            raw,usage=generate(self.profile,request,schema,pack,self.transport,cancellation=cancellation)
             if cancellation():
                 state="CANCELLED"
                 raise ProviderError(state)

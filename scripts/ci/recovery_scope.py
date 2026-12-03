@@ -30,6 +30,7 @@ C0_ALLOWED = {
 C1_BASE = "6c3d3fe5ef87d5d5d9918851e68b006b1edf9afc"
 C1_ALLOWED = {
     "aethercartoon/creative_provider.py", "aethercartoon/provider_http.py", "tests/test_creative_provider.py",
+    "aethercartoon/provider_worker.py", "aethercartoon/provider_config.py",
     "docs/campaign-c/C2-PROVIDERS.md",
     "aethercartoon/project_schema.py", "aethercartoon/project_store.py", "aethercartoon/project_cli.py",
     "aethercartoon/project_jobs.py", "aethercartoon/project_migration.py", "tests/test_project_lifecycle.py",
