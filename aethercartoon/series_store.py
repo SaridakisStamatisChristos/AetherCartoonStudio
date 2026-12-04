@@ -10,7 +10,8 @@ from contextlib import contextmanager
 from .config import AetherError
 from .project_schema import canonical,decode,sha,digest,ident,text,MAX_BYTES
 from .project_store import write_new,read_limited,sync_dir
-from .canon import snapshot,project,diff
+from .canon import snapshot,diff,context_slice
+from .canon_history import project_episode,verify_bundle
 
 MAX_EPISODES=1024
 MAX_BRANCHES=128
@@ -104,14 +105,18 @@ class Series:
         chain.reverse()
         current=self.base
         ids=set()
+        history=[]
         for key,v in chain:
             if v["episode"]["id"] in ids:
                 raise AetherError("duplicate episode identity on branch")
             ids.add(v["episode"]["id"])
-            actual=project(self.genesis,current,v["episode"])
+            if v["review"]["proposal_sha256"]!=sha(canonical(v["episode"])):
+                raise AetherError("episode review digest mismatch")
+            actual=project_episode(self.genesis,current,v["episode"],history)
             if actual!=v["result"]:
                 raise AetherError("stored canon projection does not reproduce")
             current=actual["snapshot"]
+            history.append((key,v))
         return chain,current
 
     def inspect(self,branch="main"):
@@ -121,6 +126,27 @@ class Series:
             return {"series_id":self.genesis["series_id"],"branch":branch,"head":head,
                     "snapshot":current,"snapshot_sha256":sha(canonical(current)),
                     "episodes":[{"revision":k,"id":v["episode"]["id"],"warnings":v["result"]["warnings"]} for k,v in chain]}
+
+    def preview(self,branch,episode):
+        with self.tx(False) as db:
+            head=self._head(db,branch)
+            chain,current=self._chain(db,head)
+            result=project_episode(self.genesis,current,episode,chain)
+            return {"head":head,"proposal_sha256":sha(canonical(episode)),"result":result,
+                    "diff":diff(current,result["snapshot"])}
+
+    def context(self,branch,*,cast,locations,facts,objects):
+        """Summary is taken from the accepted head, not arbitrary supplied text."""
+        with self.tx(False) as db:
+            head=self._head(db,branch)
+            chain,current=self._chain(db,head)
+            summary=chain[-1][1]["episode"]["summary"] if chain else "No accepted episodes."
+            result=context_slice(self.genesis,current,cast=cast,locations=locations,facts=facts,
+                                 objects=objects,summary=summary)
+            result["summary_source_revision"]=head
+            result["summary_sha256"]=sha(canonical(summary))
+            canonical(result,128*1024)
+            return result
 
     def append(self,branch,episode,expected_head,expected_proposal,reviewer,reason):
         """One transaction: reproject, append, then CAS head. No media access."""
@@ -136,7 +162,7 @@ class Series:
             chain,current=self._chain(db,head)
             if len(chain)>=MAX_EPISODES or db.execute("SELECT COUNT(*) FROM episodes").fetchone()[0]>=MAX_EPISODES:
                 raise AetherError("episode revision limit")
-            result=project(self.genesis,current,episode)
+            result=project_episode(self.genesis,current,episode,chain)
             if any(v["episode"]["id"]==episode["id"] for _,v in chain):
                 raise AetherError("episode already exists on branch; fork before retcon")
             record={"schema_version":1,"genesis_sha256":self.base["genesis_sha256"],"parent":head,
@@ -184,6 +210,7 @@ class Series:
             row=db.execute("SELECT body FROM branches WHERE id=?",(branch,)).fetchone()
             result={"schema_version":1,"genesis":self.genesis,"branch":branch,"branch_provenance":decode(bytes(row[0])),
                     "head":head,"episodes":[{"digest":k,"body":v} for k,v in chain],"end_snapshot":current}
+            verify_bundle(result)
             raw=canonical(result,32*1024*1024)
             write_new(Path(destination),raw)
             return sha(raw)

@@ -67,7 +67,7 @@ def key_for(entities,subject,attribute,claim,actor):
             fail("BELIEF_KIND","beliefs refer to registered facts")
     elif actor is not None:
         fail("ACTOR_SCOPE","non-belief state has no actor")
-    if attribute not in OBJECTIVE:
+    if not isinstance(attribute,str) or attribute not in OBJECTIVE:
         fail("ATTRIBUTE","unrecognized state field")
     kinds={"location":{"character","object"},"costume":{"character"},"injury":{"character"},
            "holder":{"object"},"status":{"thread","character","object"},"truth":{"fact"},"relation":{"relationship"}}
@@ -205,6 +205,16 @@ def _check_scene(entities,row):
                 fail("DUPLICATE_EFFECT","event repeats a state key")
         if not e["effects"]:
             fail("EMPTY_EVENT","event has no effect")
+        # Possession is a transfer, not an unconstrained overwrite. Require an
+        # explicit prior holder (or explicitly unknown) and co-present actors.
+        for change in e["effects"]:
+            if change["claim"]=="objective" and change["attribute"]=="holder":
+                prior=[p for p in e["preconditions"] if p["claim"]=="objective" and p["subject"]==change["subject"] and p["attribute"]=="holder"]
+                if len(prior)!=1:
+                    fail("POSSESSION_PRECONDITION",change["subject"])
+                for holder in (prior[0]["value"],change["value"]):
+                    if isinstance(holder,str) and holder not in cast:
+                        fail("POSSESSION_ABSENT",holder)
     return ss,se,ps,pe,cast,intro
 
 
@@ -234,8 +244,8 @@ def project(genesis,prior,episode):
     final_tick=through
     def bucket(t):
         return timeline.setdefault(t,{"enter":[],"events":[],"exit":[]})
-    for row in sorted(scenes,key=lambda x:(x["presentation_start"],x["id"])):
-        ss,se,ps,pe,cast,intro=_check_scene(entities,row)
+    checked=[(row,_check_scene(entities,row)) for row in scenes]
+    for row,(ss,se,ps,pe,cast,intro) in sorted(checked,key=lambda x:(x[1][2],x[0]["id"])):
         if ps<presentation_end:
             fail("PRESENTATION_OVERLAP","presentation intervals overlap")
         presentation_end=pe
