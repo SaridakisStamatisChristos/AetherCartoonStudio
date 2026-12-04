@@ -122,14 +122,14 @@ def media_checks(settings,catalog,variants,costume,work):
     write_new(work/"cast-lock.json",canonical(lock))
     write_new(work/"bindings.json",canonical(bindings))
     film=Producer(settings).produce(screenplay.parse(document,settings,source=work/"screenplay.json",library=library),work/"film")
-    if film["published"]["state"]!="verified" or status_of(film["verification"])!="PASS":
-        raise AetherError("C5_FILM_NOT_VERIFIED")
+    verified=film["published"]["state"]=="verified" and status_of(film["verification"])=="PASS"
     generation=work/"film"/film["published"]["generation"]
     return {"cast_revision":cast_head,"cast_sha256":sha(canonical(lock)),"bindings_sha256":sha(canonical(bindings)),
             "voice_previews":previews,"warm_voice_cache":"PASS","identity_drift_control":"REJECTED",
             "film_sha256":sha256_file(generation/"film.mp4"),"manifest_sha256":sha256_file(generation/"manifest.json"),
             "verification":film["verification"],"film_generation":film["published"]["generation"],
-            "media_status":"PASS","editorial_status":"UNVERIFIED","rendered_films":1}
+            "media_status":"PASS" if verified else "FAIL","publication_state":film["published"]["state"],
+            "editorial_status":"UNVERIFIED","rendered_films":1}
 
 
 def main():
@@ -165,9 +165,12 @@ def main():
         checks=report.pop("verification")
         write_new(work/"verification-private.json",canonical(checks,8*1024*1024))
         report["verification_sha256"]=sha(canonical(checks,8*1024*1024))
-        report["verification_status"]="PASS"
+        report["verification_status"]=checks["status"]
+        report["verification_checks"]={k:v["status"] for k,v in checks["checks"].items()}
     write_new(work/"c5-evidence.json",canonical(report,8*1024*1024))
     print("C5 native checks PASS; films:",report["rendered_films"],"media:",report["media_status"])
+    if report["media_status"]=="FAIL":
+        raise AetherError("C5_FILM_NOT_VERIFIED")
 
 
 if __name__=="__main__":

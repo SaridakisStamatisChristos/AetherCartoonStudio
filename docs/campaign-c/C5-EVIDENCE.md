@@ -113,3 +113,43 @@ matching the actual pinned native compiler's identity join. Targeted final cast
 and fractional-transition tests: 17 passed/zero failed, 9.23 seconds. Broad local
 suite pending. Prior 3743abf ordinary CI 47290501114 plus C0/voice/native workflows
 all success; superseded by runtime repair, not transferred as new-candidate PASS.
+
+## Current disposition: BLOCKED_C5_MEDIA
+
+Exact runtime candidate 78cce1172a7262e31ef791432b76b8ea9679a995. Required
+C5-08 media gate FAIL; C5 not closed and C6-C14 not started. No final release or
+commercial-readiness claim. Fixed pixels, source snapshots and failed generations
+are retained; see evidence/C5-media-78cce11.json for actual hashes and measurements.
+
+Three fresh local preview films were rendered, exceeding the initial two-preview
+plan only for a separately explained final native-height legibility experiment.
+One additional film generation reassembled the first render set without new renders.
+Zero films published. The 1080p/260-unit attempt passes 13 checks, has sfx N/A, and
+fails Amira scene-2 contrast (4.69). Final staging variant keeps every line, identity,
+voice, set and costume, uses native speaking height 350, and still fails that line
+(4.99 < 5.0; r=0.904; patch 43x18). Other three lines pass (r>=0.933). No rounding,
+threshold reduction, character substitution or omission. Larger staging did not
+resolve the gate; stop further render guesses. The evidence does not establish a
+root-cause defect in ACE or the verifier. Independent fixed-pixel/oracle investigation
+is required before a justified repair; human artistic approval cannot waive A gates.
+
+Qualification reporting defect found: the early failure handler recorded zero films
+when Producer had completed an unverified film. Historical raw report preserved,
+counts corrected in the sanitized generation ledger. The reporting-only repair now
+persists actual count 1, FAIL status, publication state and individual gate statuses
+before nonzero exit; raw private details remain outside the public record. Two narrow
+mocked reporting tests pass; these mocks are explicitly not media acceptance evidence.
+
+Exact hosted unit job logs at 78cce11: Windows 691 passed/11 skipped (133.69s), Linux
+684 passed/18 skipped (72.04s), 702 collected each, zero failed. C0 paired run
+47291754485, pinned native run 47291754486 and CPU voice run 47291754496 success.
+Full ordinary run 47291754490 has both offline jobs success (Linux enforced isolation,
+Windows monitoring), while cold/warm jobs remain under inspection. No full CI PASS
+until those jobs complete. None of these technical results overrides the failed C5
+preview. Earlier qualified C0-C4 scopes remain recorded, not silently reopened.
+
+Downloaded and independently inspected exact 78cce11 C0 paired artifact 15820068351:
+archive SHA-256 73a7c860c63f9741b7f87fa1f70338fded2f2a01ddba2fbb798bd49e5a5b9ccd
+matches the GitHub artifact digest. comparison.json status PASS, failures=[],
+acceptance differences=[]; scope remains owner-approved Linux one-fixture pair.
+Other five fixtures and Windows pair remain explicitly deferred, not passed.

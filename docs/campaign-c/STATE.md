@@ -1,28 +1,58 @@
 # Campaign C — current continuation checkpoint (2026-12-04)
 
-Campaign ACS-C-1.0; lifecycle ACTIVE_C5. Branch campaign-c/c0-integration-baseline;
-PR #15 (owner-requested combined dependency group). Implementation parent
-9d259c6c63fc2500a730044e16f6d5b2be159f1f; resolve candidate HEAD from Git.
-C0 owner-scoped and C1-C4 bounded gates remain qualified as recorded below.
-Complete supplied ZIP read and SHA-256 verified; byte-exact specification now in
+Campaign ACS-C-1.0; lifecycle **BLOCKED_C5_MEDIA**. First unmet gate: C5 required
+real-film media verification. Last qualified milestone: C4 within recorded typed
+scope. C6-C14 NOT STARTED; no speculative implementation beyond this failed gate.
+Branch campaign-c/c0-integration-baseline, draft PR #15. Exact implementation HEAD
+78cce1172a7262e31ef791432b76b8ea9679a995; parent
+3743abfb694632a5f506090f67ad7988b14bb14f. Resolve any later checkpoint HEAD from Git.
+
+Complete supplied ZIP read and SHA-256 verified; byte-exact specification is in
 docs/CAMPAIGN-C.md. Prepared document instructions are reference; current owner's
-continuation directive supplies action authority. No dependency writes or pin changes.
+continuation directive supplies action authority. C0 owner scope and C1-C4 history
+preserved. Existing installed ACE baseline 59e01db remains clean and unchanged;
+isolated exact current pin 47a402ba is in ignored build/campaign-c/ace-c5. No dependency
+source/pin/branch changes, provider calls, spend, merges, releases, tags or Campaign D.
 
-C5 first-slice exact-head CI inspected: 672 Windows / 665 Linux pass, zero failures;
-catalog native export PASS. New continuation adds safe managed media/import-export,
-native variants, cast revision/preview/scene binding and package inclusion repair.
-Two first-slice defects reproduced and repaired (voice receipt tamper, malformed row).
-See C5-EVIDENCE.md for requirement/gate ledger and limitations. Focused local checks
-passed; new full units, exact-head CI, actual voice and one-film media gates pending.
-Default installed ACE baseline preserved; exact current pin provisioned separately
-under ignored build/campaign-c/ace-c5. No creative-provider calls or spending.
+Implemented C5 native variants, exact cast/voice receipts and explicit revisions,
+scene/environment/prop admission, local voice previews, managed PNG/PCM asset
+copy/provenance and portable media. Reproduced and fixed receipt tamper, malformed
+lock, conflicting native identity revision, world-action overclaim and LF/CRLF
+catalog identity defects. Actual production exposed an inherited fractional-frame
+fade bug; frame/sample-aligned assembly repair is in HEAD, film cache stage 4.
+Existing A verifier and thresholds unchanged. Tiny real-FFmpeg reproducer fails
+before repair; actual reassembly passes dialogue/audio_mix/subtitles afterward.
 
-Next: commit C5 candidate, run/inspect actual CPU preview and new CI, repair only
-observed failures, close C5 only after requirement evidence; then C6. C6-C14 not started.
-Pending operations: local full unit run; candidate commit/push; one fresh film.
-Blockers: none currently. Rollback: preserve prior C5 commit and immutable generations;
-revert additive Studio changes on this feature branch if required; do not reset user
-files or alter main/dependency worktrees. No merge, auto-merge, release, tag or Campaign D.
+**Blocking observation:** three fresh representative preview films (plus one
+reassembly of existing renders) remain unpublished. At 1080p and maximum admitted
+350-unit speaking height, Amira scene-2 mouth contrast is 4.99 < unchanged 5.0
+minimum, correlation 0.904. All other applicable checks pass, as do the other three
+speech lines. This is FAIL, not rounded into PASS and not proof of an ACE or verifier
+root-cause defect. Failed generations and frozen pixels retained. No more rendering
+or fixture selection to seek a passing score. Need independent fixed-pixel/oracle
+investigation before a justified production/measurement repair and qualification;
+do not substitute a character, omit the line or weaken the gate to advance.
+
+Evidence: C5-EVIDENCE.md; sanitized actual-generation receipts in
+evidence/C5-media-78cce11.json (three fresh films, one reassembly, zero published).
+Same-assistant visual contact-sheet inspection is not independent editorial review.
+Windows offline configuration/monitoring is not enforced isolation.
+
+Exact 78cce11 hosted units: Windows 691 passed/11 skipped; Linux 684 passed/18 skipped,
+702 collected each, zero failures. Native catalog/variant workflow 47291754486,
+C0 paired 47291754485 and voice-only 47291754496 success. Full ci 47291754490:
+units/classifier and both offline jobs passed; Windows/Linux cold-warm jobs still
+pending final inspection. No transfer of partial CI to a completed full-suite claim.
+Local broad working candidate: 690 passed/11 skipped; final cast/transition focus
+17 passed. Latest reporting-only fix: two narrow tests pass, actual failed completed
+film count/status preserved, private verification detail excluded from public record.
+
+Pending operations: let 78cce11 full CI finish without cancelling its in-flight real
+jobs; inspect exact results; commit/push this checkpoint and reporting-only correction.
+Reporting changes do not change production media; any new head CI remains explicitly
+unverified until inspected. Rollback: preserve original/failed media and old cache
+entries; revert only feature-branch Studio changes if needed, never reset main or
+user/dependency worktrees. Campaign C14 is not achieved; no readiness/release claim.
 
 ## Historical checkpoint and superseding decisions
 
