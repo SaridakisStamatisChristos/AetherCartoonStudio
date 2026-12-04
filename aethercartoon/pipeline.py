@@ -281,7 +281,12 @@ class Producer:
             turn["audio"] = clip["file"]
         base = plan.source.parent if plan.source else Path.cwd()
         snap = assets.snapshot(upstream, sc.index, base, [base, *self.s.asset_roots])
-        key = compile_key(upstream, snap, speech, self.prov.compile_inputs(), self.lipsync.key())
+        from . import flat_camera
+        native_input, flat_config = flat_camera.prepare(upstream)
+        compile_inputs = self.prov.compile_inputs()
+        if flat_config is not None:
+            compile_inputs = dict(compile_inputs, studio_flat_camera=flat_camera.identity(flat_config))
+        key = compile_key(upstream, snap, speech, compile_inputs, self.lipsync.key())
         comp = self.s.build_dir / "compositions" / key          # content-addressed: different inputs never share it
         if not self.force and self._composition_valid(comp, key):
             log(f"    compile cached ({key[:10]})")
@@ -300,7 +305,7 @@ class Producer:
                     if sha256_file(src / clip["file"]) != clip["sha256"]:
                         raise AetherError(f"speech object changed while staging: {clip['file']}")
                 assets.write(snap, src)
-                write_json(src / "scene.json", upstream)
+                write_json(src / "scene.json", native_input)
                 # The RESOLVED backend, never upstream "auto" (which switches when any rhubarb is on PATH); RHUBARB is the
                 # verified executable when Rhubarb was selected and is removed otherwise (lipsync.Selection.env).
                 proc = run([sys.executable, char_root / "tools" / "scene.py", src / "scene.json", "--force", "-o", tmp_comp,
@@ -309,6 +314,9 @@ class Producer:
                 for line in proc.stdout.splitlines():
                     if line.startswith("  !"):
                         log(f"    upstream note:{line[1:]}")
+                if flat_config is not None:
+                    flat_camera.install(tmp_comp, flat_config)
+                    flat_camera.verify_install(tmp_comp, flat_config, self.s.chrome())
                 self._audit_composition(tmp_comp)
                 files = {f.relative_to(tmp_comp).as_posix(): sha256_file(f) for f in sorted(tmp_comp.rglob("*")) if f.is_file()}
                 if "index.html" not in files or "timings.json" not in files:

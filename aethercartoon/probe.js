@@ -160,6 +160,8 @@
       };
     });
     if (cfg.framing) {
+      out.flatCamera = window.__AETHER_FLAT_CAMERA || null;
+      out.timelineDuration = tl.duration();
       out.nativeShots = tl.getChildren(true, false, true).filter(function (c) {
         return c.data && c.data.type === 'character-shot';
       }).map(function (c) {

@@ -175,6 +175,12 @@ def make_plan(catalog, request: dict, context: dict, *, approved_fallbacks=(), a
 
 
 def validate_receipt(plan: dict, catalog) -> None:
+    if plan.get('adapter')=='native-flat-visibility-v1':
+        from .flat_shot_context import visibility_plan
+        rebuilt=visibility_plan(plan['request'],plan['source_context'])
+        if plan['catalog_sha256']!=catalog.sha256 or canonical(rebuilt)!=canonical(plan):
+            raise AetherError('SHOT_PLAN_RECEIPT_TAMPERED')
+        return
     rebuilt = make_plan(catalog, plan['request'], plan['source_context'],
                         approved_fallbacks=plan['approved_fallbacks'], approved_warnings=plan['approved_warnings'])
     if canonical(rebuilt) != canonical(plan):

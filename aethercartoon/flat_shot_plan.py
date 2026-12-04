@@ -28,16 +28,6 @@ def lower_flat(catalog, document: dict, library: dict, request: dict) -> dict:
         raise AetherError('FLAT_SHOT_SCENE_MODE')
     cast={r if isinstance(r,str) else r['name'] for r in scene['characters']}
     narrators={name for name in cast if library[name].get('narrator')}
-    # The current pinned Foundry scene compiler rejects per-turn shot options,
-    # even though its browser SDK has flat camera functions. Do not equate SDK
-    # availability with admission through A's actual compiler bridge.
-    if any('foundry' in library[name] for name in cast):
-        return {'schema_version':1,'adapter':'native-flat-turn-v1','status':'MISSING_CAPABILITY',
-                'catalog_sha256':catalog.sha256,'ace_revision':catalog.commit,
-                'request_sha256':sha(canonical(request)),
-                'missing':[{'code':'FOUNDRY_TURN_CAMERA_BRIDGE_REQUIRED',
-                            'reason':'Pinned Foundry turn admission excludes shot; a separate Studio SDK adapter is required'}],
-                'timing_status':'UNVERIFIED','framing_status':'UNVERIFIED','editorial_status':'UNVERIFIED'}
     seen,addresses,records,missing=set(),set(),[],[]
     all_static=True
     for i,row in enumerate(S.arr(request['shots'],'flat shots',min_len=1,max_len=128)):
@@ -87,8 +77,14 @@ def lower_flat(catalog, document: dict, library: dict, request: dict) -> dict:
         raise AetherError('FLAT_SHOT_TIMELINE_INCOMPLETE')
     # Named reaction/pair targets use the native face default; individual medium
     # and full shots override their kind explicitly. No guessed b10 profile pin.
-    scene['camera']=False if all_static and len(addresses)==len(scene['script']) else {'kind':'face'}
-    screenplay.parse(result,None,library=library)
+    options=scene.get('camera') if isinstance(scene.get('camera'),dict) else {}
+    from .flat_camera import validate_camera
+    validate_camera(options)
+    scene['camera']=False if all_static and len(addresses)==len(scene['script']) else dict(options,kind='face')
+    # Check the same narrow production bridge admission before emitting a draft.
+    from .flat_camera import prepare
+    parsed=screenplay.parse(result,None,library=library)
+    prepare(next(s.upstream for s in parsed.scenes if s.id==sid))
     return {'schema_version':1,'adapter':'native-flat-turn-v1',
             'status':'MISSING_CAPABILITY' if missing else 'PENDING_COMPILE',
             'catalog_sha256':catalog.sha256,'ace_revision':catalog.commit,'request_sha256':sha(canonical(request)),

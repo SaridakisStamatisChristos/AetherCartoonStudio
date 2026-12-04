@@ -62,7 +62,7 @@ def check_geometry(plan: dict, final_context: dict, trace: dict) -> dict:
         if capbox and (capbox[0] < margin_x or capbox[0]+capbox[2] > width-margin_x or capbox[1]+capbox[3] > height-margin_y):
             findings.append({'code':'CAPTION_CLIPPED', 'frame':frame, 'shot':shot['id']})
         required = []
-        for who in shot['subjects']:
+        for who in shot['subjects']+shot.get('occluded',[]):
             actor = by_id.get(who)
             box = _rect((actor or {}).get('regions', {}).get(shot['region']))
             if not actor or actor.get('visible') is not True or box is None:
@@ -74,7 +74,8 @@ def check_geometry(plan: dict, final_context: dict, trace: dict) -> dict:
                 findings.append({'code':'REQUIRED_SUBJECT_CLIPPED', 'frame':frame, 'shot':shot['id'], 'actor':who})
             if capbox and (y+h > caption_top or _overlap(box, capbox)):
                 findings.append({'code':'CAPTION_SAFE_ZONE_CONFLICT', 'frame':frame, 'shot':shot['id'], 'actor':who})
-            required.append({'actor':who, 'bounds':box, 'region':shot['region']})
+            required.append({'actor':who, 'bounds':box, 'region':shot['region'],
+                             **({'visibility':'occluded'} if who in shot.get('occluded',[]) else {})})
         for who in shot['offscreen']:
             actor = by_id.get(who)
             box = _rect((actor or {}).get('regions', {}).get('body'))

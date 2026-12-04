@@ -20,6 +20,11 @@ def register(parser):
         p.add_argument(name,type=Path)
     p.add_argument('--ace-root',type=Path)
     p.set_defaults(fn=execute)
+    p=sub.add_parser('flat-visibility',help='bind explicit flat visibility policy to actual compiled timing and camera')
+    for name in ('request','composition','destination'):
+        p.add_argument(name,type=Path)
+    p.add_argument('--ace-root',type=Path)
+    p.set_defaults(fn=execute)
     p=sub.add_parser('plan',help='propose native world shots from actual compiled timing')
     p.add_argument('request',type=Path)
     p.add_argument('composition',type=Path)
@@ -53,11 +58,15 @@ def execute(a):
             document=decode(read_limited(a.screenplay,2*1024*1024))
             library=decode(read_limited(a.library,8*1024*1024),8*1024*1024)
             result=lower_flat(catalog,document,library['characters'],decode(read_limited(a.request,2*1024*1024)))
-        elif a.shot_command=='plan':
+        elif a.shot_command in ('plan','flat-visibility'):
             request=decode(read_limited(a.request,2*1024*1024))
             context=inspect_composition(a.composition,request['fps'],catalog,chrome=settings.chrome())
-            result=make_plan(catalog,request,context,approved_fallbacks=a.approve_fallback,
-                             approved_warnings=a.acknowledge_warning)
+            if a.shot_command=='flat-visibility':
+                from .flat_shot_context import visibility_plan
+                result=visibility_plan(request,context)
+            else:
+                result=make_plan(catalog,request,context,approved_fallbacks=a.approve_fallback,
+                                 approved_warnings=a.acknowledge_warning)
         else:
             raw=read_limited(a.plan,8*1024*1024)
             plan=decode(raw,8*1024*1024)

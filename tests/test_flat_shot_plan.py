@@ -48,6 +48,15 @@ def test_native_pair_faces_and_unsupported_geometry_are_explicit():
         assert r['status']=='MISSING_CAPABILITY' and r['missing']
 
 
+def test_explicit_native_cut_options_survive_and_unsafe_options_fail_closed():
+    doc,lib,req=inputs();doc['scenes'][0]['camera']={'duration':0,'lead':.25}
+    req['document_sha256']=sha(canonical(doc))
+    assert run(doc,lib,req)['document']['scenes'][0]['camera']=={'duration':0,'lead':.25,'kind':'face'}
+    for value in ({'duration':True},{'duration':-1},{'code':'unsafe'},{'fill':2}):
+        doc['scenes'][0]['camera']=value;req['document_sha256']=sha(canonical(doc))
+        with pytest.raises(AetherError):run(doc,lib,req)
+
+
 def test_stale_source_unknown_target_or_duplicate_address_rejected():
     for kind in ('source','library','target','duplicate','unsafe'):
         doc,lib,req=inputs()
@@ -71,12 +80,18 @@ def test_static_native_false_is_explicit_and_true_or_numbers_still_reject():
         with pytest.raises(AetherError):screenplay.parse(invalid,None,library=lib)
 
 
-def test_foundry_browser_sdk_does_not_imply_turn_camera_admission():
+def test_foundry_uses_studio_bridge_without_changing_authored_story():
     from test_foundry_adoption import pin
     doc,lib,req=inputs()
     lib['mia']['foundry']=pin();lib['mia'].pop('rig')
     req['library_sha256']=sha(canonical(lib))
     result=run(doc,lib,req)
-    assert result['status']=='MISSING_CAPABILITY'
-    assert result['missing'][0]['code']=='FOUNDRY_TURN_CAMERA_BRIDGE_REQUIRED'
-    assert 'document' not in result
+    assert result['status']=='PENDING_COMPILE'
+    from aethercartoon.flat_camera import prepare, identity
+    from aethercartoon.screenplay import parse
+    scene=parse(result['document'],None,library=lib).scenes[0].upstream
+    native,config=prepare(scene)
+    assert all('shot' not in t for t in native['script'])
+    assert config['turns']==[{'who':'mia','shot':'face'},{'who':'kai','shot':['mia']}]
+    assert identity(config)['config_sha256']==sha(canonical(config))
+    assert scene['script'][0]['shot']=='face'

@@ -1,5 +1,64 @@
 # Campaign C — current continuation checkpoint (2026-12-04)
 
+Campaign ACS-C-1.0; lifecycle **C6_TECHNICAL_LOCAL_PASS_PENDING_CI_EDITORIAL**.
+Branch campaign-c/c0-integration-baseline; draft PR #15. Implementation parent
+7d420b99abc6fa8991bef6c0d98beb68aef9f535; resolve the subsequent candidate HEAD
+from Git. C5 exact owner deviation is preserved. C7–C14 remain unstarted/gated.
+
+Requested Foundry flat-camera bridge and remaining technical visibility checks
+are implemented in Studio only. Native SDK restores data-only turn hints/options
+after the unchanged pin's parser; actor/turn mapping, speech timing and timeline
+extent are checked before cache publication. Both adapter sources/configuration
+are keyed. Unsupported expansion/parallel/partner layouts fail closed; no camera
+transform or tracking callback is invented. Native cuts measure 1 ms.
+
+Seven frozen real-pin flat fixtures pass: close with captions, group/pet, moving
+speaker, offscreen reaction, detached narrator over set, vertical short and two-shot
+dialogue. 494 intermediate/boundary subject samples and 16 native raster checks;
+56 actual-trace corruptions rejected, three screen-order reversals warned.
+Four opaque-cover controls reject required visibility while preserving explicit
+full occlusion. World geometry rechecked 195+183 PASS without another world film.
+Raster contribution is bounded native flat evidence, not semantic recognition or
+world occlusion qualification. Portrait/etc. do not each have encoded film evidence.
+
+Final two-scene 1080p flat film (21.3 seconds) passes all applicable A gates and
+12 decoded subject patches/12 shifted controls/12 visibility checks. Minimum visible
+fraction 0.99992. MP4 SHA-256:
+0b8c32ac256ecab6b7d5fab894d936d46a7022f46f0d242053ada757da132efc.
+Preserved generation: build/campaign-c/c6-flat-qualified/film/generations/
+20261204-163618-547208-1e2a2a. Local verified publication only; no release.
+An earlier equal-digest flat film remains UNVERIFIED because the harness omitted
+its screenplay source path. Two new flat films/four native scene renderer calls
+occurred, not one. Earlier pre-render fixture failures and the UNVERIFIED report
+are preserved. No A threshold change or inherited C5 waiver.
+
+Evidence: evidence/C6-flat-camera-visibility.json; contract: C6-SHOTS.md.
+Local broad suite 764 passed/11 skipped/zero failed, 191.22 s. Collected before
+one additional real SDK E2E test, which separately passed in 39.16 s with actual
+Kokoro/pin/browser and no film; it now runs in both platform E2E jobs. Focused 51
+passed. Wheel new-module/JS bytes match source, built with the existing isolated
+packager; initial main-venv attempt lacked bdist_wheel (not a product failure).
+
+Exact preceding 7d420b9 workflows observed completed/success: ordinary 47343848441,
+C0 47343848467, voice 47343848487, catalog 47343848472. These are historical only.
+Current candidate requires its own full ordinary matrix plus C0/voice/catalog;
+the new SDK test adds one real compile/probe E2E case. Pending operation at this
+checkpoint: commit/push and inspect
+exact-candidate CI. Do not copy earlier green status. Raw receipt at
+build/campaign-c/c6-candidate-ci.json, when written, must match the candidate SHA.
+
+First remaining closure gate: human composition/pacing editorial disposition plus
+exact-candidate hosted qualification. Same-assistant contact inspection is not
+independent editorial approval. Technical request is implemented; do not mark full
+C6 complete or begin C7 from numerical checks alone. No provider calls/spend,
+dependency/pin edits, other-branch writes, merge/release/tag or Campaign D.
+Rollback: revert only Studio feature-branch changes, retaining original failed/
+unverified media and validated immutable caches; never reset dependency/user trees.
+
+## Previous checkpoint — preserved historical evidence
+
+# Campaign C — current continuation checkpoint (2026-12-04)
+
 Campaign ACS-C-1.0; lifecycle **C6_IN_PROGRESS**. C5 accepted with exact owner
 contrast deviation (receipt evidence/C5-owner-acceptance-20261204.json). That
 exception is not a waiver for new C6 films. C7–C14 not started. Branch

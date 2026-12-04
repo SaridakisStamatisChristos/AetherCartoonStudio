@@ -82,7 +82,7 @@ def check_media(plan, geometry, generation: Path, destination: Path, settings) -
         raise AetherError('SHOT_REFERENCE_ACE_PIN_MISMATCH')
     spec=importlib.util.spec_from_file_location('aether_pinned_chrome_run',root/'tools/chrome_run.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    checks,images,negative_controls=[],[],[]
+    checks,images,negative_controls,visibility=[],[],[],[]
     with tempfile.TemporaryDirectory(prefix='aether-shot-reference-') as tmp:
         work=Path(tmp)/'comp';shutil.copytree(scene.evidence,work)
         with module.Page45((work/'index.html').as_uri(),settings.chrome(),size=tuple(exp.canvas),
@@ -105,14 +105,21 @@ def check_media(plan, geometry, generation: Path, destination: Path, settings) -
                     patch=reference[y:y+h,x:x+w]
                     negative_controls.append({'frame':f,'actor':who,'control':'half-width shifted actual reference pixels',
                                               **compare_pixels(patch,np.roll(patch,max(1,w//2),axis=1))})
+                    if context.get('mode')=='flat':
+                        from .shot_visibility import capture_visibility
+                        policy=next(r.get('visibility','visible') for r in samples[f]['required'] if r['actor']==who)
+                        visibility.append({'frame':f,**capture_visibility(page,who,[x,y,w,h],reference,policy=policy)})
                 encoded=base64.b64encode(png_gray(observed)).decode('ascii')
                 images.append('<figure><img width="480" src="data:image/png;base64,'+encoded+'"><figcaption>Frame '+str(f)+' — '+html.escape(samples[f]['shot'])+'</figcaption></figure>')
     status='PASS' if checks and all(c['status']=='PASS' for c in checks) else 'FAIL' if any(c['status']=='FAIL' for c in checks) else 'UNVERIFIED'
     if status=='PASS' and not any(c['status']=='FAIL' for c in negative_controls):
         status='UNVERIFIED'
+    if visibility:
+        if any(c['status']=='FAIL' for c in visibility):status='FAIL'
+        elif any(c['status']!='PASS' or c['negative_control']['status']!='FAIL' for c in visibility):status='UNVERIFIED'
     receipt={'schema_version':1,'status':status,'basis':'decoded film patches vs independently captured native composition at exact timestamps',
              'film_sha256':manifest['output']['sha256'],'plan_sha256':sha(canonical(plan)),
-             'geometry_sha256':sha(canonical(geometry,32*1024*1024)), 'checks':checks,'negative_controls':negative_controls,'blend_frames_excluded':sorted(excluded),
+             'geometry_sha256':sha(canonical(geometry,32*1024*1024)), 'checks':checks,'negative_controls':negative_controls,'visibility':visibility,'blend_frames_excluded':sorted(excluded),
              'editorial_status':'UNVERIFIED','limits':['Reference capture uses local Chrome and pinned ACE helper; software rasterization can differ from HyperFrames',
              '32 reference-frame maximum; intermediate geometry samples are more numerous','Grayscale patch agreement is not a perceptual or semantic guarantee']}
     timeline=''.join('<tr><td>'+html.escape(str(s['id']))+'</td><td>'+str(s['start_frame'])+'–'+str(s['end_frame'])+'</td><td>'+html.escape(s['intent'])+'</td><td>'+html.escape(s['rationale'])+'</td></tr>' for s in plan['shots'])

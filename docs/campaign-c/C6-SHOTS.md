@@ -1,4 +1,4 @@
-# C6 cinematography and shot planning — in progress
+# C6 cinematography and shot planning — technical qualification
 
 C5 prerequisite was accepted by the owner on 2026-12-04 with the exact exception
 in `evidence/C5-owner-acceptance-20261204.json`. That decision does not waive any
@@ -213,3 +213,88 @@ Receipt: evidence/C6-flat-turn-preflight.json. Full local suite now 750 passed,
 11 skipped, zero failures, 128.92s; focused planner/parser/CLI tests 119 passed.
 World film geometry rechecked after the optional probe addition: 195+183 PASS.
 Full C6 remains PARTIAL and C7–C14 remain gated.
+
+
+## Foundry flat SDK bridge and visibility closure — 2026-12-04
+
+This section supersedes the earlier missing-bridge disposition. The native pin
+and both dependency worktrees remain unchanged. `flat_camera.py` stages only the
+camera-free native input; its packaged, content-addressed JS restores the original
+data hints before the pinned `VGCharacter.conversation` call. Native `shot` owns
+framing, avoid/widen behavior, timing, easing and wide returns. Studio checks exact
+turn/actor mapping and unchanged speech timing before a composition can be cached.
+The compile key binds both adapter source files and the camera configuration;
+normal cache validation and atomic publication cover every generated file.
+
+Only sequential flat turns without native expansion are supported. Parallel,
+partner, seated-pet/entry expansion and alternate layouts are rejected. Static
+`shot:false` holds remain literal false. Optional bounded native camera options
+are restored through the SDK because the scene parser accepts only `kind`.
+A duration-zero native cut measures 1 ms; it is not advertised as an exact zero
+interval. Unknown/unsafe fields fail closed. No tracking callback, code, lens,
+provider, dependency edit or silent alternative is introduced.
+
+`project shots flat-visibility REQUEST COMPOSITION PLAN --ace-root PIN` binds a
+version-1 frame policy to exact compiled bytes, canvas, fps and duration. Rows
+contain id, start_frame, end_frame, subjects, offscreen, region and rationale;
+optional `occluded` lists subjects intentionally fully occluded. All active visible
+speakers need an explicit disposition. Detached narrators are separate from visible
+actors. Existing `check` and `preview` accept these exact digest-bound plans.
+Geometry PASS alone still does not establish occlusion or readable silhouettes.
+
+The pixel gate now measures a subject's isolated silhouette against the unchanged
+background, then compares its contribution to the full scene by hiding only that
+subject. Required visibility needs at least 90% of the measurable silhouette;
+explicit full occlusion needs at most 10%. Pixel delta is >12 grayscale units,
+with at least 32 mask pixels; insufficient information stays UNVERIFIED. These
+are new disclosed C6 raster checks; no A threshold changed. Real opaque-cover
+controls fail the visible policy and pass only the explicit occluded policy.
+A removed-subject control must fail each visible measurement. This is bounded
+raster contribution, not semantic recognition or artistic judgment. It currently
+covers native flat direct clip layers; world occlusion remains an explicit limit.
+
+Seven frozen real-pin fixtures pass: close-up with captions, static group/pet,
+moving speaker, intentional offscreen reaction with a native cut, detached narrator
+over a set, portrait close-up and two-shot dialogue. They include 494 intermediate/
+boundary subject samples and 16 native raster checks. Actual traces reject 56
+planted clipping/hidden/caption/time/coverage/aspect/wrong-target/zero-duration
+controls and warn on three screen-order reversals. Four actual opaque-cover cases
+preserve the intentional occlusion distinction. World geometry was also rechecked:
+195 + 183 samples PASS, with no new world film.
+
+One final 21.3-second 1080p two-scene film passes every applicable A media gate.
+Twelve decoded-film subject patches pass against independently captured native
+reference pixels; all twelve shifted controls fail. All twelve raster visibility
+checks pass (minimum visible fraction 0.99992). Film SHA-256:
+`0b8c32ac256ecab6b7d5fab894d936d46a7022f46f0d242053ada757da132efc`.
+
+The earlier flat film is retained as UNVERIFIED: its qualification script omitted
+the screenplay source path, so A correctly refused authored-timeline qualification.
+The corrected harness produced a separate generation with full evidence and the
+same encoded MP4 digest. Two fresh flat films/four native scene renderer calls
+occurred during this work; do not report only the successful run. No further film
+was made to select a favorable score. Native-parser fixture failures (walk arity,
+SDK camera admission and missing test placement) occurred before rendering and
+remain in ignored scratch. No verifier exception or C5 waiver applies.
+
+Local broad suite: 764 passed, 11 skipped, no failures, 191.22 s. The subsequently
+added real SDK E2E test separately passed on the actual pin (39.16 s, no new film)
+and is part of both supported-platform CI E2E jobs. Focused checks: 51 passed.
+An isolated existing package builder produced a wheel whose new modules and JS
+match the source bytes. The main venv's first wheel attempt lacked bdist_wheel;
+no user environment or dependency was changed to hide that packaging-tool limit.
+Evidence: `evidence/C6-flat-camera-visibility.json`; raw films, traces, controls,
+contact HTML and prior failures remain under ignored `build/campaign-c/`.
+
+| C6 gate | Current disposition |
+|---|---|
+| Deterministic grammar, native compilation and exact cache/provenance binding | Local PASS within admitted world/flat subset |
+| Geometry/time/caption/visibility corpus and independent negative expectations | Local PASS for disclosed sampled checks |
+| Actual representative films, A media gates and decoded pixels | Local PASS; world film retained plus qualified flat film |
+| Portrait, narrator, movement, reaction and two-shot encoded films individually | UNVERIFIED; native raster/geometry evidence only |
+| Exact candidate supported-platform hosted tests | Required after commit/push; prior green status is not transferred |
+| Human composition/pacing review | UNVERIFIED; same-assistant image inspection is not independent acceptance |
+
+The requested bridge and remaining technical visibility work are implemented.
+Full C6 closure still requires the separate editorial disposition and candidate
+hosted results. C7–C14 remain gated. No merge, release, tag or Campaign D authority.

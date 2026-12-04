@@ -65,7 +65,8 @@ def inspect_composition(comp: Path, fps: int, catalog, *, chrome: str) -> dict:
                 raise AetherError("SHOT_AMBIGUOUS_NATIVE_WORLD")
             world, world_name = decode(raw, 8 * 1024 * 1024), name
     if world is None:
-        raise AetherError("SHOT_NATIVE_WORLD_REQUIRED")
+        from .flat_shot_context import inspect_flat
+        return inspect_flat(comp,fps,catalog,chrome=chrome)
     loader = world_name[:-5] + '.js'
     if loader not in inventory or inventory[loader] != world['digest'] or world['digest'] not in loader:
         raise AetherError("SHOT_WORLD_LOADER_DIGEST_MISMATCH")
