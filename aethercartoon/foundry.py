@@ -207,3 +207,42 @@ def validate_mechanical_steps(value, where: str) -> list:
         else:
             S.fail(f"{p}.action", "unknown mechanical action")
     return steps
+
+
+def validate_camera_track(value, where: str, mechanical: list[dict]) -> list:
+    """Admit only the pinned B119 world camera data contract, never transforms.
+
+    The native compiler independently verifies each preset digest and samples
+    its camera bounds. This ingress check does not claim rendered framing.
+    """
+    names = {actor["name"] for actor in mechanical if actor.get("steps")}
+    presets = {"lateral_reveal", "arc_reveal", "dolly_in", "dolly_out",
+               "tilt_down", "tilt_up", "parallax_dolly", "dialogue_reframe",
+               "inspection_path", "follow_mark"}
+    rows = S.arr(value, where, max_len=32)
+    end = 0
+    for i, row in enumerate(rows):
+        path = f"{where}[{i}]"
+        S.obj(row, path, required={"start", "duration", "preset"})
+        pin = S.obj(row["preset"], f"{path}.preset", allowed={"id", "digest"}, required={"id", "digest"})
+        name = S.string(pin["id"], f"{path}.preset.id")
+        if name not in presets:
+            S.fail(f"{path}.preset.id", "requires an admitted native world camera preset")
+        value_digest = S.string(pin["digest"], f"{path}.preset.digest", min_len=64, max_len=64)
+        if not SHA256.fullmatch(value_digest):
+            S.fail(f"{path}.preset.digest", "must be lowercase SHA-256; native compiler verifies the registry pin")
+        keys = {"start", "duration", "preset"} | ({"target"} if name == "follow_mark" else set())
+        S.obj(row, path, allowed=keys, required=keys)
+        if name == "follow_mark":
+            target = S.string(row["target"], f"{path}.target")
+            if target not in names:
+                S.fail(f"{path}.target", "follow_mark requires a named mechanical sequence")
+        start = S.number(row["start"], f"{path}.start", lo=0, hi=120)
+        duration = S.number(row["duration"], f"{path}.duration", lo=.15, hi=40)
+        if any(abs(t * 1000 - round(t * 1000)) > 1e-7 for t in (start, duration)):
+            S.fail(path, "camera timing must align to milliseconds")
+        start_ms, duration_ms = round(start * 1000), round(duration * 1000)
+        if start_ms < end or start_ms + duration_ms > 120000:
+            S.fail(path, "camera entries must not overlap or exceed 120 seconds")
+        end = start_ms + duration_ms
+    return rows

@@ -97,3 +97,20 @@ Working examples are in `examples/films/`.
 - A film without any spoken line is valid: dialogue, cue and lip-sync checks are NOT_APPLICABLE and the audio must be silent (apart from declared sound effects).
 - `voice`: any Kokoro voice (`.\aether.ps1 voices`); `lang`: `en-us` or `en-gb`; `speed`: 0.5–2.0.
 - `narrator: true`: an off-screen voice with captions and no body.
+
+### Native world camera tracks (Campaign C6 ingress)
+
+A scene with `foundryEnvironment` may include `cameraTrack`. Each entry contains
+`start`, `duration` (seconds aligned to milliseconds) and `preset` with the exact
+pinned world-camera `id` and `digest` from the local ACE catalog. `follow_mark` also
+requires a `target` naming a mechanical actor with a sequence; other presets reject
+that field. An empty track keeps the static camera. No arbitrary transform, code,
+URL or lens field is accepted. The native compiler rechecks the digest and camera
+bounds; passing input validation is not proof of good framing.
+
+At most 32 entries are allowed, with duration 0.15–40 seconds each, sorted without
+overlap and ending by 120 seconds. Legacy camera options cannot be combined with
+a native world. Old films without this optional field are unchanged. See
+[the C6 contract](campaign-c/C6-SHOTS.md) for admitted profiles and remaining
+shot-planning/actual-media qualification; this additive ingress is not the complete
+C6 director or a claim of artistic quality.

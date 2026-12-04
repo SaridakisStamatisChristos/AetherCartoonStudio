@@ -27,7 +27,17 @@ Next: implement C6 declarative shot intent mapped to actual pinned camera gramma
 validate actual compiler timing and sampled native geometry, including negative
 controls. Read docs/CAMPAIGN-C.md section 9 and pinned b10/b117 camera contracts.
 No unsupported lens/framing capabilities, fabricated geometry or editorial claims.
-Pending: commit/push acceptance checkpoint, then C6 code and verification. Rollback:
+Owner acceptance committed/pushed as 8407c62dcc7091519760ffc5f36596c730d09f57;
+draft PR #15 updated. First C6 code admits strict native cameraTrack data in the A
+screenplay parser, retaining the pinned native compiler's exact digest/bounds checks.
+Focused local units: 40 passed; broader screenplay/project compatibility: 85 passed,
+zero failed/skipped. Actual pin 47a402ba compiled
+nine world profiles and rejected a wrong preset digest. No new film or provider call.
+Evidence: C6-SHOTS.md and evidence/C6-native-camera-ingress.json, including source
+hashes. These are ingress checks, not C6 framing/media acceptance. High-level grammar,
+geometry/time solver, sampled frames, fixture corpus and editorial review remain open.
+New runtime candidate hosted CI is pending; do not transfer prior exact-head green.
+Pending: commit/push C6 ingress, inspect CI, then continue C6 solver/qualification. Rollback:
 revert only feature-branch Studio changes while preserving all failed media/evidence
 and owner decision history. Campaign C14 is not achieved.
 

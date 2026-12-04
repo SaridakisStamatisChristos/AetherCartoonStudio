@@ -27,7 +27,7 @@ QUALITIES = ("draft", "looks", "standard", "high", "delivery")
 LIPSYNC_BACKENDS = ("auto", "rhubarb", "spectral", "amplitude")   # = lipsync.BACKENDS (first is the default)
 TRANSITIONS = {"fade": "fade", "cut": None, "slide": "slideleft", "wipe": "wipeleft", "dissolve": "dissolve", "fadeblack": "fadeblack"}
 # Scene keys passed through to tools/scene.py (its TOP_KEYS minus what the engine manages).
-SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook", "foundryEnvironment"}
+SCENE_PASSTHROUGH = {"seed", "gap", "background", "props", "camera", "captions", "layout", "music", "musicVolume", "set", "sides", "marks", "sounds", "hook", "foundryEnvironment", "cameraTrack"}
 SCENE_KEYS = SCENE_PASSTHROUGH | {"id", "characters", "script", "title"}
 # Upstream turn keys (character-skill-build tools/scenelib/schema.py TURN_KEYS) plus "together".
 TURN_KEYS = {"who", "say", "audio", "dur", "do", "shot", "mood", "show", "voice", "enter", "exit", "view", "phone", "toast", "popup", "mark", "lamp", "power", "sky"}
@@ -269,6 +269,8 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
     S.get(sc, "captions", p, S.boolean)
     S.get(sc, "background", p, S.obj)
     world = "foundryEnvironment" in sc
+    if "cameraTrack" in sc and not world:
+        S.fail(f"{p}.cameraTrack", "requires a Foundry environment")
     if world:
         env = foundry.validate_environment(sc["foundryEnvironment"], f"{p}.foundryEnvironment")
         if set(sc) & {"set", "background", "props", "camera", "layout", "sides", "marks", "sounds"}:
@@ -364,6 +366,8 @@ def _scene(sc, index: int, count: int, library: dict, film: dict, seed, canvas, 
         if not chars:
             S.fail(f"{p}.characters", "a Foundry world needs at least one native actor")
         up["mechanicalCast"] = mechanical
+    if "cameraTrack" in sc:
+        foundry.validate_camera_track(sc["cameraTrack"], f"{p}.cameraTrack", mechanical)
     sounds = _sounds(sc["sounds"], f"{p}.sounds", cast) if "sounds" in sc else {}
     if sounds:
         up["sounds"] = copy.deepcopy(sounds)

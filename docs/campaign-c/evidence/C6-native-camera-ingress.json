@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C6",
+  "scope": "Native cameraTrack ingress/compilation only; full C6 shot planning and media gate NOT QUALIFIED",
+  "source_parent": "8407c62dcc7091519760ffc5f36596c730d09f57",
+  "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "catalog_sha256": "be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b55852",
+  "request_sha256": "53080cf09f05819bc57497ab8168f94437d4dee8294404dd5ca5b16cbc15e9fa",
+  "loader_sha256": "5bfbb8e3550ad7a053bd99fe50511a38c35748aef055a9efe3b74980c86288da",
+  "native_camera_tracks": 9,
+  "preset_ids": [
+    "lateral_reveal",
+    "arc_reveal",
+    "dolly_in",
+    "dolly_out",
+    "tilt_down",
+    "tilt_up",
+    "parallax_dolly",
+    "dialogue_reframe",
+    "inspection_path"
+  ],
+  "correct_pin_compilation": "PASS",
+  "wrong_camera_digest_control": "REJECTED",
+  "native_bounds_samples_per_profile": 121,
+  "static_empty_track_unit": "PASS",
+  "focused_local_tests": {
+    "command": ".venv/Scripts/python -m pytest -q tests/test_camera_track.py tests/test_foundry_adoption.py",
+    "passed": 40,
+    "failed": 0,
+    "skipped": 0
+  },
+  "media_status": "UNVERIFIED",
+  "fresh_films": 0,
+  "creative_provider_calls": 0,
+  "limits": [
+    "No rendered framing or timing acceptance claimed",
+    "Source definition is pinned and native compiler independently validates camera digest and bounds",
+    "High-level grammar, sampled framing, contact sheet and C6 fixture corpus still pending"
+  ],
+  "source_sha256": {
+    "aethercartoon/foundry.py": "534d26650cd006dbf0d57a539ee1541d24e35417ef77347bb41bd7594392ce23",
+    "aethercartoon/screenplay.py": "0f9e1e17a785ab615242082553a3fa89243fa020267289a7c42f0d96d44a9660",
+    "tests/test_camera_track.py": "5fae35a7eaa270c9b16b9ba86b2d903f32325f58b3e7936d4ce663f592e9cafa"
+  },
+  "compatibility_local_tests": {
+    "command": ".venv/Scripts/python -m pytest -q tests/test_camera_track.py tests/test_foundry_adoption.py tests/test_screenplay.py tests/test_project_state.py",
+    "passed": 85,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 2.66
+  }
+}
