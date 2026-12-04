@@ -15,6 +15,11 @@ from .probe import probe_composition
 
 def register(parser):
     sub=parser.add_subparsers(dest='shot_command',required=True)
+    p=sub.add_parser('flat-plan',help='lower flat intent through existing native turn-shot hints (draft only)')
+    for name in ('screenplay','library','request','destination'):
+        p.add_argument(name,type=Path)
+    p.add_argument('--ace-root',type=Path)
+    p.set_defaults(fn=execute)
     p=sub.add_parser('plan',help='propose native world shots from actual compiled timing')
     p.add_argument('request',type=Path)
     p.add_argument('composition',type=Path)
@@ -43,7 +48,12 @@ def execute(a):
     try:
         settings=Settings(offline=True,**({'char_root':a.ace_root} if a.ace_root else {}))
         catalog=load_catalog(settings)
-        if a.shot_command=='plan':
+        if a.shot_command=='flat-plan':
+            from .flat_shot_plan import lower_flat
+            document=decode(read_limited(a.screenplay,2*1024*1024))
+            library=decode(read_limited(a.library,8*1024*1024),8*1024*1024)
+            result=lower_flat(catalog,document,library['characters'],decode(read_limited(a.request,2*1024*1024)))
+        elif a.shot_command=='plan':
             request=decode(read_limited(a.request,2*1024*1024))
             context=inspect_composition(a.composition,request['fps'],catalog,chrome=settings.chrome())
             result=make_plan(catalog,request,context,approved_fallbacks=a.approve_fallback,
@@ -70,6 +80,6 @@ def execute(a):
             write_new(a.destination,canonical(result,32*1024*1024))
         print(json.dumps({'status':result['status'],'sha256':sha(canonical(result,32*1024*1024)),
                           'editorial_status':'UNVERIFIED'}))
-        return 0 if result['status'] in ('PASS','PENDING_GEOMETRY') else 1
+        return 0 if result['status'] in ('PASS','PENDING_GEOMETRY','PENDING_COMPILE') else 1
     except (OSError,ValueError,KeyError,TypeError) as exc:
         raise AetherError('shot operation failed: '+type(exc).__name__) from exc

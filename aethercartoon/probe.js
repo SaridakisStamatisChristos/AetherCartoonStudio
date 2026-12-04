@@ -159,6 +159,20 @@
         })
       };
     });
+    if (cfg.framing) {
+      out.nativeShots = tl.getChildren(true, false, true).filter(function (c) {
+        return c.data && c.data.type === 'character-shot';
+      }).map(function (c) {
+        var start = c.startTime(), parent = c.parent, depth = 0;
+        while (parent && parent !== tl && depth++ < 32) {
+          start = parent.startTime() + start / (parent.timeScale() || 1);
+          parent = parent.parent;
+        }
+        if (parent !== tl) throw new Error('native shot timeline ancestry is unavailable');
+        return {start:start, duration:c.duration(), kind:c.data.kind, target:c.data.target,
+          subjects:(c.data.subjects || []).map(function (rig) { return hostName(rig.host); })};
+      });
+    }
     // A8 / NEW-A8-04: every rig the composition created on the page (probe_registry.js), with or without steps.
     out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.filter(function (r) {
       return r.element && r.element.isConnected && hostName(r.element);
@@ -207,9 +221,16 @@
       var sample = { t: t, chars: chars, mechanical: machines,
                caption: cap ? { text: (cap.textContent || '').trim(), opacity: +getComputedStyle(cap).opacity, visible: shown(cap) } : null };
       if (cfg.framing) {
-        sample.framing = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (e) {
+        var frameRigs = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (e) {
           return e.host && e.host.isConnected;
-        }).map(function (e) { return framingBounds(e, rr); });
+        });
+        seqs.forEach(function (seq) {
+          var rig = seq.data.rig;
+          if (rig && rig.host && rig.host.isConnected && !frameRigs.some(function (e) { return e.rig === rig; })) {
+            frameRigs.push({host:rig.host, rig:rig});
+          }
+        });
+        sample.framing = frameRigs.map(function (e) { return framingBounds(e, rr); });
         mechanical.forEach(function (entry) {
           var a = entry[1], b = svgBox(a.actor.svg, rr, a.actor.svg.getBBox());
           sample.framing.push({host: entry[0], visible: shown(a.host), regions: {body:b, action:b}});

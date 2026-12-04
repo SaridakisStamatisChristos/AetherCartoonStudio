@@ -165,8 +165,8 @@ def _check_turn(t, p: str, nested: bool) -> None:
     S.get(t, "mood", p, S.string, min_len=1, max_len=64)
     if "audio" in t:
         S.fail(f"{p}.audio", "explicit audio files are not supported (the verifier only models synthesized dialogue); spoken lines are synthesized from 'say'")
-    if "shot" in t and not isinstance(t["shot"], (str, list)):
-        S.fail(f"{p}.shot", f"must be a string or an array, got {S.typename(t['shot'])}")
+    if "shot" in t and t["shot"] is not False and not isinstance(t["shot"], (str, list)):
+        S.fail(f"{p}.shot", f"must be false, a string or an array, got {S.typename(t['shot'])}")
 
 
 def _int_dim(v, path, hi):

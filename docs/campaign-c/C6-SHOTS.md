@@ -176,3 +176,40 @@ pin 47a402ba, digest be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b
 No dependency installation or CI gate change masks this defect. This import-only
 repair does not change rendering, geometry or numerical media checks. New exact-head
 hosted CI must still be inspected; 2542f05 is not globally green.
+
+
+## Flat turn adapter — bounded legacy preflight
+
+`project shots flat-plan SCREENPLAY LIBRARY REQUEST DESTINATION` creates a separate
+A-compatible draft through existing native per-turn shot hints. It binds the exact
+source document/library hashes, requires one addressed directive per sequential
+turn, preserves dialogue/actions/voices/cast and rejects unknown targets, stale
+source, duplicate addresses and unsafe fields. The original source is unchanged.
+Medium/close/full use chest/face/full primitives; reaction and two-shot use named
+face targets, never a falsely claimed b10 chest-profile pin. Wide/establishing and
+static holds are explicit. Unsupported insert, over-shoulder, tracking or custom
+flat motion returns MISSING_CAPABILITY. No silent fallback or render permission.
+
+The A parser now admits the native literal `shot:false` hold; true, numeric zero/one
+and null remain rejected. Existing valid screenplays are unchanged. Fully static
+flat directives disable the native auto camera; mixed directives remain governed
+by measured native director timing/easing and automatic wide returns. Framing probes
+can now report native character-shot timelines and legacy rig envelopes as well as
+Foundry rigs, without changing ordinary A probe output.
+
+Real pinned compilation exposed a distinction: the browser SDK exposes Foundry flat
+cameras, but the current native scene compiler excludes `shot` from Foundry turn
+admission. A first Foundry preflight failed before rendering; preserved in ignored
+scratch. The adapter now returns FOUNDRY_TURN_CAMERA_BRIDGE_REQUIRED, without emitting
+a purportedly executable document. A separate Studio SDK bridge is the next required
+implementation; no dependency or pin edit is authorized or needed for that design.
+
+A separate legacy fixture successfully compiled using the actual pinned engine and
+two cached Kokoro clips. Native trace records a face shot starting at 0.35 seconds,
+0.6-second move, then the native wide return at 9.38 seconds; scene duration 12.6.
+Two actual native actor envelopes were captured. No film rendered for this preflight.
+This validates the narrow compiler mapping, not final flat framing or media acceptance.
+Receipt: evidence/C6-flat-turn-preflight.json. Full local suite now 750 passed,
+11 skipped, zero failures, 128.92s; focused planner/parser/CLI tests 119 passed.
+World film geometry rechecked after the optional probe addition: 195+183 PASS.
+Full C6 remains PARTIAL and C7–C14 remain gated.

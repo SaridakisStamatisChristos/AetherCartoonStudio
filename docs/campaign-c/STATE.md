@@ -48,8 +48,22 @@ is 738/11 skips; new two tests add focused coverage. New exact-head CI pending;
 older 2542f05 ordinary/C0 jobs were queued, voice passed, catalog failed. Do not
 claim all-green until new candidate workflows are inspected.
 
-Next: inspect new CI, then complete C6
-flat/portrait/visibility corpus and record editorial review separately. Do not mark
+Latest C6 addition: data-only flat intent adapter and native camera-timeline traces.
+Complete source/library digest checks and full sequential-turn coverage; no story
+field changed and no render permission implied. Literal native shot:false now
+admitted; true/numbers/null remain rejected. Legacy real-pin preflight compiled
+with two cached voice clips and observed face/wide camera moves. Foundry preflight
+correctly revealed its native turn admission excludes shot, despite browser SDK
+functions. The adapter fails closed with FOUNDRY_TURN_CAMERA_BRIDGE_REQUIRED; no
+Foundry camera draft is emitted. Need a Studio SDK bridge, not a dependency edit.
+No new film for flat work. Full local tests now 750 passed/11 skipped/zero failed,
+128.92 seconds; focused 119 passed. Existing world geometry rechecked 195+183 PASS.
+Evidence: evidence/C6-flat-turn-preflight.json. Current working parent 786739d.
+At that exact parent, catalog/voice/C0 workflows success, ordinary CI still running.
+New candidate CI must be checked after push; do not transfer prior status.
+
+Next: inspect new CI; implement the Studio Foundry flat-camera SDK bridge, then
+complete the remaining C6 flat/visibility corpus and record editorial review separately. Do not mark
 C6 complete from world-only metadata, unit tests or geometry checks. No independent
 editorial quality, C14 or release readiness claim. ACE 47a402ba isolated candidate,
 installed baseline 59e01db, HyperFrames and pins remain unchanged/read-only. No

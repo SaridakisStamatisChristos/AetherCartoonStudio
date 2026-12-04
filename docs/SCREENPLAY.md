@@ -114,3 +114,11 @@ a native world. Old films without this optional field are unchanged. See
 [the C6 contract](campaign-c/C6-SHOTS.md) for admitted profiles and remaining
 shot-planning/actual-media qualification; this additive ingress is not the complete
 C6 director or a claim of artistic quality.
+
+
+A sequential flat turn may also use the native literal `"shot": false` to hold
+the camera. Boolean true, numeric values and null are rejected. The new C6
+`project shots flat-plan` command emits a separate draft from explicit shot
+intent and exact source/library digests. Its per-turn hints currently qualify
+only the existing legacy compiler path; Foundry casts receive an explicit missing
+bridge diagnostic. See the C6 contract for measured-timing and qualification limits.
