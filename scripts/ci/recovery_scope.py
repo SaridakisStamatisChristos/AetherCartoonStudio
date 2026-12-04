@@ -37,6 +37,8 @@ C1_ALLOWED = {
     "aethercartoon/canon.py", "aethercartoon/series_store.py", "aethercartoon/series_cli.py",
     "aethercartoon/canon_history.py", "tests/test_canon_history.py",
     "aethercartoon/canon_project.py", "tests/test_canon_project.py",
+    "aethercartoon/cast_catalog.py", "aethercartoon/cast_catalog.mjs", "aethercartoon/cast_cli.py",
+    "tests/test_cast_catalog.py", ".github/workflows/campaign-c5-catalog.yml", "docs/campaign-c/C5-CAST.md",
     "tests/test_canon.py", "docs/campaign-c/C4-CANON.md", "docs/campaign-c/C3-VOICE-EVIDENCE.md",
     "tests/test_narrative_planner.py", "docs/campaign-c/C3-NARRATIVE.md",
     "docs/campaign-c/C2-PROVIDERS.md",

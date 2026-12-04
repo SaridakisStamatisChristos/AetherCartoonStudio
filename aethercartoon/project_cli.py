@@ -20,6 +20,8 @@ def register(parser):
     register_measure(sub.add_parser("voice-measure",help="measure existing local PCM WAV"))
     from .series_cli import register as register_series
     register_series(sub.add_parser("series",help="local immutable series and continuity"))
+    from .cast_cli import register as register_cast
+    register_cast(sub.add_parser("cast",help="pinned local ACE casting and identity locks"))
     for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)
