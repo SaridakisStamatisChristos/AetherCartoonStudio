@@ -76,7 +76,7 @@ def revise(prior_raw,expected_sha256,brief,context,authored,*,run_id):
     old=decode(prior_raw)
     if not isinstance(old,dict) or old.get("schema_version")!=1 or old.get("brief_sha256")!=Artifact.parse(brief).sha256 or old.get("context_sha256")!=sha(canonical(context)):
         raise AetherError("prior proposal inputs differ; explicit new brief/context required")
-    plan=make_plan(brief,context,template_draft(brief,context,authored),run_id=run_id)
+    plan=make_plan(brief,context,template_draft(brief,context,authored),run_id=run_id,authored_review=True)
     body=decode(plan.raw)
     body["supersedes_sha256"]=expected_sha256
     body["quality"]="UNREVIEWED"
@@ -101,11 +101,17 @@ def prepare_commit(proposal_raw,expected_sha256,brief,context,authored,*,run_id,
     a=Artifact.parse(brief)
     if a.project_id!=store.project_id or a.sha256 not in current["revision"]["artifacts"].values():
         raise AetherError("exact brief must be committed at current revision")
-    rebuilt=decode(make_plan(brief,context,template_draft(brief,context,authored),run_id=run_id).raw)
+    rebuilt=decode(make_plan(brief,context,template_draft(brief,context,authored),run_id=run_id,authored_review=True).raw)
     if not isinstance(old,dict) or old.get("brief_sha256")!=rebuilt["brief_sha256"] or old.get("context_sha256")!=rebuilt["context_sha256"] or old.get("artifacts")!=rebuilt["artifacts"]:
         raise AetherError("manual reviewed source does not reproduce proposal")
     if rebuilt["status"]!="REVIEW_REQUIRED":
         raise AetherError("resolve duration mismatch before committing")
+    # Old scene objects remain immutable, but C1 cannot delete artifact IDs.
+    # Reject a changed active scene set until C4 defines episode-scoped supersession.
+    previous_scenes={k for k in current["revision"]["artifacts"] if k.startswith("scene-plan:")}
+    proposed_scenes={"scene-plan:"+x["id"] for x in rebuilt["artifacts"] if x["kind"]=="scene-plan"}
+    if previous_scenes and not previous_scenes<=proposed_scenes:
+        raise AetherError("removed scene requires explicit episode supersession (C4)")
     revision=current["revision"]["number"]+1
     artifacts=copy.deepcopy(rebuilt["artifacts"])
     for item in artifacts:

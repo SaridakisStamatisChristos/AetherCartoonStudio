@@ -9,7 +9,7 @@ from . import schema as S
 from .config import AetherError
 from .project_schema import Artifact, canonical, sha, ident, ids, seconds, fields, records, text, span
 from .creative_provider import Request, Replay, Manual, Creative, ProviderError, MAX_CONTEXT
-from dataclasses import replace
+from dataclasses import replace, asdict
 
 PROMPT_VERSION = "narrative-v2"
 MODES = {"clip","dialogue","lesson","short","episode"}
@@ -244,7 +244,7 @@ def _select_scene_context(context,row):
 
 
 def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output_tokens=2048,
-              cancellation=lambda:False,review_mode="manual",checkpoint=None,repair_attempts=0):
+              cancellation=lambda:False,review_mode="manual",checkpoint=None,repair_attempts=0,authored_review=False):
     """Provider stages share schemas; provider never accepts/commits a plan.
 
     Every result is revalidated by this independent local contract before use.
@@ -257,18 +257,27 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
     if review_mode!="manual":
         _error("REVIEW_MODE","C3 only permits manual review")
     policy=d["provider_policy"]
+    if type(authored_review) is not bool or (authored_review and (not isinstance(provider,DraftProvider) or not offline or repair_attempts)):
+        _error("REVIEW_POLICY","authored review is a strictly offline template path")
     if isinstance(provider,Creative):
         if policy["mode"]!="configured":
             _error("PROVIDER_POLICY","brief does not authorize configured planning")
         if provider.profile.provider!="local" and (offline or not policy["allow_external"] or not policy["allow_billable"]):
             _error("PROVIDER_POLICY","external planning/billing not authorized by brief")
-    elif policy["mode"]=="configured":
-        _error("PROVIDER_POLICY","configured brief requires explicit configured adapter")
+        provider.profile.check(model,offline)
+    elif policy["mode"]=="configured" and not authored_review:
+        _error("PROVIDER_POLICY","configured brief requires explicit configured adapter or offline authored review")
     if repair_attempts and not isinstance(provider,Creative):
         _error("REPAIR_POLICY","automatic bounded correction is configured-provider only")
     if checkpoint is not None:
-        checkpoint.bind({"brief":a.sha256,"context":sha(canonical(context)),"run":run_id,"model":model,
-                         "prompt_version":PROMPT_VERSION,"provider":provider.capabilities(),"repair_attempts":repair_attempts})
+        binding={"brief":a.sha256,"context":sha(canonical(context)),"run":run_id,"model":model,
+                 "prompt_version":PROMPT_VERSION,"provider":provider.capabilities(),"repair_attempts":repair_attempts,
+                 "offline":offline,"authored_review":authored_review,"output_tokens":output_tokens}
+        if isinstance(provider,Creative):
+            p=asdict(provider.profile)
+            p["models"]=list(p["models"])
+            binding["policy"]={"profile":p,"run_limits":asdict(provider.run_limits),"day_limits":asdict(provider.day_limits)}
+        checkpoint.bind(binding)
     def invoke(task,operation,pack,caps,schema,validator):
         if cancellation():
             _error("CANCELLED","planning cancelled")
@@ -345,7 +354,8 @@ def make_plan(brief,context,provider,*,run_id,model="manual",offline=True,output
         flags.append("LESSON_FACT_REVIEW_REQUIRED")
     # Quality is never inferred from schema or fixture tests.
     flags.append("EDITORIAL_REVIEW_REQUIRED")
-    flags.append("VOICE_DURATION_RECONCILIATION_REQUIRED") if c["dialogue_mode"]!="silent" else None
+    if c["dialogue_mode"]!="silent":
+        flags.append("VOICE_DURATION_RECONCILIATION_REQUIRED")
     body={"schema_version":1,"brief_sha256":a.sha256,"context_sha256":sha(canonical(context)),
           "prompt_version":PROMPT_VERSION,"stage_request_sha256":hashes,"artifacts":artifacts,
           "timing":{"estimated_seconds":total,"target_seconds":d["duration_seconds"],"basis":"owner voice observations; no synthesized duration"},

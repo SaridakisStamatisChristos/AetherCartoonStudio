@@ -85,3 +85,6 @@ Exact C2 head b5c462984d08632c49d2708a2afff395da9f2782 passed 47208809001 and 47
 
 ## C3 first batch verified; second batch
 4d63e1be3b2b19866cd03f56ac2c97f6836d9326 green: 615 Windows / 608 Linux passes, zero failures. C3 second batch adds run-bound operation IDs, stage checkpoints, configured opt-in CLI, bounded corrective path, manual supersession and CAS commit, PCM measurement evidence. Actual A voice measurements and independent editorial quality evidence remain open. No renderer or dependency changes. C3 IN_PROGRESS until exact-head CI and evidence audit.
+
+## C3 second batch verified; voice-only closure candidate
+64cdd57350efbd594f9afd79d586cb03567e7bd4 green: 622 Windows / 615 Linux tests, zero failures. C3 third batch closes configured/manual review and checkpoint policy issues, extends distinct genre and adversarial provider tests, schedules one audio-only A Kokoro calibration job (nine clips, zero films). C3 qualification remains pending exact-head CI and actual calibration artifact. No C4, no main/dependency changes, no live creative API calls.
