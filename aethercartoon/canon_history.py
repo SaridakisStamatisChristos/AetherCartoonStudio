@@ -14,8 +14,8 @@ from .canon import project,tick,entity_index,MAX_SCENES
 def project_episode(genesis,prior,episode,history=()):
     """Extend pure projection without changing old episode receipt format."""
     required={"id","prior_sha256","scenes","summary"}
-    S.obj(episode,"episode",allowed=required|{"flashbacks","exceptions"},required=required)
-    if "flashbacks" not in episode and "exceptions" not in episode:
+    S.obj(episode,"episode",allowed=required|{"flashbacks","exceptions","project_link"},required=required)
+    if not any(k in episode for k in ("flashbacks","exceptions","project_link")):
         return project(genesis,prior,episode)
     core={k:episode[k] for k in required}
     ident(core["id"],"episode id")
@@ -81,6 +81,9 @@ def project_episode(genesis,prior,episode,history=()):
         result["flashbacks"]=sorted(refs,key=lambda r:(r["presentation_start"],r["id"]))
     if "exceptions" in episode:
         result["exceptions"]=validate_exceptions(episode["exceptions"],result["warnings"])
+    if "project_link" in episode:
+        from .canon_project import check_link
+        result["project_link"]=check_link(episode["project_link"],episode)
     canonical(result)
     return result
 

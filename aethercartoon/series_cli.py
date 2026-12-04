@@ -4,14 +4,14 @@ import json
 import sqlite3
 from .config import AetherError
 from .project_schema import decode,MAX_BYTES,canonical,sha
-from .project_store import read_limited
+from .project_store import read_limited,write_new,ProjectStore
 from .series_store import Series
 from .canon_history import verify_bundle
 
 
 def register(parser):
     sub=parser.add_subparsers(dest="series_command",required=True)
-    for name in ("init","inspect","preview","append","fork","export","context","verify-export"):
+    for name in ("init","inspect","preview","append","fork","export","context","verify-export","link-plan","bible"):
         p=sub.add_parser(name)
         p.add_argument("root",type=Path)
         if name=="init":
@@ -23,7 +23,20 @@ def register(parser):
                 p.add_argument("--"+k,nargs="*",default=[])
         if name in ("preview","append"):
             p.add_argument("episode",type=Path)
+        if name=="link-plan":
+            p.add_argument("episode",type=Path)
+            p.add_argument("project",type=Path)
+            p.add_argument("revision")
+            p.add_argument("outline")
+            p.add_argument("scene_map",type=Path)
+            p.add_argument("destination",type=Path)
+        if name=="bible":
+            p.add_argument("destination",type=Path)
+            p.add_argument("--project-id",required=True)
+            p.add_argument("--revision",type=int,required=True)
+            p.add_argument("--id",required=True)
         if name=="append":
+            p.add_argument("--project",type=Path)
             p.add_argument("--expected-head",required=True)
             p.add_argument("--expected-proposal",required=True)
             p.add_argument("--reviewer",required=True)
@@ -53,9 +66,21 @@ def execute(a):
                 result=s.preview(a.branch,ep)
             elif a.series_command=="context":
                 result=s.context(a.branch,cast=a.cast,locations=a.locations,facts=a.facts,objects=a.objects)
+            elif a.series_command=="link-plan":
+                from .canon_project import build_link
+                ep=decode(read_limited(a.episode,MAX_BYTES))
+                if "project_link" in ep:
+                    raise AetherError("episode already linked")
+                ep["project_link"]=build_link(ProjectStore(a.project),a.revision,a.outline,decode(read_limited(a.scene_map,MAX_BYTES)))
+                result=s.preview(a.branch,ep)
+                write_new(a.destination,canonical(ep))
+            elif a.series_command=="bible":
+                raw=canonical(s.bible(a.branch,a.project_id,a.revision,a.id))
+                write_new(a.destination,raw)
+                result={"sha256":sha(raw)}
             elif a.series_command=="append":
                 result={"head":s.append(a.branch,decode(read_limited(a.episode,MAX_BYTES)),
-                        None if a.expected_head=="none" else a.expected_head,a.expected_proposal,a.reviewer,a.reason)}
+                        None if a.expected_head=="none" else a.expected_head,a.expected_proposal,a.reviewer,a.reason,project_store=ProjectStore(a.project) if a.project else None)}
             elif a.series_command=="fork":
                 result=s.fork(a.branch,a.new_branch,None if a.expected_head=="none" else a.expected_head,
                               None if a.at=="none" else a.at,a.reason)

@@ -148,13 +148,20 @@ class Series:
             canonical(result,128*1024)
             return result
 
-    def append(self,branch,episode,expected_head,expected_proposal,reviewer,reason):
+    def append(self,branch,episode,expected_head,expected_proposal,reviewer,reason,*,project_store=None):
         """One transaction: reproject, append, then CAS head. No media access."""
         digest(expected_proposal,"reviewed episode proposal")
         if sha(canonical(episode))!=expected_proposal:
             raise AetherError("episode proposal changed after review")
         text(reviewer,"reviewer",256)
         text(reason,"reason",2000)
+        if "project_link" in episode:
+            if project_store is None:
+                raise AetherError("PLAN_LOCAL_SOURCE_REQUIRED")
+            from .canon_project import verify_local_link
+            verify_local_link(project_store,episode)
+        elif project_store is not None:
+            raise AetherError("PLAN_LINK_REQUIRED")
         with self.tx() as db:
             head=self._head(db,branch)
             if head!=expected_head:
@@ -202,6 +209,14 @@ class Series:
                   "affected":[{"revision":k,"id":v["episode"]["id"],"status":"REVIEW_REQUIRED"} for k,v in chain[index:]]}
             db.execute("INSERT INTO branches VALUES (?,?,?)",(new_branch,at,canonical(info)))
             return info
+
+    def bible(self,branch,project_id,revision,artifact_id):
+        from .canon_project import bible_artifact
+        with self.tx(False) as db:
+            head=self._head(db,branch)
+            chain,current=self._chain(db,head)
+            return bible_artifact(self.genesis,current,project_id=project_id,revision=revision,
+                                  artifact_id=artifact_id,canon_revision=len(chain)+1,series_head=head)
 
     def export(self,branch,destination):
         with self.tx(False) as db:
