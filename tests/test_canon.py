@@ -92,7 +92,8 @@ def test_flashback_and_simultaneous_scenes():
 @pytest.mark.parametrize("mutate,code",[
     (lambda e:e["scenes"][0].update(introductions=[]),"MISSING_INTRODUCTION"),
     (lambda e:e["scenes"][0]["appearances"][0].update(voice="other"),"IDENTITY_DRIFT"),
-    (lambda e:e["scenes"][0]["events"][0]["preconditions"][0].update(value="sam"),"PRECONDITION_FAILED"),
+    (lambda e:e["scenes"][0]["events"][0]["preconditions"][0].update(value="mia"),"PRECONDITION_FAILED"),
+    (lambda e:e["scenes"][0]["events"][0]["preconditions"][0].update(value="sam"),"POSSESSION_ABSENT"),
     (lambda e:e["scenes"][0]["events"][1].update(id="pick-up"),"duplicate ID"),
     (lambda e:e["scenes"][0].update(cast=["unknown"]),"INTRODUCTION"),
     (lambda e:e.update(prior_sha256="0"*64),"STALE_EPISODE"),
