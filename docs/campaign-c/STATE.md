@@ -145,3 +145,19 @@ all rig actions as world-compatible. Fixture greeting intentionally uses support
 express(happy,1), and real-pin negative control preserves givePaw rejection.
 C5 remains IN_PROGRESS; new candidate CI and one-film media gate pending. C6 not
 started. No dependency writes, pin changes, provider traffic, merge or release.
+
+## C5 media gate and inherited assembly repair
+
+3743abf actual two-scene film failed A verification and remained unpublished.
+A real fractional-frame fade defect caused 16.667 ms subtitle/audio drift; independent
+FFmpeg unit reproducer confirmed it. Frame/sample-aligned assembly repair passes
+67 targeted controls, and reassembly of the same rendered pixels passes dialogue,
+audio_mix and subtitles. Mouth contrast still fails at the 720p preview resolution;
+next actual qualification retains identities/content and uses 1080p standard output.
+Original/repair failed generations retained in ignored build/campaign-c/c5-media-3743abf.
+Pipeline change invalidates scoped CI: full default CI required at new candidate.
+No dependency writes, pin changes, provider calls, threshold edits or published film.
+C5 not closed; C6-C14 not started. Portable pinned-LF catalog correction also tested;
+actual executed-byte fingerprints retained by A. Pending: commit/push repair and
+full CI; one new higher-resolution preview. Rollback: preserve failed outputs and
+old film cache stage; revert Studio feature-branch repair if qualification fails.

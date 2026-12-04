@@ -45,7 +45,7 @@ from .screenplay import FilmPlan, ScenePlan
 from .tts import SpeechEngine
 from .util import ffprobe, portable, read_json, run, sha256_file, stable_hash, write_json
 
-STAGE_VERSION = {"compile": 4, "render": 4, "normalize": 5, "film": 3}   # normalize 4: NEW-A4-03, 5: NEW-A7-01; compile 4: explicit --cues (A5); render 4: software capture default (A7)
+STAGE_VERSION = {"compile": 4, "render": 4, "normalize": 5, "film": 4}   # film 4: one frame-aligned transition schedule for video/audio/SRT
 STAMP = ".aether-compile.json"
 TIMEOUTS = {"compile": 900, "render": 3 * 3600, "ffmpeg": 3600}     # seconds, scaled by AETHER_TIMEOUT_SCALE
 
@@ -439,7 +439,12 @@ class Producer:
     # ------------------------------------------------------------------------------------------ #
     def _assemble(self, plan: FilmPlan, results: list[SceneResult], cand: Path, logs: Path) -> dict:
         film = cand / "film.mp4"
-        blend = plan.transition_duration if plan.transition else 0.0
+        # Match the independent A expectation: nearest frame, Python's exact
+        # ties-to-even rounding. Keep authored seconds in the screenplay; record
+        # the effective transition at the execution boundary. Audio uses the
+        # nearest corresponding 48 kHz sample count below.
+        blend_frames = round(Fraction(str(plan.transition_duration))*plan.fps) if plan.transition else 0
+        blend = blend_frames / plan.fps
         if blend and len(results) > 1 and blend * 2 >= min(r.duration for r in results):
             raise AetherError(f"transition {blend}s is too long for the shortest scene")
         key = stable_hash({"v": STAGE_VERSION["film"], "parts": [r.part_key for r in results], "t": plan.transition, "d": blend,
@@ -458,13 +463,14 @@ class Producer:
         if sha256_file(film) != rec["sha256"]:
             raise AetherError("film object changed while copying into the candidate")
 
-        entries, offsets, start = [], [], 0.0
+        entries, offsets, offset_frames = [], [], 0
         for r in results:
+            start = offset_frames / plan.fps
             offsets.append(round(start, 3))
             for n, ln in enumerate(r.timings.get("lines", [])):
                 who = r.speech[n]["who"] if n < len(r.speech) else None
                 entries.append((start + float(ln["start"]), start + float(ln["end"]), str(ln["text"]), r.id, who))
-            start += r.duration - blend
+            offset_frames += scene_frames(r.timings["duration"],plan.fps) - blend_frames
         srt_name = None
         if plan.subtitles:
             srt_name = "film.srt"                       # ordered by start: simultaneous lines stay in time order (NEW-A4-01)
@@ -479,11 +485,12 @@ class Producer:
                 log=logs / "ffmpeg.log", what="poster", timeout=TIMEOUTS["ffmpeg"])
         # Expectations from the AUTHORED timeline (compiler data-duration), never from rendered part lengths (AC-16).
         frames = [scene_frames(r.timings.get("duration"), plan.fps) for r in results]
-        blend_frames = round(Fraction(str(blend)) * plan.fps)
         expected_frames = sum(frames) - blend_frames * max(0, len(results) - 1)
         return {"path": "film.mp4", "srt": srt_name, "poster": poster and "film.jpg", "duration": info["duration"], "probe": info,
                 "sha256": sha256_file(film), "film_key": key, "reused": reused, "scene_offsets": offsets,
                 "lines": [{"start": round(b, 3), "end": round(e, 3), "text": t, "scene": s, "who": w} for b, e, t, s, w in entries],
+                "effective_transition_frames": blend_frames,
+                "effective_transition_seconds": blend,
                 "expected_frames": expected_frames, "expected_duration": round(expected_frames / plan.fps, 4)}
 
     def _assemble_into_store(self, plan: FilmPlan, results, key: str, blend: float, logs: Path) -> None:
@@ -493,12 +500,15 @@ class Producer:
         if len(results) == 1:
             cmd = ["ffmpeg", "-y", "-v", "error", "-i", results[0].part, "-c", "copy", "-movflags", "+faststart", "-f", "mp4", tmp]
         else:
-            if plan.transition:
-                chain, v, a, offset = [], "[0:v]", "[0:a]", 0.0
+            if plan.transition and blend > 0:
+                chain, v, a, offset_frames = [], "[0:v]", "[0:a]", 0
+                blend_frames=round(Fraction(str(blend))*plan.fps)
+                blend_samples=round(Fraction(blend_frames*48000,plan.fps))
                 for i in range(1, len(results)):
-                    offset += results[i - 1].duration - blend
-                    chain.append(f"{v}[{i}:v]xfade=transition={plan.transition}:duration={blend:g}:offset={offset:.3f}[v{i}]")
-                    chain.append(f"{a}[{i}:a]acrossfade=d={blend:g}[a{i}]")
+                    offset_frames += scene_frames(results[i-1].timings["duration"],plan.fps)-blend_frames
+                    offset=offset_frames/plan.fps
+                    chain.append(f"{v}[{i}:v]xfade=transition={plan.transition}:duration={blend:.9f}:offset={offset:.9f}[v{i}]")
+                    chain.append(f"{a}[{i}:a]acrossfade=ns={blend_samples}[a{i}]")
                     v, a = f"[v{i}]", f"[a{i}]"
                 cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(chain), "-map", v, "-map", a]
             else:

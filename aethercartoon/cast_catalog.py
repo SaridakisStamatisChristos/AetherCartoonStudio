@@ -48,8 +48,22 @@ def load_catalog(settings=None,*,variants=()):
     # The rig registry is broader than Studio's admitted world bridge. Recover
     # its actual declarative guard without importing/executing Python code.
     bridge=(root/"tools/scenelib/world.py").read_bytes()
+    pinned=_run(["git","show","HEAD:tools/scenelib/world.py"],root)
+    value["production"]=world_admission(bridge,pinned)
+    return Catalog(value,head)
+
+
+def world_admission(bridge: bytes,pinned: bytes) -> dict:
+    """Portable source contract; A separately fingerprints executed bytes.
+
+    Git for Windows can materialize CRLF for a pinned LF Python blob. Only that
+    text checkout normalization is equivalent; all other source edits fail.
+    """
     if len(bridge)>MAX_CATALOG:
         raise AetherError("WORLD_ADAPTER_LIMIT")
+    normalized=bridge.replace(b"\r\n",b"\n")
+    if normalized!=pinned:
+        raise AetherError("WORLD_ADAPTER_SOURCE_MISMATCH")
     try:
         tree=ast.parse(bridge.decode("utf-8"))
         admissions=[n.comparators[0] for n in ast.walk(tree) if isinstance(n,ast.Compare) and
@@ -61,8 +75,7 @@ def load_catalog(settings=None,*,variants=()):
         actions=[n.value for n in admissions[0].elts]
     except (SyntaxError,UnicodeError):
         raise AetherError("WORLD_ADAPTER_ADMISSION_UNKNOWN") from None
-    value["production"]={"native_world_actions":actions,"world_adapter_sha256":sha(bridge)}
-    return Catalog(value,head)
+    return {"native_world_actions":actions,"world_adapter_sha256":sha(pinned)}
 
 
 def validate_variants(requests):
@@ -215,6 +228,7 @@ def lock_cast(catalog,choices,installed_voices,voice_engine):
     result=[]
     actors=set()
     used_voices=set()
+    native_identities={}
     warnings=[]
     for c in S.arr(choices,"cast",min_len=1,max_len=24):
         fields(c,"id definition_sha256 voice language speed","cast choice")
@@ -226,6 +240,10 @@ def lock_cast(catalog,choices,installed_voices,voice_engine):
         r=catalog.characters.get(k)
         if r is None:
             raise AetherError("MISSING_CAPABILITY")
+        native_id=r["pin"]["characterId"]
+        if native_id in native_identities and native_identities[native_id]!=k:
+            raise AetherError("ACE_IDENTITY_CONFLICT")
+        native_identities[native_id]=k
         voice=c["voice"]
         if voice is not None:
             ident(voice,"voice")

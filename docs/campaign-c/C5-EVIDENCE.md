@@ -65,3 +65,51 @@ A real-pin negative control now requires givePaw to be missing in native-world m
 The authored qualification fixture explicitly uses native express(happy,1) as the
 fox's greeting response; full givePaw remains a flat-scene capability, not a world
 claim. Existing failed attempt is not relabeled PASS. New exact-head CI/media needed.
+
+## Real film exposed inherited fractional-transition assembly defect
+
+At exact 3743abfb694632a5f506090f67ad7988b14bb14f, two actual scenes rendered
+(1280x720/24 fps, 164-second cold run). The first complete film failed dialogue,
+audio_mix, subtitles and mouth; it was retained under failed/, never published.
+Subtitle error was exactly 16.667 ms. Existing A oracle rounds 0.4*24=9.6 to ten
+blend frames; assembly had used unrounded 0.4 seconds for audio and subtitles.
+Independent real-FFmpeg 64x64 synthetic codec-parts reproducer failed the 0.4 case
+and passed the integral 0.5 case before repair. The repair uses one integer-frame
+schedule for video, subtitle offsets and fade duration, corresponding nearest
+48 kHz sample count for audio; sub-half-frame fades execute as cuts. Authored
+seconds remain unchanged in the screenplay; effective transition fields document
+the boundary. Film cache stage increments from 3 to 4, preserving earlier entries.
+No verifier or acceptance threshold changed. Real tiny codec parts are unit-test
+signals, not cartoon acceptance films.
+
+Targeted transition and A acceptance controls: 67 passed. Reassembling the same
+actual rendered scene bytes with the repair (zero new scene renders, 18 seconds)
+passed dialogue/audio_mix/subtitles and all other gates except mouth. This is
+observed causal evidence for the timing repair, not full film acceptance. Original
+and reassembled failed generations preserved. Full existing CI is required because
+pipeline.py changed; the additive scope classifier must now return full-ci.
+
+Remaining mouth finding: the 1280x720 preview has a roughly 60-pixel face and 22x9
+mouth patch; Amira contrast 4.75/3.60 versus unchanged minimum 5.0. No relaxation.
+The next qualification uses the same identities/voices/lines/sets/costume at
+1920x1080 standard output to test adequate measurable pixel coverage. Until that
+actual candidate passes, C5 remains IN_PROGRESS. No artistic acceptance inferred.
+
+Portable catalog correction: Windows CRLF world.py hash 9c587f8a5234421c2e02febf1ddf25f87c687b78549fb0dd7dbc862d620d5dda
+versus pinned LF blob 13b46f941bc98624e19e577986948544567d56ee59eded2827a10fb867f0dceb.
+Observed bytes are LF-equivalent. Catalog identity uses the exact pinned LF source,
+requiring actual checkout bytes to differ only by CRLF normalization; other edits
+fail even if Git flags obscure them. A continues to record executed-byte hashes.
+LF/CRLF metamorphic test and source-edit/unknown-admission controls pass locally.
+
+Post-repair causal mouth check: both River lines now PASS (r=0.98); both Amira
+lines still fail contrast (4.75 and 3.56), while correlation passes (0.848/0.829).
+This separates the repaired timing cause from the remaining sampling/contrast
+finding. No second renderer invocation was used for this diagnosis.
+
+A further cast negative control reproduced conflicting native ACE revisions under
+different story IDs being accepted; lock_cast now rejects ACE_IDENTITY_CONFLICT,
+matching the actual pinned native compiler's identity join. Targeted final cast
+and fractional-transition tests: 17 passed/zero failed, 9.23 seconds. Broad local
+suite pending. Prior 3743abf ordinary CI 47290501114 plus C0/voice/native workflows
+all success; superseded by runtime repair, not transferred as new-candidate PASS.

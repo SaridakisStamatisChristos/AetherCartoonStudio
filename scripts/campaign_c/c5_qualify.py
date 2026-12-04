@@ -116,7 +116,7 @@ def media_checks(settings,catalog,variants,costume,work):
     library={who:{"foundry":r["pin"],"height":150 if who=="fern" else 260,
                   **({"voice":voice,"speed":1,"lang":"en-us"} if voice else {})} for who,r,voice in selections}
     document={"id":"c5-native-preview","canvas":{"width":1280,"height":720},
-              "output":{"width":1280,"height":720,"fps":24,"quality":"draft","lipsync":"rhubarb"},
+              "output":{"width":1920,"height":1080,"fps":24,"quality":"standard","lipsync":"rhubarb"},
               "transition":{"kind":"fade","duration":0.4},"scenes":scenes}
     write_new(work/"screenplay.json",canonical(document))
     write_new(work/"cast-lock.json",canonical(lock))

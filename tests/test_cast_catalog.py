@@ -177,3 +177,27 @@ def test_scene_mode_intersects_declared_and_compiler_admitted_actions():
     scene["actors"][0]["actions"]=["walk"]
     with pytest.raises(AetherError,match="WORLD_ACTION_UNSUPPORTED"):
         bind_scene(c,lock,scene,["af_heart"],{})
+
+
+def test_pinned_world_admission_is_portable_but_never_accepts_source_edits():
+    from aethercartoon.cast_catalog import world_admission
+    source=b"if action not in ('idle','express'):\n    raise ValueError('unsupported')\n"
+    expected=world_admission(source,source)
+    assert world_admission(source.replace(b'\n',b'\r\n'),source)==expected
+    with pytest.raises(AetherError,match="SOURCE_MISMATCH"):
+        world_admission(source.replace(b"'idle'",b"'walk'"),source)
+    with pytest.raises(AetherError,match="ADMISSION_UNKNOWN"):
+        world_admission(b'pass\n',b'pass\n')
+
+
+def test_distinct_story_actors_cannot_request_conflicting_ace_identity_revisions():
+    value=fixture().raw
+    alternative=actor("ace_alpha")
+    alternative["pin"]["definition"]["seed"]=4
+    alternative["pin"]["digest"]=definition_digest(alternative["pin"]["definition"],"alternative fixture")
+    value["characters"].append(alternative)
+    c=Catalog(value,"b"*40)
+    second=choice(c,"sam")
+    second["definition_sha256"]=alternative["pin"]["digest"]
+    with pytest.raises(AetherError,match="ACE_IDENTITY_CONFLICT"):
+        lock_cast(c,[choice(c),second],["af_heart"],{})
