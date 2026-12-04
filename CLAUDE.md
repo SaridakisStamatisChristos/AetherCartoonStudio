@@ -44,3 +44,35 @@ Run installer only when needed; never replace the user's working environment gra
 ## Final milestone report
 
 State what was implemented, exact branch and commit, PR/CI status, independently observed outcomes vs prior local reports, known limits, regressions and reproduction commands, changed files, next gate and whether merge/release approval is required. Campaign A is not complete until its release qualification gates pass. Do not claim production-proven or SOTA from a single machine or from unit tests.
+
+
+## Campaign C activation — owner decision 2026-12-03
+
+The owner explicitly accepted the integrated Campaign B baseline and instructed continuation. A10 acceptance remains bounded by its owner-approved scope. Current campaign: ACS-C-1.0, branch `campaign-c/c0-integration-baseline`. Earlier A/B-specific resumption instructions and prohibitions on C activation are historical; their invariants, evidence, and limitations remain in force. Read `docs/campaign-c/STATE.md` before action. The attached Campaign C specification v1.0 (archive SHA-256 `2fd057d2f55ac8bbc24672105d7c2322f6a4b403ded02843cd0c32573928ad30`) governs the full milestone order; C0 compatibility evidence must pass before C1. Owner acceptance is not evidence that previously unexecuted tests passed.
+
+- C writes only to the new Studio campaign branch. ACE/character-skill-build, HyperFrames and original upstreams are read-only; no changes to existing pins or other branches. No merges, auto-merge, releases, tags, or Campaign D without new explicit authority; Campaign D is outside this campaign.
+- Preserve INV-01 through INV-10, the original CLI and schemas, offline CPU production, and all actual A media verification requirements. Produce/replay/validate never call creative providers. No mandatory external model, GPU, payment, account or cloud renderer.
+- Optional Gemini, OpenAI, Anthropic, configured local, manual and replay planning behind provider-neutral interfaces. Model proposals are untrusted data, not authority or executable content; no arbitrary commands, paths, URLs, code, SVG execution or installs. Versioned schemas and actual pinned registries constrain assets, voices, timings and actions. Fail closed on unknown/unsafe input; no silent substitution.
+- Immutable-by-hash, revisioned artifacts, causal stage dependencies, exact approval digests, durable event/usage ledger, rollback and targeted invalidation. Do not silently mutate released episodes. Enforce persisted request/token/time/cost budgets, explicit external and potentially billable opt-in, bounded retries, no ambiguous-call blind resend, no quota evasion, no credentials or private inputs in Git/logs/browser storage.
+- Local editor loopback by default; origin/CSRF checks for writes, bounded request bodies, confined paths, escaped content, no default external asset fetch. Preserve license/provenance and original artwork; personal-use-only distribution posture remains. No commercial readiness claim.
+- Separate technical verification from editorial judgment. Preserve failed artifacts, exact revision and tool versions, fixture and media digests, counts/skips, independent negative controls and unresolved limitations. Mock transport only for narrow tests; no mocked acceptance films, no external calls in routine CI. Real CPU smoke and supported-platform tests must execute; long-film/editorial and opted-in live-provider gates remain separately qualified. Roles are working disciplines, not independent processes.
+- Milestones C0 through C14 in order as gates permit; no speculative implementation beyond failed or unverified prerequisites. Update `docs/campaign-c/STATE.md`, evidence and decisions; maintain exact HEAD and pending-operation recovery, bounded context and retry discipline. Prepare draft PRs only; green CI is not authorization to merge.
+
+
+## Owner C0 verification scope amendment — 2026-12-03
+
+The owner explicitly requests one or two new videos maximum because many prior films exist and the production runtime has not changed. For the C0-only documentation and qualification diff against accepted main `95a5dffe157edd4888dd2105f3fd1df8b06e5452`, use one frozen `acceptance` film (two scenes, overlapping dialogue, silence and fade) rendered once per old/current ACE pin on Linux: two new films total. Reuse main run `47179897912` (seven successful jobs) and prior qualified media, with both-platform unit tests and exact changed-path/lock-blob guard. All other fresh paired fixtures and Windows paired renders are deferred by owner scope, not passed. The full existing CI matrix remains default for any runtime, dependency, unknown-path, different-base or non-PR change and final qualification. No production verifier or acceptance thresholds changed. Existing C0 exact paired evidence and capability review still required within the amended scope. C1–C14 remain gated on C0. This supersedes the earlier 24-render C0 plan only; C12/C13 final requirements remain unchanged.
+
+## Owner C5 contrast acceptance — 2026-12-04
+
+The current owner explicitly accepted the reported 4.99 instead of 5.0 result for
+the preserved C5 height-350 film, SHA-256
+`9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00`.
+This is a grayscale contrast measurement, not a timing error. C5 may close as
+USER_ACCEPTED_DEVIATION and C6 may proceed after its other requirements are checked.
+The exact approval scope and five artifact digests are recorded in
+`docs/campaign-c/evidence/C5-owner-acceptance-20261204.json`. This supersedes earlier
+C5-blocked continuation instructions for this one observation. Preserve the technical
+FAIL, original failed media and verifier threshold 5.0. No automatic exception for
+other films, no verified-film publication, no independent editorial approval and no
+merge/release/tag/Campaign D authority is implied.

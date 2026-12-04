@@ -1,0 +1,62 @@
+name: Campaign C3 voice-only calibration
+on:
+  pull_request:
+    paths:
+      - 'aethercartoon/narrative_voice.py'
+      - '.github/workflows/campaign-c3-voice.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: c3-voice-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  calibration:
+    if: github.head_ref == 'campaign-c/c0-integration-baseline' || github.ref_name == 'campaign-c/c0-integration-baseline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ONNX_PROVIDER: CPUExecutionProvider
+      PYTHONUTF8: '1'
+      HF_HUB_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11.9'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: models/kokoro
+          key: kokoro-${{ hashFiles('aether.lock.json') }}
+      - name: Provision only pinned Python and Kokoro files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes -r requirements.txt
+          python -m pip check
+          mkdir -p models/kokoro
+          for key in model voices; do
+            file=$(python -c 'import json,sys; print(json.load(open("aether.lock.json"))["kokoro"][sys.argv[1]]["file"])' "$key")
+            url=$(python -c 'import json,sys; print(json.load(open("aether.lock.json"))["kokoro"][sys.argv[1]]["url"])' "$key")
+            sha=$(python -c 'import json,sys; print(json.load(open("aether.lock.json"))["kokoro"][sys.argv[1]]["sha256"])' "$key")
+            dst="models/kokoro/$file"
+            if [ ! -f "$dst" ] || [ "$(sha256sum "$dst" | cut -d' ' -f1)" != "$sha" ]; then
+              curl --fail --location --silent --show-error --retry 2 --max-time 300 --output "$dst.part" "$url"
+              echo "$sha  $dst.part" | sha256sum --check
+              mv "$dst.part" "$dst"
+            fi
+            echo "$sha  $dst" | sha256sum --check
+          done
+      - name: Measure real local A voices (no render)
+        shell: bash
+        run: |
+          mkdir -p reports-ci
+          bash scripts/ci/netns-run.sh "$(command -v python)" -m aethercartoon.narrative_voice reports-ci/c3-voice.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: c3-voice-calibration
+          path: reports-ci/c3-voice.json
+          if-no-files-found: error

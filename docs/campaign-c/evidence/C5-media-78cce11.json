@@ -1,0 +1,478 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C5",
+  "gate": "FAIL",
+  "reason": "Amira scene-2 rendered-mouth contrast below unchanged 5.0 grey-level minimum",
+  "platform": "Windows",
+  "python": "3.11.9",
+  "ace_commit": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "creative_provider_calls": 0,
+  "fresh_preview_films": 3,
+  "reassembled_existing_render_sets": 1,
+  "films_published": 0,
+  "independent_editorial_review": "UNVERIFIED",
+  "network_boundary": "Windows offline configuration/monitoring; not enforced isolation",
+  "limits": [
+    "No threshold changed",
+    "No dependency pin or source changed",
+    "No C6-C14 implementation",
+    "Final 1080p height-350 fixture is an explicit staging variant, not the default qualification fixture"
+  ],
+  "attempts": [
+    {
+      "fixture": "720p-original",
+      "studio_revision": "3743abfb694632a5f506090f67ad7988b14bb14f",
+      "fresh_scene_render_set": true,
+      "speaking_actor_height": 260,
+      "film_sha256": "a7e271d5e7ff3ae3746dcf7b0e409207ac2d5216e8d29cf2e9999cb35d315742",
+      "verify_sha256": "cfd81810effd63f9cfbe925b215a8dacabf2a2a514bf0551880328bb2a87af64",
+      "manifest_sha256": "2245126254e0f99eca45f68fcd82cd8436c93f04745f3d9fb7e9a66254cbab61",
+      "screenplay_sha256": "49862e1ea312c5acddc4dd70f15aea9547bf6810137366eed38e4e4d4c1bfd2d",
+      "library_sha256": "9419f0cc40f4c81ece7ce7decee8fe1b2fc2d8d097a0e2263ed187bed52785a1",
+      "status": "FAIL",
+      "checks": {
+        "decode": "PASS",
+        "format": "PASS",
+        "frames": "PASS",
+        "duration": "PASS",
+        "timeline": "PASS",
+        "dialogue": "FAIL",
+        "audio_mix": "FAIL",
+        "subtitles": "FAIL",
+        "sidecars": "PASS",
+        "cues": "PASS",
+        "mouth": "FAIL",
+        "motion": "PASS",
+        "continuity": "PASS",
+        "captions": "PASS",
+        "sfx": "NOT_APPLICABLE"
+      },
+      "mouth_lines": [
+        {
+          "scene": "scene-1",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.848,
+          "contrast": 4.75,
+          "roi_px": [
+            22,
+            9
+          ],
+          "problems": [
+            "rendered open/closed mouth contrast 4.75 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-1",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.98,
+          "contrast": 18.62,
+          "roi_px": [
+            24,
+            11
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-2",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.717,
+          "contrast": 3.6,
+          "roi_px": [
+            21,
+            9
+          ],
+          "problems": [
+            "rendered mouth does not follow the rig (r=0.72 < 0.8)",
+            "rendered open/closed mouth contrast 3.60 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-2",
+          "who": "river",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.76,
+          "contrast": 12.79,
+          "roi_px": [
+            23,
+            10
+          ],
+          "problems": [
+            "rendered mouth does not follow the rig (r=0.76 < 0.8)"
+          ]
+        }
+      ],
+      "publication": "failed; no CURRENT pointer",
+      "seconds": 29.083333,
+      "frames": 698,
+      "width": 1280,
+      "height": 720,
+      "wall_seconds": 156.8,
+      "scene_count": 2,
+      "speech_line_count": 4
+    },
+    {
+      "fixture": "720p-reassembled",
+      "studio_revision": "working assembly repair based on 3743abf",
+      "fresh_scene_render_set": false,
+      "speaking_actor_height": 260,
+      "film_sha256": "1b20c7f800aa2265770968d8d46bc1e56e46a79a66ce57b5f48e9afabdf0ff71",
+      "verify_sha256": "e26e369bfb6fd37e0485307f98344000b3520b84be9830feac3586bbff9068fe",
+      "manifest_sha256": "8459f6404d760eed478ea8bf0027fce00311712ff9469ca63e3e5f1885797b0c",
+      "screenplay_sha256": "49862e1ea312c5acddc4dd70f15aea9547bf6810137366eed38e4e4d4c1bfd2d",
+      "library_sha256": "9419f0cc40f4c81ece7ce7decee8fe1b2fc2d8d097a0e2263ed187bed52785a1",
+      "status": "FAIL",
+      "checks": {
+        "decode": "PASS",
+        "format": "PASS",
+        "frames": "PASS",
+        "duration": "PASS",
+        "timeline": "PASS",
+        "dialogue": "PASS",
+        "audio_mix": "PASS",
+        "subtitles": "PASS",
+        "sidecars": "PASS",
+        "cues": "PASS",
+        "mouth": "FAIL",
+        "motion": "PASS",
+        "continuity": "PASS",
+        "captions": "PASS",
+        "sfx": "NOT_APPLICABLE"
+      },
+      "mouth_lines": [
+        {
+          "scene": "scene-1",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.848,
+          "contrast": 4.75,
+          "roi_px": [
+            22,
+            9
+          ],
+          "problems": [
+            "rendered open/closed mouth contrast 4.75 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-1",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.98,
+          "contrast": 18.62,
+          "roi_px": [
+            24,
+            11
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-2",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.829,
+          "contrast": 3.56,
+          "roi_px": [
+            21,
+            9
+          ],
+          "problems": [
+            "rendered open/closed mouth contrast 3.56 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-2",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.98,
+          "contrast": 19.56,
+          "roi_px": [
+            23,
+            10
+          ],
+          "problems": []
+        }
+      ],
+      "publication": "failed; no CURRENT pointer",
+      "seconds": 29.041667,
+      "frames": 697,
+      "width": 1280,
+      "height": 720,
+      "wall_seconds": 9.2,
+      "scene_count": 2,
+      "speech_line_count": 4
+    },
+    {
+      "fixture": "1080p-standard",
+      "studio_revision": "78cce1172a7262e31ef791432b76b8ea9679a995",
+      "fresh_scene_render_set": true,
+      "speaking_actor_height": 260,
+      "film_sha256": "7584a8bed80a93bd1385232b12356750af526ce373e7c0b4dab2c4662fa1c5ca",
+      "verify_sha256": "b17dadbe9d4bdbdeb2afd399c4ba1b1990b7987c4eb23fe01f8f2bb23a6d5403",
+      "manifest_sha256": "d6d092edb280bf29cb126e28aa9032f3463a179e0deec60583554c4a7ec28cc1",
+      "screenplay_sha256": "98dd76e94ff4ebc5dff8aa5d56652e5719a37547cdda6ff0f8ba83163a89c6ed",
+      "library_sha256": "9419f0cc40f4c81ece7ce7decee8fe1b2fc2d8d097a0e2263ed187bed52785a1",
+      "status": "FAIL",
+      "checks": {
+        "decode": "PASS",
+        "format": "PASS",
+        "frames": "PASS",
+        "duration": "PASS",
+        "timeline": "PASS",
+        "dialogue": "PASS",
+        "audio_mix": "PASS",
+        "subtitles": "PASS",
+        "sidecars": "PASS",
+        "cues": "PASS",
+        "mouth": "FAIL",
+        "motion": "PASS",
+        "continuity": "PASS",
+        "captions": "PASS",
+        "sfx": "NOT_APPLICABLE"
+      },
+      "mouth_lines": [
+        {
+          "scene": "scene-1",
+          "who": "amira",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.928,
+          "contrast": 6.27,
+          "roi_px": [
+            33,
+            14
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-1",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.981,
+          "contrast": 20.32,
+          "roi_px": [
+            36,
+            17
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-2",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.879,
+          "contrast": 4.69,
+          "roi_px": [
+            32,
+            13
+          ],
+          "problems": [
+            "rendered open/closed mouth contrast 4.69 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-2",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.985,
+          "contrast": 21.41,
+          "roi_px": [
+            35,
+            16
+          ],
+          "problems": []
+        }
+      ],
+      "publication": "failed; no CURRENT pointer",
+      "seconds": 29.041667,
+      "frames": 697,
+      "width": 1920,
+      "height": 1080,
+      "wall_seconds": 137.7,
+      "scene_count": 2,
+      "speech_line_count": 4
+    },
+    {
+      "fixture": "1080p-native-height-350",
+      "studio_revision": "78cce1172a7262e31ef791432b76b8ea9679a995",
+      "fresh_scene_render_set": true,
+      "speaking_actor_height": 350,
+      "film_sha256": "9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00",
+      "verify_sha256": "3ef44f5c96dd9b6f015a3a630a8fd4292ef061b61f3b03b4ae47038b00ca1281",
+      "manifest_sha256": "87a0000c09b994cc39697e4ca76f9f53284151742bf596b3d800f0418c57cd13",
+      "screenplay_sha256": "98dd76e94ff4ebc5dff8aa5d56652e5719a37547cdda6ff0f8ba83163a89c6ed",
+      "library_sha256": "c2e8f8702f698d79e385f2c2b5e979ce6377be810d92cb751001c115e98ac88e",
+      "status": "FAIL",
+      "checks": {
+        "decode": "PASS",
+        "format": "PASS",
+        "frames": "PASS",
+        "duration": "PASS",
+        "timeline": "PASS",
+        "dialogue": "PASS",
+        "audio_mix": "PASS",
+        "subtitles": "PASS",
+        "sidecars": "PASS",
+        "cues": "PASS",
+        "mouth": "FAIL",
+        "motion": "PASS",
+        "continuity": "PASS",
+        "captions": "PASS",
+        "sfx": "NOT_APPLICABLE"
+      },
+      "mouth_lines": [
+        {
+          "scene": "scene-1",
+          "who": "amira",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.933,
+          "contrast": 7.14,
+          "roi_px": [
+            44,
+            19
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-1",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.986,
+          "contrast": 19.8,
+          "roi_px": [
+            48,
+            23
+          ],
+          "problems": []
+        },
+        {
+          "scene": "scene-2",
+          "who": "amira",
+          "status": "FAIL",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.904,
+          "contrast": 4.99,
+          "roi_px": [
+            43,
+            18
+          ],
+          "problems": [
+            "rendered open/closed mouth contrast 4.99 < 5.0 grey levels"
+          ]
+        },
+        {
+          "scene": "scene-2",
+          "who": "river",
+          "status": "PASS",
+          "basis": "mouth-local affine",
+          "samples": 36,
+          "r": 0.988,
+          "contrast": 19.18,
+          "roi_px": [
+            47,
+            21
+          ],
+          "problems": []
+        }
+      ],
+      "publication": "failed; no CURRENT pointer",
+      "seconds": 29.041667,
+      "frames": 697,
+      "width": 1920,
+      "height": 1080,
+      "wall_seconds": 110.3,
+      "scene_count": 2,
+      "speech_line_count": 4
+    }
+  ],
+  "executed_tools": {
+    "node": "v22.17.0",
+    "ffmpeg": "ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "voice_engine": {
+      "espeakng-loader": "0.2.4",
+      "kokoro-onnx": "0.6.1",
+      "model_sha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+      "onnxruntime": "1.32.0",
+      "phonemizer": "3.6.0",
+      "provider": "CPUExecutionProvider",
+      "voices_sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+    },
+    "hyperframes_cli": "0.9.52",
+    "rhubarb": "1.14.0"
+  },
+  "lock_sha256": "2b325b4c5ece7e2cd00337afe5ebc53ca77fbedb7e79e37d87373cacad884203",
+  "ci": {
+    "studio_revision": "78cce1172a7262e31ef791432b76b8ea9679a995",
+    "run_id": 47291754490,
+    "status": "success",
+    "successful_jobs": 7,
+    "windows_units": {
+      "passed": 691,
+      "skipped": 11,
+      "failed": 0
+    },
+    "linux_units": {
+      "passed": 684,
+      "skipped": 18,
+      "failed": 0
+    },
+    "windows_e2e": {
+      "passed": 8,
+      "skipped": 0,
+      "seconds": 1421.85
+    },
+    "linux_e2e": {
+      "passed": 8,
+      "skipped": 0,
+      "seconds": 1555.29
+    },
+    "windows_offline": {
+      "passed": 1,
+      "skipped": 0,
+      "deselected": 1,
+      "boundary": "monitoring only"
+    },
+    "linux_offline": {
+      "passed": 1,
+      "skipped": 0,
+      "deselected": 1,
+      "boundary": "OS-enforced network isolation"
+    },
+    "paired_run": 47291754485,
+    "paired_artifact_sha256": "73a7c860c63f9741b7f87fa1f70338fded2f2a01ddba2fbb798bd49e5a5b9ccd",
+    "native_catalog_run": 47291754486,
+    "voice_run": 47291754496,
+    "limitation": "green CI does not override the failed C5 preview gate"
+  }
+}

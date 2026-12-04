@@ -558,6 +558,30 @@ def test_motion_thin_limb_swing_is_measured_on_the_limb(tmp_path, monkeypatch):
     assert avvisual.moving_limbs({"pose": {"batR": 0.0, "duiL": 0.0}, "limbs": limbs(0)}, {"pose": {"batR": 5.0, "duiL": 30.0}, "limbs": limbs(5)}) == {}
 
 
+def test_motion_native_tail_has_regional_proof_and_rejects_frozen_pan(tmp_path, monkeypatch):
+    """The same thin-appendage oracle applies to native tail pose channels.
+
+    Body dilution must be reproduced, and frozen/panned pixels must still fail;
+    no peak/mean/correlation threshold is reduced for the positive case.
+    """
+    swing = lambda t: 28 * math.sin(2 * math.pi * .45 * t)
+    pose = lambda t: {"duoi": swing(t), "duoiCong": .3*swing(t)}
+    limbs = lambda t: {"petTail": _thin_limbs(swing(t))["armR"]}
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "body")
+    _, body = _visual_case(tmp_path / "body", mieng_fn=lambda t: 0.,
+                           render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert body["status"] == "FAIL"
+    monkeypatch.setattr(avvisual, "MOTION_REGION", "limb")
+    _, moving = _visual_case(tmp_path / "moving", mieng_fn=lambda t: 0.,
+                             render_fn=lambda t: _thin_frame(swing(t)), pose_fn=pose, limbs_fn=limbs)
+    assert moving["status"] == "PASS", moving
+    _, frozen_pan = _visual_case(tmp_path / "frozen-pan", mieng_fn=lambda t: 0.,
+                                 render_fn=lambda t: _thin_frame(0., pan=12*t), pose_fn=pose, limbs_fn=limbs)
+    assert frozen_pan["status"] == "FAIL", frozen_pan
+    assert not avvisual.moving_limbs({"pose":{"duoi":0.,"mieng":0.},"limbs":limbs(0)},
+                                    {"pose":{"duoi":0.,"mieng":1.},"limbs":limbs(1)})
+
+
 def test_limb_change_uses_the_bodys_subpixel_camera_shift():
     """A9 calibration finding: on a frozen frame panned by a fractional number of analysis pixels, a small limb crop
     with sharp edges measured 4-8 grey levels at the best INTEGER shift (frozen_pan rigs passed). The camera shift is

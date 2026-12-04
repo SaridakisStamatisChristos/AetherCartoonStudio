@@ -17,7 +17,7 @@ aethercartoon = "aethercartoon.cli:main"
 packages = ["aethercartoon"]
 
 [tool.setuptools.package-data]
-aethercartoon = ["probe.js", "probe_registry.js", "foundry_pin.mjs"]
+aethercartoon = ["probe.js", "probe_registry.js", "foundry_pin.mjs", "cast_catalog.mjs", "flat_camera.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

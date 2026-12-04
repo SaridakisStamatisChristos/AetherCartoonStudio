@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C6",
+  "milestone_status": "PARTIAL",
+  "adapter": "native-flat-turn-v1",
+  "legacy_compilation": "PASS",
+  "native_shot_trace": "OBSERVED",
+  "framing_status": "UNVERIFIED",
+  "media_status": "UNVERIFIED",
+  "editorial_status": "UNVERIFIED",
+  "fresh_films": 0,
+  "creative_provider_calls": 0,
+  "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "source_parent": "786739d4431347f100b773d84e74698659c33c89",
+  "proposal_sha256": "2f18bcfc47d9d9d64800c455987d7bb6b9be68905d508f0fabad210e14567acc",
+  "trace_sha256": "d4358c6e73c581d5f3acc5687f1288d178b6503376236f1bfadcdb7d7bdc6ffe",
+  "measured_duration": 12.6,
+  "native_shots": [
+    {
+      "duration": 0.6,
+      "kind": "face",
+      "start": 0.35,
+      "subjects": [
+        "mia"
+      ],
+      "target": {
+        "scale": 2.563102052211836,
+        "x": -320.8956272306102,
+        "y": -854.3965252914363
+      }
+    },
+    {
+      "duration": 0.6,
+      "kind": "wide",
+      "start": 9.38,
+      "subjects": [],
+      "target": {
+        "scale": 1,
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "native_actor_regions": 2,
+  "foundry_negative": {
+    "outcome": "REJECTED",
+    "native_error": "Foundry cast amira: unsupported turn options",
+    "adapter_outcome": "MISSING_CAPABILITY",
+    "diagnostic": "FOUNDRY_TURN_CAMERA_BRIDGE_REQUIRED"
+  },
+  "local_tests": {
+    "command": ".venv/Scripts/python -m pytest -q",
+    "passed": 750,
+    "skipped": 11,
+    "failed": 0,
+    "seconds": 128.92
+  },
+  "source_sha256": {
+    "aethercartoon/flat_shot_plan.py": "234e49348c1911f34fa2c5c7c6a75e55c3c22f81ae38cbe8722827edab8d4dfb",
+    "aethercartoon/shot_cli.py": "134b5f33f16f555dbe6734d190137bd666bead3cc6c5f3068d9af2d72464e1f6",
+    "aethercartoon/screenplay.py": "d7a179843971a51a7784e705bd257ff81d9fffa12f4e54650455fe967fbb5381",
+    "aethercartoon/probe.js": "0dcc64d1c2e433adb3680f0168c42b8ffc2443660157c49b98c1d4dbe7d173bf",
+    "tests/test_flat_shot_plan.py": "71f36c21d9c5d8446d52eb2b55a4709e93499f2df59e88973fd0c6a8078dfad6"
+  },
+  "limits": [
+    "Legacy preflight is not a Foundry-camera acceptance film",
+    "Existing native auto director owns transition timing and can widen or return to wide",
+    "Full Foundry flat SDK bridge, occlusion/visibility corpus and editorial qualification remain open",
+    "No existing pins, worktrees or failed evidence modified"
+  ]
+}

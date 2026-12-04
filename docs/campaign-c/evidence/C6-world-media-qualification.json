@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C6",
+  "milestone_status": "PARTIAL",
+  "world_fixture_technical_status": "PASS",
+  "editorial_status": "UNVERIFIED",
+  "source_parent": "f8feae25f82312a3c3ccc93a3bde8e118ca6518d",
+  "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "platform": "Windows",
+  "python": "3.11.9",
+  "native_canvas": [
+    1920,
+    1080
+  ],
+  "fps": 24,
+  "fresh_native_films": 1,
+  "reassembled_films": 0,
+  "creative_provider_calls": 0,
+  "original_publication_state": "failed; unchanged",
+  "original_checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "mouth": "PASS",
+    "motion": "FAIL",
+    "continuity": "PASS",
+    "captions": "PASS",
+    "sfx": "NOT_APPLICABLE"
+  },
+  "rechecked_checks": {
+    "audio_mix": "PASS",
+    "captions": "PASS",
+    "continuity": "PASS",
+    "cues": "PASS",
+    "decode": "PASS",
+    "dialogue": "PASS",
+    "duration": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "motion": "PASS",
+    "mouth": "PASS",
+    "sfx": "NOT_APPLICABLE",
+    "sidecars": "PASS",
+    "subtitles": "PASS",
+    "timeline": "PASS"
+  },
+  "threshold_changes": false,
+  "measurement_change": "A9 body-scale camera-compensated appendage measurement extended to visible native Foundry tails; legacy pets unchanged",
+  "original_failed_fern": {
+    "status": "FAIL",
+    "moved_pairs": 9,
+    "rendered_peak": 1.976,
+    "rendered_mean": 1.225,
+    "rho": 0.94
+  },
+  "rechecked_fern": {
+    "status": "PASS",
+    "moved_pairs": 9,
+    "rendered_peak": 15.524,
+    "rendered_mean": 12.809,
+    "rho": 0.942
+  },
+  "pixel_checks": {
+    "scene-1": {
+      "geometry": "PASS",
+      "subject_geometry_samples": 195,
+      "pixels": "PASS",
+      "patches": 33,
+      "shifted_patch_controls_rejected": 33,
+      "max_mae": 1.9173,
+      "max_p95": 7.0
+    },
+    "scene-2": {
+      "geometry": "PASS",
+      "subject_geometry_samples": 183,
+      "pixels": "PASS",
+      "patches": 6,
+      "shifted_patch_controls_rejected": 6,
+      "max_mae": 1.5631,
+      "max_p95": 4.0
+    }
+  },
+  "controls": {
+    "frozen-pan": [
+      {
+        "host": "amira",
+        "status": "FAIL",
+        "rendered_peak": 1.831,
+        "rendered_mean": 1.203,
+        "rho": 0.099
+      },
+      {
+        "host": "fern",
+        "status": "FAIL",
+        "rendered_peak": 0.796,
+        "rendered_mean": 0.293,
+        "rho": 0.224
+      },
+      {
+        "host": "river",
+        "status": "FAIL",
+        "rendered_peak": 1.181,
+        "rendered_mean": 0.628,
+        "rho": -0.032
+      }
+    ],
+    "tail-frozen": [
+      {
+        "host": "amira",
+        "status": "PASS",
+        "rendered_peak": 14.683,
+        "rendered_mean": 8.973,
+        "rho": 0.872
+      },
+      {
+        "host": "fern",
+        "status": "FAIL",
+        "rendered_peak": 0.904,
+        "rendered_mean": 0.35,
+        "rho": 0.681
+      },
+      {
+        "host": "river",
+        "status": "PASS",
+        "rendered_peak": 10.478,
+        "rendered_mean": 4.623,
+        "rho": 0.903
+      }
+    ]
+  },
+  "artifact_sha256": {
+    "film.mp4": "e7c406bfc735668e644ad88de5243d283f085e5527b40d6185aa385f500fcd3a",
+    "verify.json": "7f47a47d1518ffe534a9f6055b5624c352ab57ee025e4906924f207dfd10a8e0",
+    "manifest.json": "e82f25cd0987c39f4f3a783e421b4c247c828d8b3a33056fcf41d3d366b15775",
+    "screenplay.json": "a11f5f81d9e45033c0c1a45509d91b0bd4b2e87fb8509e568ac939f3ea8f2362",
+    "library.json": "c2e8f8702f698d79e385f2c2b5e979ce6377be810d92cb751001c115e98ac88e"
+  },
+  "source_sha256": {
+    "aethercartoon/shot_plan.py": "1cb59e0570e1683b54e88204be5a2b6f30306b7b2f481a5e753d25b458e79045",
+    "aethercartoon/shot_context.py": "a2374ec2be9014e88a23922773071814c5a8766e9eee7ceef6b68a394dacb797",
+    "aethercartoon/shot_verify.py": "a79eaab0e979137fc6cdce1d717a486560e16f6b52da11ce7a4536f8a1254ccf",
+    "aethercartoon/shot_media.py": "8a68a09c4ee1e1bf48ad19610cdd868f35095d0b9e981d76ac5491768b90e7c4",
+    "aethercartoon/shot_cli.py": "7f3d1ca0ea10878eb8bab0997385525e6c6bafca8590dc657949189bfe704b13",
+    "aethercartoon/probe.js": "c14b8ade881a9cdd73a7df02250fd22fadcbdd0f91eb1d71dcae2ff54172f863",
+    "aethercartoon/probe.py": "9edf6eb5bcd22ce1119fa77a4836616351e0a978ecfa9746d835b5b2f496cde4",
+    "aethercartoon/avvisual.py": "d4e63b89428d0d43460f47da7e01803fc6e004e2d26da8a13105e0cdb91199b7",
+    "aethercartoon/cast_catalog.py": "610a4cd97f336b91b33a7011c3376820408dde4e4ddebf9c88567350c37f21fc"
+  },
+  "limits": [
+    "C5 owner contrast waiver not applied to this film",
+    "Original failure report and media retained, not relabeled",
+    "Same-agent visual inspection is not independent editorial judgment",
+    "Full C6 still requires flat camera bridge and wider corpus qualification",
+    "Windows offline configuration/monitoring is not enforced isolation"
+  ],
+  "portrait_compile_geometry": {
+    "status": "PASS",
+    "subject_samples": 180,
+    "fresh_films": 0,
+    "pixels": "UNVERIFIED"
+  },
+  "local_tests": {
+    "command": ".venv/Scripts/python -m pytest -q",
+    "passed": 738,
+    "skipped": 11,
+    "failed": 0,
+    "seconds": 120.43
+  },
+  "focused_tests": {
+    "passed": 109,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 27.98
+  }
+}

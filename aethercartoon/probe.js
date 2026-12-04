@@ -12,6 +12,10 @@
   }
   function seek(root, tl, t) {
     tl.pause();
+    // C6: native camera fromTo clocks use immediateRender:false. A cold seek
+    // from 0 to 0 does not initialize them. Match native frame-zero/rewind
+    // semantics without dropping that frame or changing the production scene.
+    if (cfg.framing && t === 0) tl.totalTime(0.000001, false);
     tl.totalTime(t, false);
     var clips = root.querySelectorAll('.clip[data-start]');
     for (var i = 0; i < clips.length; i++) {
@@ -62,11 +66,21 @@
   // A9 / NEW-A8-05: boxes of the rig's limb groups (the arm group holds the forearm and hand; the leg group the shin
   // and foot), so the verifier can measure rendered change where a thin limb moves, not diluted over the whole body.
   var LIMBS = { armL: 'batL', armR: 'batR', legL: 'chanL', legR: 'chanR' };
-  function limbs(el, rr) {
+  function limbs(el, rr, foundry) {
     var o = {}, n = 0;
     for (var k in LIMBS) {
       var b = box(el[LIMBS[k]], rr);
       if (b && b[2] > 0 && b[3] > 0) { o[k] = b; n++; }
+    }
+    // C6: a visible Foundry animal tail is a thin moving appendage just like
+    // A9's arm. Include its stroke/AA footprint; legacy pets keep their old basis.
+    if (foundry && el.duoi && shown(el.duoi)) {
+      var tail = el.duoi, tb = tail.getBBox(), stroke = +tail.getAttribute('stroke-width') || 0;
+      if (stroke > 0 && (tb.width > 0 || tb.height > 0)) {
+        var pad = stroke/2+1;
+        var region = svgBox(tail, rr, {x:tb.x-pad,y:tb.y-pad,width:tb.width+2*pad,height:tb.height+2*pad});
+        if (region) { o.petTail = region; n++; }
+      }
     }
     return n ? o : null;
   }
@@ -98,6 +112,29 @@
     });
     return out;
   }
+  // C6 opt-in: native shotBox envelopes transformed at ALL FOUR corners. These
+  // are instrumented intent bounds, not evidence that an encoded pixel is visible.
+  function framingBounds(entry, rr) {
+    var rig = entry.rig, regions = {};
+    if (rig && rig.svg && typeof rig.shotBox === 'function') {
+      ['face', 'body'].forEach(function (key) {
+        try { regions[key] = svgBox(rig.svg, rr, rig.shotBox(key === 'body' ? 'full' : 'face')); }
+        catch (e) { regions[key] = null; }
+      });
+      var boxes = [regions.body];
+      ['batL', 'batR', 'chanL', 'chanR'].forEach(function (key) {
+        if (rig.el && rig.el[key]) boxes.push(box(rig.el[key], rr));
+      });
+      boxes = boxes.filter(function (b) { return b && b[2] > 0 && b[3] > 0; });
+      if (boxes.length) {
+        var x = Math.min.apply(null, boxes.map(function (b) { return b[0]; }));
+        var y = Math.min.apply(null, boxes.map(function (b) { return b[1]; }));
+        regions.action = [x, y, Math.max.apply(null, boxes.map(function (b) { return b[0]+b[2]; }))-x,
+          Math.max.apply(null, boxes.map(function (b) { return b[1]+b[3]; }))-y];
+      }
+    }
+    return {host: hostName(entry.host), visible: shown(entry.host), regions: regions};
+  }
   var out = { ok: true, probe: 1 };
   try {
     var root = document.querySelector('[data-composition-id]');
@@ -122,6 +159,22 @@
         })
       };
     });
+    if (cfg.framing) {
+      out.flatCamera = window.__AETHER_FLAT_CAMERA || null;
+      out.timelineDuration = tl.duration();
+      out.nativeShots = tl.getChildren(true, false, true).filter(function (c) {
+        return c.data && c.data.type === 'character-shot';
+      }).map(function (c) {
+        var start = c.startTime(), parent = c.parent, depth = 0;
+        while (parent && parent !== tl && depth++ < 32) {
+          start = parent.startTime() + start / (parent.timeScale() || 1);
+          parent = parent.parent;
+        }
+        if (parent !== tl) throw new Error('native shot timeline ancestry is unavailable');
+        return {start:start, duration:c.duration(), kind:c.data.kind, target:c.data.target,
+          subjects:(c.data.subjects || []).map(function (rig) { return hostName(rig.host); })};
+      });
+    }
     // A8 / NEW-A8-04: every rig the composition created on the page (probe_registry.js), with or without steps.
     out.rigs = Array.isArray(window.__AETHER_RIGS) ? window.__AETHER_RIGS.filter(function (r) {
       return r.element && r.element.isConnected && hostName(r.element);
@@ -154,7 +207,7 @@
                  // Hidden teeth/tongue retain old path data and inflate the group's bbox.
                  // Measure the actual mouth outline; keep the group's stable origin.
                  body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(foundry ? rig.el.mieng || rig.el.momG : rig.el.momG, rr), mouth_origin: origin(rig.el.momG, rr),
-                 limbs: limbs(rig.el, rr),
+                 limbs: limbs(rig.el, rr, foundry),
                  mieng: +(+(rig.s && rig.s.mieng) || 0).toFixed(4), pose: cfg.pose ? pose(rig) : undefined }, foundry ? mouthGeometry(rig, rr) : {});
       });
       var machines = mechanical.map(function (entry) {
@@ -167,8 +220,26 @@
         return { host: entry[0], pose: p, spot: { x: a.spot.x, z: a.spot.z },
           ground: ground ? [ground.x, ground.y] : null, projected: [projected.x, projected.y] };
       });
-      return { t: t, chars: chars, mechanical: machines,
+      var sample = { t: t, chars: chars, mechanical: machines,
                caption: cap ? { text: (cap.textContent || '').trim(), opacity: +getComputedStyle(cap).opacity, visible: shown(cap) } : null };
+      if (cfg.framing) {
+        var frameRigs = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (e) {
+          return e.host && e.host.isConnected;
+        });
+        seqs.forEach(function (seq) {
+          var rig = seq.data.rig;
+          if (rig && rig.host && rig.host.isConnected && !frameRigs.some(function (e) { return e.rig === rig; })) {
+            frameRigs.push({host:rig.host, rig:rig});
+          }
+        });
+        sample.framing = frameRigs.map(function (e) { return framingBounds(e, rr); });
+        mechanical.forEach(function (entry) {
+          var a = entry[1], b = svgBox(a.actor.svg, rr, a.actor.svg.getBBox());
+          sample.framing.push({host: entry[0], visible: shown(a.host), regions: {body:b, action:b}});
+        });
+        if (sample.caption) sample.caption.box = box(cap, rr);
+      }
+      return sample;
     });
   } catch (e) {
     out.ok = false;

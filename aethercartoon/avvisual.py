@@ -63,6 +63,7 @@ IGNORE_CHANNELS = {"mieng"}      # the mouth is checked by 'mouth'; motion is ab
 # pair counts the larger of body and limb change. On the whole-body box a thin arm swing of a small character was
 # diluted below the thresholds (false FAIL on a correctly animated film). MOTION_REGION = "body": A4-A8 behaviour.
 LIMB_CHANNELS = {"armL": ("batL", "cangL", "vungL"), "armR": ("batR", "cangR", "vungR"),
+                 "petTail": ("duoi", "duoiCong"),  # native visible tail; same A9 body-scale camera compensation
                  "legL": ("duiL", "ongL", "nhacL"), "legR": ("duiR", "ongR", "nhacR"),
                  "mechanicalArm": ("mechanical.arm.joint.x", "mechanical.arm.joint.y", "mechanical.arm.end.x", "mechanical.arm.end.y"),
                  "mechanicalFace": ("mechanical.level", "mechanical.blink", "mechanical.turn"),

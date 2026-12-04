@@ -1,0 +1,798 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C6",
+  "status": "LOCAL_TECHNICAL_PASS",
+  "editorial_status": "UNVERIFIED",
+  "source_parent": "7d420b99abc6fa8991bef6c0d98beb68aef9f535",
+  "source_sha256": {
+    "aethercartoon/flat_camera.py": "fea56419885ceefc1c00086ef0ae78ca36192a231e49ab61c48545404ac48f0c",
+    "aethercartoon/flat_camera.js": "6a5e64a4c39492b5e0ac04409b2339c1b4a90c9190a9ebd54ef13502af748f4d",
+    "aethercartoon/flat_shot_plan.py": "61fca872f0328d8cf736052a98eba6502f2b28b1e86f995d2b0d6cc1a9f0012b",
+    "aethercartoon/flat_shot_context.py": "2fe055deada310c92ab92af493065b07dbaddeba2f132f1f30edbfe2aa07931d",
+    "aethercartoon/shot_visibility.py": "82ac0452a6146724aac9294fb314361f8faf86a571d94060213c4e61d1a44eb1",
+    "aethercartoon/shot_cli.py": "b1265370daf61dd8715fec900c100d3a35682f1b62bc642057d18a9c6df25858",
+    "aethercartoon/shot_context.py": "7b67ffc57061d38c50eb7644456c1a69a2aec8905a32d027033639794af2c5ac",
+    "aethercartoon/shot_plan.py": "7af6de261fd2bf76f36b5cc055a47dd52362810bc80bb4fb3047056f3ed327d3",
+    "aethercartoon/shot_verify.py": "693d220ce5aaaa95842b65a6a98e589aadc8d97cfc2c33993bd94f3dc176e6b5",
+    "aethercartoon/shot_media.py": "1a46cc3387531e2f75a896949d9e8f28966200b44d3140b58ecd0336edfc4c45",
+    "aethercartoon/probe.js": "2c0c57527e900d463ce7467029c081827d7624e84297d1167f3e1101a78342e7",
+    "aethercartoon/pipeline.py": "e2c49fe90f9b04fae227a14a7a0b4f4d4a40eff3913282efaabcfcebb57ded2e",
+    "tests/test_flat_camera.py": "3b48fbd1f1cca60c45e275f0862020374a42e968ffe9e984f5a1a7c4153ee964",
+    "tests/test_flat_shot_plan.py": "32c79ac118293590433d8af3ade84f21b315b413952f5dbff86622757e2b48aa",
+    "tests/test_integration.py": "0c417039e4448ea3acf63ab4cab4879217a0287b51685142d77ca7ecf148921d",
+    "scripts/campaign_c/c6_flat_qualify.py": "4a58befd0cae7ed37377a52be719bf23d1ff31c621ec5cfdc272765056cee55b",
+    "pyproject.toml": "6a916149f29ca87bbb708313ea155b902c5e233d4da48af1b6acebcbdd0bf090"
+  },
+  "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "catalog_sha256": "be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b55852",
+  "dependency_writes": 0,
+  "creative_provider_calls": 0,
+  "environment": {
+    "python": "3.11.9",
+    "node": "v22.17.0",
+    "hyperframes_cli": "0.9.52",
+    "browser": {
+      "name": "chrome.exe",
+      "sha256": "7438b8758a49df9e4c414a252e100069cc9ef8571eff92741d38425e44ea31f8"
+    }
+  },
+  "ffmpeg_version": "9.1-essentials_build-www.gyan.dev",
+  "workloads": {
+    "fixtures": 7,
+    "geometry_subject_samples": 494,
+    "native_raster_subject_checks": 16,
+    "new_flat_films_this_work": 2,
+    "new_renderer_calls": 4,
+    "geometry_negative_controls_rejected": 56,
+    "screen_order_flips_warned": 3
+  },
+  "fixtures": [
+    {
+      "composition_sha256": "8ea0bfa6453b78464be714f565109bdb81a49fc4bebfa2ffd42eb2065b6465d9",
+      "document_sha256": "91a7e12bc94b0060c908e04d19526898975e1b793c5e3f022c954b2a8c324a20",
+      "fixture": "close-captions",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [
+        {
+          "duration": 0.6,
+          "kind": "face",
+          "start": 0.35,
+          "subjects": [
+            "amira"
+          ],
+          "target": {
+            "scale": 5.641873785960429,
+            "x": -4456.198855528988,
+            "y": -3436.09520301288
+          }
+        },
+        {
+          "duration": 0.6,
+          "kind": "wide",
+          "start": 3.52,
+          "subjects": [],
+          "target": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "opaque_controls": [
+        {
+          "actor": "amira",
+          "explicit_occluded_policy": "PASS",
+          "frame": 78,
+          "visible_fraction": 0.0,
+          "visible_policy": "FAIL"
+        }
+      ],
+      "plan_sha256": "9db78da22646d418e3d09ac2d256ebb6aad093d968b20c77dcb4d9b9135de174",
+      "raster_checks": 1,
+      "subject_samples": 28,
+      "trace_sha256": "3d9453b91a4cb0a19344f3a6bb3c43dbe41582e765acac07504b29a2cb68a99d"
+    },
+    {
+      "composition_sha256": "1eaf43f50147ab25284640fa64da32d3f7462d44d1feceb3c3c3b4eeea451a9b",
+      "document_sha256": "c0d702d43f75916ad58055503e726cff06c20d69e16e318691d8754b9e0646c9",
+      "fixture": "group-pet",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "screen_order_flip",
+          "outcome": "WARNED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [],
+      "opaque_controls": [
+        {
+          "actor": "amira",
+          "explicit_occluded_policy": "PASS",
+          "frame": 174,
+          "visible_fraction": 0.0,
+          "visible_policy": "FAIL"
+        },
+        {
+          "actor": "river",
+          "explicit_occluded_policy": "PASS",
+          "frame": 174,
+          "visible_fraction": 0.0,
+          "visible_policy": "FAIL"
+        },
+        {
+          "actor": "fern",
+          "explicit_occluded_policy": "PASS",
+          "frame": 174,
+          "visible_fraction": 0.0,
+          "visible_policy": "FAIL"
+        }
+      ],
+      "plan_sha256": "3cd5f5cfa18ffd9d093f1c25c867910aecd35f5722a76a92397f9f6b97ad0776",
+      "raster_checks": 3,
+      "subject_samples": 180,
+      "trace_sha256": "e6d80c214ff11c94663126cfaf4a868ca3d3f2e3f34d8aa0255cfc805fd3a57e"
+    },
+    {
+      "composition_sha256": "288b9ea506693679d08ca92a99a44267cf38e9ede7a0f47073fd75ec77097081",
+      "document_sha256": "9ce63a75957ad698942e7d44e74649c807a7693bc16435e44a77b4a9fb3aadf2",
+      "fixture": "moving-speaker",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [
+        {
+          "duration": 0.6,
+          "kind": "wide",
+          "start": 0.35,
+          "subjects": [],
+          "target": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "opaque_controls": [],
+      "plan_sha256": "7b0f4abcf5ffeb24fcb765824c76f85d7417325aca02b938711fe87c24da9bcc",
+      "raster_checks": 1,
+      "subject_samples": 33,
+      "trace_sha256": "4dcd8bdef16537015966ddfbb8cab5d365d604f53fbc40a3eca8621755a9f3d6"
+    },
+    {
+      "composition_sha256": "207ddbef86ed7bd72d607a75fba25524a0c11ccbe95430faf7f30c9f3b0c984b",
+      "document_sha256": "2cfb8740f561577f5ee0c1b9404df4de7fd9a7072341cef6a79d360577243cfd",
+      "fixture": "offscreen-reaction",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [
+        {
+          "duration": 0.001,
+          "kind": "face",
+          "start": 0.35,
+          "subjects": [
+            "river"
+          ],
+          "target": {
+            "scale": 4.729035535127347,
+            "x": -5660.649749178287,
+            "y": -3195.872228477111
+          }
+        },
+        {
+          "duration": 0.001,
+          "kind": "wide",
+          "start": 3.52,
+          "subjects": [],
+          "target": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "opaque_controls": [],
+      "plan_sha256": "b96afd1f72e1668037ff9fa31add8de455bdbb1f3da0b3bc70a11d45bce543f5",
+      "raster_checks": 5,
+      "subject_samples": 46,
+      "trace_sha256": "49bb19dec87f9734a058faefe0472253776a1c3c18f3e379e4130584a9727cd4"
+    },
+    {
+      "composition_sha256": "119b0a4071eb62552b51b42ecfd0a7863e4624c85fb561c54a5449f753f82773",
+      "document_sha256": "29b19de6243dfabc4b2e904355b49e8979274fd20f9c7a88979139d3102c4ab4",
+      "fixture": "narrator-set",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "screen_order_flip",
+          "outcome": "WARNED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [],
+      "opaque_controls": [],
+      "plan_sha256": "3bb42d1877641c0bdc21cfbc2cb0a70e390b602b3021d8af3fd8b81ebb93d462",
+      "raster_checks": 3,
+      "subject_samples": 75,
+      "trace_sha256": "e10a5d2e66c0799b211d73662f8f6fe9d6a567da027d8db71dacf1156cf04fb5"
+    },
+    {
+      "composition_sha256": "78c6d3c73af5150343dd838e42e3fc2a41be11a33248404ce7b6475c6f854784",
+      "document_sha256": "bf87b2886b4e112bebf3806dc5f879dfd75f9d4b7c4ba33fba9750161101eaea",
+      "fixture": "vertical-short",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [
+        {
+          "duration": 0.6,
+          "kind": "face",
+          "start": 0.35,
+          "subjects": [
+            "amira"
+          ],
+          "target": {
+            "scale": 6.990604556341541,
+            "x": -3234.926486453279,
+            "y": -8464.17862837678
+          }
+        },
+        {
+          "duration": 0.6,
+          "kind": "wide",
+          "start": 3.52,
+          "subjects": [],
+          "target": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "opaque_controls": [],
+      "plan_sha256": "03653080643d353b6f55310a964001596636581fd0504b69a722ce22ec4a61df",
+      "raster_checks": 1,
+      "subject_samples": 28,
+      "trace_sha256": "b84cdcd577dee4e72a323fb84ebb6213714421cae5fc639618393e2604980a9a"
+    },
+    {
+      "composition_sha256": "6093bebb432cbb52d480e844c497da6c0da51dd16af7396b6b871b2a99143282",
+      "document_sha256": "dc53b1014a7daaf9b6a5288fcb6cce6355ae1783b5e830dca6cfbe49d14c4b1f",
+      "fixture": "two-shot-dialogue",
+      "geometry": "PASS",
+      "geometry_negative_controls": [
+        {
+          "control": "clipping",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_CLIPPED"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "hidden",
+          "diagnostics": [
+            "REQUIRED_SUBJECT_UNMEASURABLE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "caption_overlap",
+          "diagnostics": [
+            "CAPTION_SAFE_ZONE_CONFLICT"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "time",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "aspect",
+          "diagnostics": [
+            "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "coverage",
+          "diagnostics": [
+            "SHOT_TRACE_SAMPLE_COVERAGE"
+          ],
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "wrong_target",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "zero_duration",
+          "outcome": "REJECTED"
+        },
+        {
+          "control": "screen_order_flip",
+          "outcome": "WARNED"
+        }
+      ],
+      "native_raster": "PASS",
+      "native_shots": [
+        {
+          "duration": 0.6,
+          "kind": "face",
+          "start": 0.35,
+          "subjects": [
+            "amira",
+            "river"
+          ],
+          "target": {
+            "scale": 1.664093617199184,
+            "x": -631.1441553454299,
+            "y": -717.2211065751187
+          }
+        },
+        {
+          "duration": 0.6,
+          "kind": "wide",
+          "start": 9.38,
+          "subjects": [],
+          "target": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "opaque_controls": [],
+      "plan_sha256": "55dbc120d79b689d30266259e039a788b28670a4c63611ad87c7a4221bcae5f7",
+      "raster_checks": 2,
+      "subject_samples": 104,
+      "trace_sha256": "895c1f3e37c7b35cb04cc38932876c16a0baa124c0717d29d6330a9dbe804887"
+    }
+  ],
+  "film": {
+    "a_checks": {
+      "audio_mix": "PASS",
+      "captions": "PASS",
+      "continuity": "PASS",
+      "cues": "PASS",
+      "decode": "PASS",
+      "dialogue": "PASS",
+      "duration": "PASS",
+      "format": "PASS",
+      "frames": "PASS",
+      "motion": "PASS",
+      "mouth": "PASS",
+      "sfx": "NOT_APPLICABLE",
+      "sidecars": "PASS",
+      "subtitles": "PASS",
+      "timeline": "PASS"
+    },
+    "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+    "catalog_sha256": "be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b55852",
+    "creative_provider_calls": 0,
+    "editorial_status": "UNVERIFIED",
+    "film_pixels": [
+      {
+        "patches": 3,
+        "rejected_shift_controls": 3,
+        "scene": "close-captions",
+        "status": "PASS",
+        "visibility": 3
+      },
+      {
+        "patches": 9,
+        "rejected_shift_controls": 9,
+        "scene": "group-pet",
+        "status": "PASS",
+        "visibility": 9
+      }
+    ],
+    "film_sha256": "0b8c32ac256ecab6b7d5fab894d936d46a7022f46f0d242053ada757da132efc",
+    "manifest_sha256": "f6e18120db12a8e21bd6510ad8c5e7c1eded487a0100b861e4eab8d53e484fc3",
+    "media_status": "PASS",
+    "publication_state": "verified",
+    "schema_version": 1,
+    "verify_sha256": "352f809455f178225e008c6bb78f7ec068f0631c23a46e5b3aa6ca251ae5b6b2"
+  },
+  "film_generation": "build/campaign-c/c6-flat-qualified/film/generations/20261204-163618-547208-1e2a2a",
+  "film_duration_seconds": 21.333333,
+  "unverified_harness_run": {
+    "status": "UNVERIFIED",
+    "reason": "Harness omitted FilmPlan.source; screenplay evidence absent",
+    "generation": "build/campaign-c/c6-flat-film/film/unverified/20261204-163120-535100-251118",
+    "film_sha256": "0b8c32ac256ecab6b7d5fab894d936d46a7022f46f0d242053ada757da132efc",
+    "verify_sha256": "63f36686a427ba6520105854a7488e8fea506ca61d586ed71a2d562697e40bae",
+    "preserved": true,
+    "same_encoded_film_as_final": true
+  },
+  "pre_render_failures": [
+    {
+      "case": "moving-speaker",
+      "reason": "fixture walk needs steps and distance",
+      "films": 0
+    },
+    {
+      "case": "offscreen-reaction",
+      "reason": "native parser accepts camera kind only; SDK options now restored in Studio bridge",
+      "films": 0
+    },
+    {
+      "case": "real SDK integration",
+      "reason": "fixture omitted native flat x placement; corrected fixture passed",
+      "films": 0
+    }
+  ],
+  "unit_tests": {
+    "command": ".venv/Scripts/python -m pytest -q --junitxml=build/campaign-c/c6-final-units.xml",
+    "passed": 764,
+    "skipped": 11,
+    "failed": 0,
+    "seconds": 191.22,
+    "note": "Collected before the additional SDK E2E test; it was separately executed on the actual pin below."
+  },
+  "focused_tests": {
+    "passed": 51,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 1.67
+  },
+  "real_sdk_integration": {
+    "command": "AETHER_INTEGRATION=1 AETHER_CHAR_ROOT=<isolated-pin> python -m pytest -q tests/test_integration.py::test_foundry_flat_camera_bridge_actual_pinned_sdk",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 39.16,
+    "fresh_films": 0
+  },
+  "world_regression_recheck": [
+    {
+      "scene": "scene-1",
+      "status": "PASS",
+      "subject_samples": 195,
+      "trace_sha256": "42cd9ebc0bbf2483a52affbd1656eb44b49ef7715b1e9364e0f6ad06af4a2736"
+    },
+    {
+      "scene": "scene-2",
+      "status": "PASS",
+      "subject_samples": 183,
+      "trace_sha256": "70b6d139ee90e3a166aa281d008aa72dfb6d6c7396ba88a43c6239c2c88ae2ec"
+    }
+  ],
+  "package": {
+    "status": "PASS",
+    "wheel_sha256": "f76119213d043e7e2be7da87a304a9e3bf4eee34d90ff62af65f36448b4b26a2",
+    "new_modules_and_js_byte_match": true,
+    "builder": "existing isolated package-env; main venv lacks bdist_wheel (first no-isolation packaging attempt failed)"
+  },
+  "hosted_ci": {
+    "status": "PENDING_NEW_COMMIT",
+    "prior_7d420b9": "ordinary, catalog, voice and C0 workflows success; not transferred"
+  },
+  "limits": [
+    "Sequential flat turns only; native expansion/parallel/partner turns fail closed.",
+    "Native timing/easing and automatic wide returns remain measured; a native cut is 1 ms.",
+    "Raster contribution is a bounded silhouette/opaque-occlusion oracle, not semantic recognition or artistic judgment.",
+    "Portrait, narrator, movement, offscreen reaction and two-shot have native raster/geometry evidence; no separate encoded films for each.",
+    "Windows observed offline production is not enforced network isolation.",
+    "Same-assistant contact inspection is not independent human editorial acceptance. C7-C14 remain gated.",
+    "No thresholds, dependency pins, external checkouts, licenses or failed historical artifacts changed."
+  ],
+  "consolidated_corpus": {
+    "status": "PASS",
+    "exit_code": 0,
+    "fresh_films": 0,
+    "receipt_sha256": "d6313f280cae9517a3b5b97dfe632291eef30eab8ae6eeebfb7739ca4f03f6b2",
+    "command": ".venv/Scripts/python scripts/campaign_c/c6_flat_qualify.py build/campaign-c/c6-native-qualification/film/generations/20261204-150835-505220-b52a17 build/campaign-c/c6-flat-final-corpus --ace-root build/campaign-c/ace-c5 --cache cache --build-root build/campaign-c/c6-flat-corpus/build"
+  },
+  "film_qualification_command": "Same harness with destination c6-flat-qualified, --only close-captions group-pet --render; exit 0"
+}

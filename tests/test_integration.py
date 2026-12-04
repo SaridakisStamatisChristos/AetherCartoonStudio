@@ -548,3 +548,37 @@ def test_voice_index_equals_kokoro_get_voices():
     if not (s.voices_path.is_file() and s.model_path.is_file()):
         (pytest.fail if REQUIRED else pytest.skip)("Kokoro model not provisioned")
     assert tts.SpeechEngine(s).voices() == sorted(Kokoro(str(s.model_path), str(s.voices_path)).get_voices())
+
+
+def test_foundry_flat_camera_bridge_actual_pinned_sdk(isolated):
+    """Both supported E2E runners exercise real Foundry ingress and native cuts.
+
+    This is compile/probe qualification; the existing real-render gates and C6
+    acceptance film remain separate. No transport/renderer mocks or providers.
+    """
+    from aethercartoon.cast_catalog import load_catalog
+    from aethercartoon.flat_shot_context import inspect_flat
+    from aethercartoon.probe import probe_composition
+
+    s,tmp=isolated
+    catalog=load_catalog(s)
+    pin=next(r['pin'] for r in catalog.characters.values() if r['pin']['characterId']=='ace_b7_amira')
+    library={'amira':{'foundry':pin,'height':350,'voice':'af_heart'}}
+    document={'id':'sdk-bridge','output':{'fps':24,'lipsync':'rhubarb'},
+              'scenes':[{'id':'one','characters':[{'name':'amira','x':960}],'camera':{'kind':'face','duration':0,'lead':.25},
+                         'script':[{'who':'amira','say':'Hello.','shot':'face'},
+                                   {'who':'amira','do':[['idle',1]],'shot':'wide'}]}]}
+    source=tmp/'screenplay.json';source.write_text(json.dumps(document),encoding='utf-8')
+    Producer(s,dry_run=True).produce(screenplay.parse(document,s,library=library,source=source),tmp/'film')
+    comps=list((s.build_dir/'compositions').iterdir());assert len(comps)==1
+    ctx=inspect_flat(comps[0],24,catalog,chrome=s.chrome())
+    shots=ctx['native_shots']
+    assert shots[0]['kind']=='face' and shots[0]['subjects']==['amira'] and shots[0]['duration']<=.00101
+    assert any(r['kind']=='wide' for r in shots)
+    t=shots[0]['start']+.01
+    trace=probe_composition(comps[0],[t,0,t],chrome=s.chrome(),framing=True)
+    boxes=[trace['samples'][i]['framing'][0]['regions']['face'] for i in (0,2)]
+    assert all(abs(a-b)<.05 for a,b in zip(*boxes)), 'native cut depends on seek direction'
+    x,y,w,h=boxes[0]
+    assert x>=0 and y>=0 and x+w<=ctx['canvas'][0] and y+h<=ctx['canvas'][1]
+    assert not list(s.cache_dir.glob('renders/*.mp4')) and not (tmp/'film').exists()
