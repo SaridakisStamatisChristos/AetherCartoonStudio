@@ -119,3 +119,37 @@ def test_held_out_authored_genres(mode,genre,line,goal,claim):
     assert result["artifacts"][1]["data"]["dialogue"][0]["text"]==line
     assert result["timing"]["estimated_seconds"]==5
     assert ("LESSON_FACT_REVIEW_REQUIRED" in result["review_flags"])==(mode=="lesson")
+
+
+def test_voice_guard_preserves_ssl_import_and_denies_inet():
+    # A fresh process matters: pre-imported ssl can mask the original failure.
+    import subprocess
+    import sys
+    script = """
+import socket
+from aethercartoon.narrative_voice import install_network_guard
+original = socket.socket
+install_network_guard()
+import ssl
+import asyncio
+assert socket.socket is original
+assert issubclass(ssl.SSLSocket, original)
+for family in (socket.AF_INET, socket.AF_INET6):
+    try:
+        socket.socket(family, socket.SOCK_STREAM)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("Internet socket allowed")
+try:
+    socket.getaddrinfo("example.invalid", 443)
+except PermissionError:
+    pass
+else:
+    raise AssertionError("DNS allowed")
+if sys.platform != "win32":
+    asyncio.run(asyncio.sleep(0))
+"""
+    # sys is needed by the child as well.
+    proc=subprocess.run([sys.executable,"-c","import sys\n"+script],capture_output=True,text=True,timeout=30)
+    assert proc.returncode==0,proc.stderr

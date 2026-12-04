@@ -88,3 +88,6 @@ Exact C2 head b5c462984d08632c49d2708a2afff395da9f2782 passed 47208809001 and 47
 
 ## C3 second batch verified; voice-only closure candidate
 64cdd57350efbd594f9afd79d586cb03567e7bd4 green: 622 Windows / 615 Linux tests, zero failures. C3 third batch closes configured/manual review and checkpoint policy issues, extends distinct genre and adversarial provider tests, schedules one audio-only A Kokoro calibration job (nine clips, zero films). C3 qualification remains pending exact-head CI and actual calibration artifact. No C4, no main/dependency changes, no live creative API calls.
+
+## C3 voice qualification repair
+9d73f3743d8b477540912f65a4ea389ac2c7c938 passed ordinary CI and scope but failed voice-only workflow 47278577451 during lazy SSL import because socket.socket was replaced by a function. Correct with process-local audit guard preserving socket class plus existing Linux network namespace, and fresh-process regression. Pinned model/dependency verification had succeeded; no calibration artifact yet. C3 closure requires corrected CI and nine actual samples. No main changes or merges.

@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p reports-ci
-          python -m aethercartoon.narrative_voice reports-ci/c3-voice.json
+          bash scripts/ci/netns-run.sh "$(command -v python)" -m aethercartoon.narrative_voice reports-ci/c3-voice.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: c3-voice-calibration

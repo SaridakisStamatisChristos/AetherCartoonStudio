@@ -58,26 +58,35 @@ def calibrate(settings=None):
                 "rendered_films":0,"basis":"calibration observations, not guaranteed final speech duration"}
 
 
+def install_network_guard():
+    """Process-local Python audit guard; retain real socket/SSL classes.
+
+    Unix-domain sockets remain available for local event-loop plumbing.
+    Native extensions are not covered by this guard; the Linux CI job also
+    runs under the existing A6 OS network namespace.
+    """
+    import socket
+    import sys
+    def deny(event,args):
+        if event=="socket.__new__" and args[1] in (socket.AF_INET,socket.AF_INET6):
+            raise PermissionError("Internet sockets denied during voice calibration")
+        if event in ("socket.getaddrinfo","socket.gethostbyname","socket.gethostbyaddr","socket.getnameinfo"):
+            raise PermissionError("DNS denied during voice calibration")
+    sys.addaudithook(deny)
+
+
 def main():
     import argparse
     import os
-    import socket
     ap=argparse.ArgumentParser(description="Measure pinned A Kokoro voices locally; no video")
     ap.add_argument("destination",type=Path)
     a=ap.parse_args()
     if a.destination.exists() or a.destination.is_symlink():
         raise AetherError("measurement destination exists")
     os.environ["ONNX_PROVIDER"]="CPUExecutionProvider"
-    # Deny Python sockets after dependencies/models have been provisioned.
-    # This is not a native/OS network sandbox claim.
-    original=socket.socket
-    def denied(*args,**kwargs):
-        raise AetherError("network denied during voice calibration")
-    socket.socket=denied
-    try:
-        result=calibrate()
-    finally:
-        socket.socket=original
+    # Dedicated CLI process: irreversible audit hook is scoped to this process.
+    install_network_guard()
+    result=calibrate()
     write_new(a.destination,canonical(result))
     print("C3 voice calibration:",len(result["profiles"]),"voices,",result["synthesized"],"fresh clips; zero films")
 
