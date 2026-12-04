@@ -70,3 +70,17 @@ The owner explicitly accepted the integrated Campaign B baseline and instructed 
 ## Owner C0 verification scope amendment — 2026-12-03
 
 The owner explicitly requests one or two new videos maximum because many prior films exist and the production runtime has not changed. For the C0-only documentation and qualification diff against accepted main `95a5dffe157edd4888dd2105f3fd1df8b06e5452`, use one frozen `acceptance` film (two scenes, overlapping dialogue, silence and fade) rendered once per old/current ACE pin on Linux: two new films total. Reuse main run `47179897912` (seven successful jobs) and prior qualified media, with both-platform unit tests and exact changed-path/lock-blob guard. All other fresh paired fixtures and Windows paired renders are deferred by owner scope, not passed. The full existing CI matrix remains default for any runtime, dependency, unknown-path, different-base or non-PR change and final qualification. No production verifier or acceptance thresholds changed. Existing C0 exact paired evidence and capability review still required within the amended scope. C1–C14 remain gated on C0. This supersedes the earlier 24-render C0 plan only; C12/C13 final requirements remain unchanged.
+
+## Owner C5 contrast acceptance — 2026-12-04
+
+The current owner explicitly accepted the reported 4.99 instead of 5.0 result for
+the preserved C5 height-350 film, SHA-256
+`9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00`.
+This is a grayscale contrast measurement, not a timing error. C5 may close as
+USER_ACCEPTED_DEVIATION and C6 may proceed after its other requirements are checked.
+The exact approval scope and five artifact digests are recorded in
+`docs/campaign-c/evidence/C5-owner-acceptance-20261204.json`. This supersedes earlier
+C5-blocked continuation instructions for this one observation. Preserve the technical
+FAIL, original failed media and verifier threshold 5.0. No automatic exception for
+other films, no verified-film publication, no independent editorial approval and no
+merge/release/tag/Campaign D authority is implied.

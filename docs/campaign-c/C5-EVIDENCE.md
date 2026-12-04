@@ -170,3 +170,33 @@ change relative to 78cce11; only qualifier failure accounting, two reporting tes
 state and sanitized evidence. Combined cast/transition/reporting local check: 19
 passed, zero failures, 9.06 seconds. New remote checkpoint CI remains unverified
 until inspected; no final Campaign C or release-candidate qualification claimed.
+
+## Owner disposition superseding the C5 continuation block — 2026-12-04
+
+C5 is accepted with one **USER_ACCEPTED_DEVIATION**. The owner explicitly accepts
+the reported Amira scene-2 contrast 4.99 versus 5.0 for the exact height-350 film.
+This is grayscale contrast, not milliseconds. The original automated verdict stays
+FAIL; it has not been repaired, rounded into PASS or relabeled as technically verified.
+The decision receipt in `evidence/C5-owner-acceptance-20261204.json` binds all five
+original artifacts. Each digest was rechecked against preserved bytes at acceptance.
+The failed generation and absent CURRENT pointer remain untouched. No new film,
+provider call or threshold edit was needed. Future films retain the normal gate.
+
+C5 requirement disposition after the original evidence ledger above:
+
+| Requirement | Final C5 disposition | Evidence |
+|---|---|---|
+| C5-01 exact catalog/resolver | VERIFIED within recorded native admission | cast catalog tests; real pinned catalog workflow |
+| C5-02 deterministic variants | VERIFIED for seeded, wardrobe and visual safe data modes | native variant workflow; invalid-outfit controls |
+| C5-03 cast/voice locks/revisions | VERIFIED | identity/voice tamper and revision controls; preserved two-scene film |
+| C5-04 voice previews/cache | VERIFIED for installed CPU voices | actual Amira/River Kokoro previews and warm-cache digest equality |
+| C5-05 sets/props/anchors | VERIFIED for recorded placement/scenery contract | bind_scene controls and actual park/home scenes; action/framing C6/C7 |
+| C5-06 asset ingress/provenance | VERIFIED for bounded PNG/PCM and owner rights attestations | corruption/path/license/parallel controls; no external rights guarantee |
+| C5-07 immutable media/portable bundles | VERIFIED within recorded format limits | export/import, missing/corrupt/link controls |
+| C5-08 actual multi-character/nonhuman scenes | USER_ACCEPTED_DEVIATION | exact two-scene height-350 film; one accepted mouth-contrast FAIL; other applicable checks PASS |
+| C5-09 existing CLI/offline CPU | VERIFIED within prior A/C platform scopes | exact 308bb7a ordinary CI 47296259555 all seven jobs success; native/voice/C0 workflows success |
+
+Source ZIP/specification and original raw/sanitized failure evidence are unchanged.
+The older statement that human acceptance cannot waive this continuation gate is
+superseded by this current owner decision. Independent editorial judgment and final
+C12/C13 qualification remain UNVERIFIED. Next milestone: C6 cinematography/shot planning.

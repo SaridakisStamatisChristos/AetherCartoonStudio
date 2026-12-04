@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "decision_id": "c5-mouth-owner-exception-20261204",
+  "campaign": "ACS-C-1.0",
+  "milestone": "C5",
+  "decision": "USER_ACCEPTED_DEVIATION",
+  "decision_source": "Current owner instruction in this session, 2026-12-04 Europe/Athens",
+  "owner_instruction": "accept the 4.99 instead of 5. the difference is milliseconds we cant make some miliseconds stop us",
+  "units_clarification": "The measurement is rendered grayscale contrast, not milliseconds. Acceptance applies to the reported result and exact artifact below.",
+  "studio_runtime_revision": "78cce1172a7262e31ef791432b76b8ea9679a995",
+  "documentation_parent": "308bb7aa87db9a422d3d060b2bf434b5313f4fbb",
+  "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+  "artifacts": {
+    "film_sha256": "9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00",
+    "verify_sha256": "3ef44f5c96dd9b6f015a3a630a8fd4292ef061b61f3b03b4ae47038b00ca1281",
+    "manifest_sha256": "87a0000c09b994cc39697e4ca76f9f53284151742bf596b3d800f0418c57cd13",
+    "screenplay_sha256": "98dd76e94ff4ebc5dff8aa5d56652e5719a37547cdda6ff0f8ba83163a89c6ed",
+    "library_sha256": "c2e8f8702f698d79e385f2c2b5e979ce6377be810d92cb751001c115e98ac88e"
+  },
+  "accepted_observation": {
+    "check": "mouth",
+    "scene": "scene-2",
+    "actor": "amira",
+    "reported_contrast": 4.99,
+    "contrast_unit": "8-bit grayscale levels",
+    "existing_minimum": 5.0,
+    "reported_correlation": 0.904,
+    "existing_correlation_minimum": 0.8,
+    "technical_status": "FAIL"
+  },
+  "other_checks": {
+    "decode": "PASS",
+    "format": "PASS",
+    "frames": "PASS",
+    "duration": "PASS",
+    "timeline": "PASS",
+    "dialogue": "PASS",
+    "audio_mix": "PASS",
+    "subtitles": "PASS",
+    "sidecars": "PASS",
+    "cues": "PASS",
+    "motion": "PASS",
+    "continuity": "PASS",
+    "captions": "PASS",
+    "sfx": "NOT_APPLICABLE"
+  },
+  "scope": "Exact C5 height-350 preview artifact only. Permits C5 milestone acceptance and C6 continuation with this declared deviation.",
+  "exclusions": [
+    "No global threshold change",
+    "No automatic acceptance of other artifacts or future failures",
+    "No report or failed-generation rewrite",
+    "No publication as technically verified",
+    "No independent editorial-quality approval implied",
+    "No merge, release, tag or Campaign D authorization"
+  ],
+  "publication_state": "failed; unchanged; no CURRENT pointer",
+  "evidence_checked": "Five preserved artifact digests match the original tracked evidence; exactly one failed mouth line and all other applicable checks PASS.",
+  "fresh_films": 0,
+  "creative_provider_calls": 0
+}

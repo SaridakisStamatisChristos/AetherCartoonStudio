@@ -1,5 +1,40 @@
 # Campaign C — current continuation checkpoint (2026-12-04)
 
+Campaign ACS-C-1.0; lifecycle **C6_IN_PROGRESS**. C5 accepted with one explicit
+USER_ACCEPTED_DEVIATION by the current owner. This changes acceptance authority,
+not the measured technical result. C6 is the first open milestone; C7-C14 not started.
+Branch campaign-c/c0-integration-baseline, draft PR #15. Acceptance documentation
+parent HEAD 308bb7aa87db9a422d3d060b2bf434b5313f4fbb; production code unchanged
+from 78cce1172a7262e31ef791432b76b8ea9679a995. Resolve later HEAD from Git.
+
+Owner acceptance: exact preserved C5 height-350 film SHA-256
+9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00, Amira
+scene-2 mouth contrast reported 4.99 against 5.0 grayscale levels (not milliseconds).
+Receipt: evidence/C5-owner-acceptance-20261204.json. Five artifact digests rechecked;
+exactly one failing mouth line; every other applicable A check PASS. No rounding,
+threshold change, report rewrite, new render or verified-film publication. Failed
+generation and absent CURRENT pointer preserved. Exception applies only to this
+artifact and C5 acceptance, not later artifacts or final qualification. Independent
+editorial quality remains UNVERIFIED. C5-EVIDENCE.md contains final requirement ledger.
+
+Exact remote HEAD 308bb7a: all four workflows completed/success, ordinary CI
+47296259555 all seven jobs green; paired 47296259349, voice 47296259536 and native
+catalog 47296259452 success. This is prior exact-head evidence, not CI for later edits.
+Existing installed ACE baseline 59e01db and isolated pin 47a402ba remain read-only;
+HyperFrames/pins unchanged. No provider calls/spend, merges, releases, tags or D.
+
+Next: implement C6 declarative shot intent mapped to actual pinned camera grammar;
+validate actual compiler timing and sampled native geometry, including negative
+controls. Read docs/CAMPAIGN-C.md section 9 and pinned b10/b117 camera contracts.
+No unsupported lens/framing capabilities, fabricated geometry or editorial claims.
+Pending: commit/push acceptance checkpoint, then C6 code and verification. Rollback:
+revert only feature-branch Studio changes while preserving all failed media/evidence
+and owner decision history. Campaign C14 is not achieved.
+
+## Historical checkpoint and superseding decisions
+
+# Campaign C — current continuation checkpoint (2026-12-04)
+
 Campaign ACS-C-1.0; lifecycle **BLOCKED_C5_MEDIA**. First unmet gate: C5 required
 real-film media verification. Last qualified milestone: C4 within recorded typed
 scope. C6-C14 NOT STARTED; no speculative implementation beyond this failed gate.
