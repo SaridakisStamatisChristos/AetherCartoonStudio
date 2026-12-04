@@ -1,3 +1,45 @@
+# Current C6 preview correction — 2026-12-04
+
+ACS-C-1.0; lifecycle **C6_TECHNICAL_LOCAL_PASS_PENDING_CI_EDITORIAL**.
+Branch campaign-c/c0-integration-baseline, draft PR #15. Latest candidate parent
+is d4f8d6c2f722ab414472deef6e000bcd9f758ae1; resolve subsequent HEAD from Git.
+
+Owner noticed that the qualification film repeated “Hello, Fern” twice. It was
+authored in both scenes, not duplicate playback. The second greeting is now removed.
+The first native scene render was reused; only the affected second scene rendered
+again. Corrected film: 15.541667 s, exactly two distinct spoken lines, greeting once.
+MP4 SHA-256: 870236a548f17bc156c85ede7fe58391f2228cbca7ee9d9bab043c6d963e2ba3.
+Generation: build/campaign-c/c6-flat-dialogue-corrected/film/generations/
+20261204-165822-566916-4f046b. All applicable A gates and 12 decoded-pixel,
+12 shifted-control and 12 visibility checks PASS. Old films/reports are preserved.
+
+Production code/pins are byte-identical to d4f8d6c. Six unchanged fixture documents
+were rederived and hash-matched; the changed group fixture passed fresh native
+compile/geometry/raster/negative checks. Current corpus totals: seven fixtures,
+425 subject samples, 16 native raster checks, 56 rejected geometry/time controls,
+three direction warnings. Evidence: evidence/C6-owner-dialogue-correction-20261204.json.
+Earlier C6-flat-camera-visibility.json remains historical; its 494-sample workload
+and repeated-greeting film are not silently relabeled as the corrected workload.
+One additional film/one new native renderer call occurred for this owner feedback;
+cumulative flat work is three films/five native scene renderer calls, including the
+preserved UNVERIFIED harness run. This correction was editorial, not score seeking.
+
+At parent d4f8d6c: hosted units Windows 764 pass/12 skips and Linux 757 pass/19 skips;
+offline Linux isolation and Windows monitoring jobs, C0 pair 47357748288, voice
+47357748258 and catalog 47357748300 succeeded. Ordinary 47357748211 cold/warm jobs
+were still running at this checkpoint, not passed. Synthetic merge
+4e121701327472376d7b934a67f0a38f27046b6f has the identical full tree to d4f8d6c.
+New candidate CI must be checked after push; do not transfer parent status.
+
+Pending operation: commit/push this fixture/evidence revision, inspect its exact CI,
+and record a human editorial disposition for the corrected film. Owner feedback
+on the earlier film is not acceptance of this revision. C6 closure/C7 remain gated.
+No runtime or verifier change, no thresholds/pins/dependency edits, providers/spend,
+merge/release/tag or Campaign D. Rollback reverts only this Studio fixture revision;
+retain all original media, reports and validated cache objects.
+
+## Prior C6 technical checkpoint — preserved
+
 # Campaign C — current continuation checkpoint (2026-12-04)
 
 Campaign ACS-C-1.0; lifecycle **C6_TECHNICAL_LOCAL_PASS_PENDING_CI_EDITORIAL**.

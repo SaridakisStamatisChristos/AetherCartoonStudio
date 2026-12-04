@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "campaign": "ACS-C-1.0",
+  "milestone": "C6",
+  "status": "LOCAL_TECHNICAL_PASS_EDITORIAL_PENDING",
+  "source_parent": "d4f8d6c2f722ab414472deef6e000bcd9f758ae1",
+  "owner_feedback": "i just see the phrase hello fern is repeated two times",
+  "cause": "Greeting was authored in both qualification scenes, not duplicated playback.",
+  "correction": "Remove the second greeting; preserve the first greeting, River reply, cast, voices, camera and pet action. Two-person dialogue fixture remains independently explicit.",
+  "previous_film_sha256": "0b8c32ac256ecab6b7d5fab894d936d46a7022f46f0d242053ada757da132efc",
+  "previous_generations_preserved": true,
+  "production_code_identical_to_parent": true,
+  "driver_sha256": "58f72f771dbb93fd5711dbbd10f0a7661704f4d0d293ddc5031106b01c8d4da5",
+  "unchanged_fixture_proofs": [
+    {
+      "fixture": "close-captions",
+      "document_sha256": "91a7e12bc94b0060c908e04d19526898975e1b793c5e3f022c954b2a8c324a20",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    },
+    {
+      "fixture": "moving-speaker",
+      "document_sha256": "9ce63a75957ad698942e7d44e74649c807a7693bc16435e44a77b4a9fb3aadf2",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    },
+    {
+      "fixture": "offscreen-reaction",
+      "document_sha256": "2cfb8740f561577f5ee0c1b9404df4de7fd9a7072341cef6a79d360577243cfd",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    },
+    {
+      "fixture": "narrator-set",
+      "document_sha256": "29b19de6243dfabc4b2e904355b49e8979274fd20f9c7a88979139d3102c4ab4",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    },
+    {
+      "fixture": "vertical-short",
+      "document_sha256": "bf87b2886b4e112bebf3806dc5f879dfd75f9d4b7c4ba33fba9750161101eaea",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    },
+    {
+      "fixture": "two-shot-dialogue",
+      "document_sha256": "dc53b1014a7daaf9b6a5288fcb6cce6355ae1783b5e830dca6cfbe49d14c4b1f",
+      "status": "EXACT_UNCHANGED_EFFECTIVE_DOCUMENT"
+    }
+  ],
+  "changed_fixture": {
+    "composition_sha256": "022cd608a7d04f8b6bd534aa7841efbf4bbceb4fd49f763ddb5867e73b57af8a",
+    "document_sha256": "7707cf2456029195fed58c5122bd5691a382a5ed7de8853c436fe3c0358a7f14",
+    "fixture": "group-pet",
+    "geometry": "PASS",
+    "geometry_negative_controls": [
+      {
+        "control": "clipping",
+        "diagnostics": [
+          "REQUIRED_SUBJECT_CLIPPED"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "hidden",
+        "diagnostics": [
+          "REQUIRED_SUBJECT_UNMEASURABLE"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "caption_overlap",
+        "diagnostics": [
+          "CAPTION_SAFE_ZONE_CONFLICT"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "time",
+        "diagnostics": [
+          "SHOT_TRACE_SAMPLE_COVERAGE"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "aspect",
+        "diagnostics": [
+          "SHOT_TRACE_SCENE_OR_ASPECT_MISMATCH"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "coverage",
+        "diagnostics": [
+          "SHOT_TRACE_SAMPLE_COVERAGE"
+        ],
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "wrong_target",
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "zero_duration",
+        "outcome": "REJECTED"
+      },
+      {
+        "control": "screen_order_flip",
+        "outcome": "WARNED"
+      }
+    ],
+    "native_raster": "PASS",
+    "native_shots": [],
+    "opaque_controls": [
+      {
+        "actor": "amira",
+        "explicit_occluded_policy": "PASS",
+        "frame": 102,
+        "visible_fraction": 0.0,
+        "visible_policy": "FAIL"
+      },
+      {
+        "actor": "river",
+        "explicit_occluded_policy": "PASS",
+        "frame": 102,
+        "visible_fraction": 0.0,
+        "visible_policy": "FAIL"
+      },
+      {
+        "actor": "fern",
+        "explicit_occluded_policy": "PASS",
+        "frame": 102,
+        "visible_fraction": 0.0,
+        "visible_policy": "FAIL"
+      }
+    ],
+    "plan_sha256": "77736d16dbb5c11f18fe9ea57238079b8ad1b1bcf048c8a4a69a878d35675d0b",
+    "raster_checks": 3,
+    "subject_samples": 111,
+    "trace_sha256": "a2e1c97862e4c5158baed47f28611d0409c7dfa3930d446c0435adc534d59745"
+  },
+  "corpus_totals": {
+    "fixtures": 7,
+    "subject_samples": 425,
+    "native_raster_checks": 16,
+    "geometry_negative_controls_rejected": 56,
+    "screen_order_flips_warned": 3
+  },
+  "new_film": {
+    "a_checks": {
+      "audio_mix": "PASS",
+      "captions": "PASS",
+      "continuity": "PASS",
+      "cues": "PASS",
+      "decode": "PASS",
+      "dialogue": "PASS",
+      "duration": "PASS",
+      "format": "PASS",
+      "frames": "PASS",
+      "motion": "PASS",
+      "mouth": "PASS",
+      "sfx": "NOT_APPLICABLE",
+      "sidecars": "PASS",
+      "subtitles": "PASS",
+      "timeline": "PASS"
+    },
+    "ace_revision": "47a402ba45d2af7a6d1b26669025c79fb0835eb2",
+    "catalog_sha256": "be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b55852",
+    "creative_provider_calls": 0,
+    "editorial_status": "UNVERIFIED",
+    "film_pixels": [
+      {
+        "patches": 3,
+        "rejected_shift_controls": 3,
+        "scene": "close-captions",
+        "status": "PASS",
+        "visibility": 3
+      },
+      {
+        "patches": 9,
+        "rejected_shift_controls": 9,
+        "scene": "group-pet",
+        "status": "PASS",
+        "visibility": 9
+      }
+    ],
+    "film_sha256": "870236a548f17bc156c85ede7fe58391f2228cbca7ee9d9bab043c6d963e2ba3",
+    "fresh_films": 1,
+    "manifest_sha256": "fc9e17c762cc1a200dd39ef70999ae2475aea5d73ca35185e0162cd58e03da6b",
+    "media_status": "PASS",
+    "publication_state": "verified",
+    "schema_version": 1,
+    "verify_sha256": "f6b96c115a3f3a22525292640e0ae5f7cb5fed97021210cf6e384d68a4397987"
+  },
+  "film_generation": "build/campaign-c/c6-flat-dialogue-corrected/film/generations/20261204-165822-566916-4f046b",
+  "duration_seconds": 15.541667,
+  "compiled_lines": [
+    {
+      "start": 0.6,
+      "end": 3.22,
+      "text": "Hello, Fern. Shall we explore the garden?",
+      "scene": "close-captions",
+      "who": "amira"
+    },
+    {
+      "start": 7.308,
+      "end": 10.018,
+      "text": "Fern found the path. Let us follow together.",
+      "scene": "group-pet",
+      "who": "river"
+    }
+  ],
+  "greeting_occurrences": 1,
+  "fresh_films_this_correction": 1,
+  "new_native_scene_renderer_calls": 1,
+  "reused_native_scene_renders": 1,
+  "cumulative_flat_work": {
+    "fresh_films": 3,
+    "native_scene_renderer_calls": 5,
+    "includes_preserved_unverified_harness_run": true
+  },
+  "creative_provider_calls": 0,
+  "threshold_changes": 0,
+  "dependency_changes": 0,
+  "editorial_status": "PENDING_REVIEW_OF_CORRECTED_FILM",
+  "validation": {
+    "command": "c6_flat_qualify.py <preserved-source> build/campaign-c/c6-flat-dialogue-corrected --ace-root <same-isolated-pin> --cache cache --build-root <same-validated-compositions> --only close-captions group-pet --render",
+    "exit": 0,
+    "greeting_count_assertion": "PASS",
+    "unchanged_runtime_hash_assertions": "PASS",
+    "unchanged_fixture_document_assertions": 6
+  },
+  "hosted_ci": "New candidate required after commit/push; parent has passed units/offline/C0/catalog/voice while cold/warm jobs remain pending at this checkpoint.",
+  "limits": [
+    "Prior unit/SDK/package evidence applies to byte-identical runtime; it is not falsely relabeled as fresh execution.",
+    "No automatic editorial acceptance or C7 activation.",
+    "Original qualification evidence and all failed/unverified films remain unchanged."
+  ]
+}

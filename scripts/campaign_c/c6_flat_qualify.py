@@ -42,8 +42,7 @@ def fixtures(library):
     solo=dict(copy.deepcopy(base),id='close-captions')
     group={'id':'group-pet','captions':False,'background':base['background'],
            'characters':[{'name':'amira','x':500},{'name':'river','x':1400},{'name':'fern','x':960}],
-           'script':[{'who':'amira','say':GREETING,'do':['wave']},
-                     {'who':'river','say':REPLY,'do':['wave']},
+           'script':[{'who':'river','say':REPLY,'do':['wave']},
                      {'who':'fern','do':[['express','happy',1]]}]}
     moving=copy.deepcopy(base);moving.update(id='moving-speaker',captions=False)
     moving['script'][0]['do']=[['walk',2,60],'wave']
@@ -57,9 +56,11 @@ def fixtures(library):
     portrait=copy.deepcopy(base);portrait.update(id='vertical-short',captions=False)
     portrait['characters'][0]['x']=540
     pair=copy.deepcopy(group);pair.update(id='two-shot-dialogue',captions=True)
-    pair['characters']=pair['characters'][:2];pair['script']=pair['script'][:2]
+    pair['characters']=pair['characters'][:2]
+    pair['script']=[{'who':'amira','say':GREETING,'do':['wave']},
+                    {'who':'river','say':REPLY,'do':['wave']}]
     cases=[(solo,['close_up'],['amira'],'face',1920,1080),
-           (group,['static']*3,['amira','river','fern'],'action',1920,1080),
+           (group,['static']*2,['amira','river','fern'],'action',1920,1080),
            (moving,['wide'],['amira'],'action',1920,1080),
            (reaction,['reaction','static'],['river'],'face',1920,1080),
            (narrator,['static']*2,['amira','river','fern'],'action',1920,1080),

@@ -298,3 +298,25 @@ contact HTML and prior failures remain under ignored `build/campaign-c/`.
 The requested bridge and remaining technical visibility work are implemented.
 Full C6 closure still requires the separate editorial disposition and candidate
 hosted results. C7–C14 remain gated. No merge, release, tag or Campaign D authority.
+
+
+## Owner preview correction — current film
+
+The owner observed that the 21.3-second qualification film repeated “Hello, Fern”.
+The fixture authored the greeting in both scenes. Its second occurrence was removed;
+the two-shot corpus fixture retains its independently explicit two-person dialogue.
+The corrected 15.541667-second film contains one greeting and River's reply. The
+first native render was reused; only the changed second scene was rendered again.
+Every applicable A gate, twelve decoded patches/shift controls and twelve visibility
+checks pass. Corrected film SHA-256:
+`870236a548f17bc156c85ede7fe58391f2228cbca7ee9d9bab043c6d963e2ba3`.
+
+This is a new fixture revision: current geometry workload is 425 subject samples
+(the shortened group has 111 instead of 180); the seven-fixture raster/control
+counts are unchanged. Six effective fixture documents and all production source
+hashes match the preceding candidate. Earlier films, reports and the 494-sample
+receipt remain unchanged. This owner feedback led to one additional film and one
+native scene renderer call; cumulative flat work is three films/five renderer calls.
+No runtime, verifier, threshold or dependency changed. See
+`evidence/C6-owner-dialogue-correction-20261204.json`. Exact new-candidate CI and
+human editorial disposition of this corrected film remain separate open gates.
