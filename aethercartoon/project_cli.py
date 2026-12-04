@@ -18,6 +18,8 @@ def register(parser):
     register_review(sub.add_parser("plan-revise",help="create a separate manual proposal revision"))
     register_commit(sub.add_parser("plan-commit",help="commit reviewed authored plan; approval separate"))
     register_measure(sub.add_parser("voice-measure",help="measure existing local PCM WAV"))
+    from .series_cli import register as register_series
+    register_series(sub.add_parser("series",help="local immutable series and continuity"))
     for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)

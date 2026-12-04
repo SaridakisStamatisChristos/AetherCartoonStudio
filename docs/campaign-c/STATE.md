@@ -91,3 +91,6 @@ Exact C2 head b5c462984d08632c49d2708a2afff395da9f2782 passed 47208809001 and 47
 
 ## C3 voice qualification repair
 9d73f3743d8b477540912f65a4ea389ac2c7c938 passed ordinary CI and scope but failed voice-only workflow 47278577451 during lazy SSL import because socket.socket was replaced by a function. Correct with process-local audit guard preserving socket class plus existing Linux network namespace, and fresh-process regression. Pinned model/dependency verification had succeeded; no calibration artifact yet. C3 closure requires corrected CI and nine actual samples. No main changes or merges.
+
+## C3 verified; C4 first slice
+Exact d3e2116beedb406f5a958c862bfd1e66db2b2949 green (CI 47279632967: 634 Windows/627 Linux passes, zero failures; C0 scope 47279633036; voice-only 47279632928). Downloaded artifact 15814299047, verified three evidence digests and nine actual fresh CPU clips. C3 structured gate passes within implemented scope, live model editorial quality unverified/conditional; actual production dialogue reconciliation C7/C8. See C3-VOICE-EVIDENCE.md. C4 begins: pure typed event projection, separate timelines, series transactional episode history, explicit fork and context slice. C4 IN_PROGRESS. No render, no API calls, no merges.

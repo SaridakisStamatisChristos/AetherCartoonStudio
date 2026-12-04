@@ -34,6 +34,8 @@ C1_ALLOWED = {
     "aethercartoon/narrative_planner.py", "aethercartoon/narrative_cli.py",
     "aethercartoon/narrative_review.py", "tests/test_narrative_review.py",
     "aethercartoon/narrative_voice.py", "tests/test_narrative_qualification.py", ".github/workflows/campaign-c3-voice.yml",
+    "aethercartoon/canon.py", "aethercartoon/series_store.py", "aethercartoon/series_cli.py",
+    "tests/test_canon.py", "docs/campaign-c/C4-CANON.md", "docs/campaign-c/C3-VOICE-EVIDENCE.md",
     "tests/test_narrative_planner.py", "docs/campaign-c/C3-NARRATIVE.md",
     "docs/campaign-c/C2-PROVIDERS.md",
     "aethercartoon/project_schema.py", "aethercartoon/project_store.py", "aethercartoon/project_cli.py",
