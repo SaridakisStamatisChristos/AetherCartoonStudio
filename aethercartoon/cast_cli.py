@@ -21,6 +21,7 @@ def register(parser):
             p.add_argument("--speech",action="store_true")
             p.add_argument("--identity")
             p.add_argument("--prefer",nargs="*",default=[])
+            p.add_argument("--scene-mode",choices=("catalog","flat","native-world"),default="catalog")
         elif name=="lock":
             p.add_argument("choices",type=Path)
             p.add_argument("destination",type=Path)
@@ -54,7 +55,7 @@ def execute(a):
         write_new(a.destination,raw)
         result={"ace_commit":c.commit,"sha256":c.sha256,"characters":len(c.characters)}
     elif a.cast_command=="select":
-        result=c.select(species=a.species,actions=a.actions,speech=a.speech,identity=a.identity,preferences=a.prefer)
+        result=c.select(species=a.species,actions=a.actions,speech=a.speech,identity=a.identity,preferences=a.prefer,scene_mode=a.scene_mode)
     else:
         from .tts import SpeechEngine
         engine=SpeechEngine(s)

@@ -134,3 +134,14 @@ Exact d84fbcd91573151f276e749ea78013c936ad8779 green: 661 Windows/654 Linux pass
 
 ## C4 verified; C5 first slice
 Exact 8cf16260ee646043fb95589719ebedfd3182f56f ordinary CI 47283108480 green, 668 Windows/661 Linux passed, zero failures; scope 47283108431 and voice 47283108458 green. C4 implemented continuity contracts qualified within typed subset, not full production. Original C5 spec section 8 reopened. C5 starts pinned catalog export, deterministic ranking and identity/voice locks. Separate no-render catalog qualification job tests actual pinned checkout; scoped CI remains required. C5 IN_PROGRESS; safe asset import, variants and actual previews outstanding. No main/ACE modifications or merges.
+
+## C5 actual compiler admission repair
+
+Candidate e64b916 native CI passed; full ordinary CI still under inspection. Actual
+voice previews succeeded, but the first film compile rejected fox givePaw in a
+native world before any render. Preserved failure; no video produced. C5 resolver
+now derives and pins the real world action admission guard rather than presenting
+all rig actions as world-compatible. Fixture greeting intentionally uses supported
+express(happy,1), and real-pin negative control preserves givePaw rejection.
+C5 remains IN_PROGRESS; new candidate CI and one-film media gate pending. C6 not
+started. No dependency writes, pin changes, provider traffic, merge or release.

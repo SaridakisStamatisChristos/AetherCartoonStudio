@@ -28,8 +28,11 @@ def bind_scene(catalog: Catalog, lock: dict, scene: dict, voices: list[str], eng
         if row["mark"] not in ("center", "partner", "seat", "interaction"):
             raise AetherError("ANCHOR_UNSUPPORTED_BY_STUDIO")
         actor = actors[who]
-        S.number(row["height"], "actor height", lo=100, hi=300 if actor["pin"]["kind"]=="mechanical" else 350)
         receipt = validate_appearance(catalog, actor, row["appearance"], row["actions"], row["speech"])
+        available=catalog.actions(catalog.characters[actor["pin"]["digest"]],"native-world")
+        if not set(row["actions"])<=set(available):
+            raise AetherError("WORLD_ACTION_UNSUPPORTED")
+        S.number(row["height"], "actor height", lo=100, hi=300 if actor["pin"]["kind"]=="mechanical" else 350)
         point = positions[row["mark"]]
         # Native set's own clearance contract: 24 world units around a ground
         # anchor. This is placement clearance, not silhouette/animation proof.

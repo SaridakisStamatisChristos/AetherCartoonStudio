@@ -49,3 +49,19 @@ Limits: same-assistant review is not independent replication/editorial acceptanc
 no live provider behavior or artistic quality qualified. Native scenery does not
 imply handheld interactions. Imported artwork is PNG-only; pronunciation rewriting
 unsupported. Full final C12/C13 qualification remains required. No merge/release/tag.
+
+## First real compile finding
+
+At exact e64b916fa4273718208c8c19a78b2916adf7906d, actual CPU voice previews
+succeeded, then native compilation rejected `givePaw` in a pinned world scene:
+`world native action not qualified: givePaw`. No video rendered. Private failed
+candidate and logs retained in ignored build/campaign-c/c5-media-e64b916.
+Root cause: rig capability export was broader than the scene-specific compiler
+admission guard. Earliest invalidated phase: C5 effective capability specification.
+Repair derives the actual allowlist from the pinned tools/scenelib/world.py AST,
+binds its source digest in the catalog, filters native-world selection and rejects
+world-incompatible actions at scene binding. No dependency or media gate changed.
+A real-pin negative control now requires givePaw to be missing in native-world mode.
+The authored qualification fixture explicitly uses native express(happy,1) as the
+fox's greeting response; full givePaw remains a flat-scene capability, not a world
+claim. Existing failed attempt is not relabeled PASS. New exact-head CI/media needed.

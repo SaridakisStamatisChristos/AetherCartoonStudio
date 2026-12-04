@@ -129,6 +129,7 @@ def test_project_cast_edit_requires_explicit_change_and_reapproval(tmp_path):
 
 def scene_catalog():
     v=fixture().raw
+    v["production"]={"native_world_actions":["idle","walk"],"world_adapter_sha256":"d"*64}
     v["environments"][0]["marks"]=["center","partner","seat"]
     v["environments"][0]["geometry"]={"marks":[{"id":"center","x":0,"z":0},
         {"id":"partner","x":100,"z":0},{"id":"seat","x":10,"z":0}],
@@ -162,3 +163,17 @@ def test_scene_binding_ground_clearance_prop_anchor_and_access():
         bad=copy.deepcopy(scene);mutate(bad)
         with pytest.raises(AetherError,match=code):
             bind_scene(c,lock,bad,["af_heart"],{})
+
+
+def test_scene_mode_intersects_declared_and_compiler_admitted_actions():
+    from aethercartoon.cast_scenes import bind_scene
+    c=scene_catalog()
+    c.production["native_world_actions"]=["idle"]
+    assert c.select(species="human",actions=["walk"],speech=True,scene_mode="native-world")["status"]=="MISSING_CAPABILITY"
+    assert c.select(species="human",actions=["walk"],speech=True,scene_mode="flat")["status"]=="MATCH"
+    assert c.select(species="human",actions=["idle"],speech=True,scene_mode="native-world")["candidates"][0]["actions"]==["idle"]
+    lock=lock_cast(c,[choice(c)],["af_heart"],{})
+    scene=scene_fixture(c,lock)
+    scene["actors"][0]["actions"]=["walk"]
+    with pytest.raises(AetherError,match="WORLD_ACTION_UNSUPPORTED"):
+        bind_scene(c,lock,scene,["af_heart"],{})

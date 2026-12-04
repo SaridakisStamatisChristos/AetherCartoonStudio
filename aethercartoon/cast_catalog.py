@@ -5,6 +5,7 @@ full definitions and paths. No provider, renderer or dependency mutation.
 """
 from __future__ import annotations
 import copy
+import ast
 import os
 from pathlib import Path
 import subprocess
@@ -44,6 +45,23 @@ def load_catalog(settings=None,*,variants=()):
     raw=_run(["node",str(Path(__file__).with_name("cast_catalog.mjs")),str(root)],root,90,
              input=canonical(requests))
     value=decode(raw,MAX_CATALOG)
+    # The rig registry is broader than Studio's admitted world bridge. Recover
+    # its actual declarative guard without importing/executing Python code.
+    bridge=(root/"tools/scenelib/world.py").read_bytes()
+    if len(bridge)>MAX_CATALOG:
+        raise AetherError("WORLD_ADAPTER_LIMIT")
+    try:
+        tree=ast.parse(bridge.decode("utf-8"))
+        admissions=[n.comparators[0] for n in ast.walk(tree) if isinstance(n,ast.Compare) and
+                    isinstance(n.left,ast.Name) and n.left.id=="action" and len(n.ops)==1 and
+                    isinstance(n.ops[0],ast.NotIn) and len(n.comparators)==1 and
+                    isinstance(n.comparators[0],ast.Tuple)]
+        if len(admissions)!=1 or not all(isinstance(n,ast.Constant) and type(n.value) is str for n in admissions[0].elts):
+            raise AetherError("WORLD_ADAPTER_ADMISSION_UNKNOWN")
+        actions=[n.value for n in admissions[0].elts]
+    except (SyntaxError,UnicodeError):
+        raise AetherError("WORLD_ADAPTER_ADMISSION_UNKNOWN") from None
+    value["production"]={"native_world_actions":actions,"world_adapter_sha256":sha(bridge)}
     return Catalog(value,head)
 
 
@@ -85,7 +103,8 @@ class Catalog:
         S.string(commit,"ACE commit",min_len=40,max_len=40)
         if any(c not in "0123456789abcdef" for c in commit):
             raise AetherError("invalid ACE commit")
-        fields(value,"schema_version characters environments props cameras wardrobe","ACE catalog")
+        S.obj(value,"ACE catalog",required=set("schema_version characters environments props cameras wardrobe".split()),
+              allowed=set("schema_version characters environments props cameras wardrobe production".split()))
         if type(value["schema_version"]) is not int or value["schema_version"]!=1:
             raise AetherError("unsupported ACE catalog")
         self.commit=commit
@@ -114,6 +133,11 @@ class Catalog:
         self.props=self._index(value["props"],"props")
         self.cameras=self._index(value["cameras"],"cameras")
         self.wardrobe=self._index(value["wardrobe"],"wardrobe")
+        self.production=copy.deepcopy(value.get("production",{}))
+        if self.production:
+            fields(self.production,"native_world_actions world_adapter_sha256","production admissions")
+            _names(self.production["native_world_actions"],"native world actions")
+            digest(self.production["world_adapter_sha256"],"world adapter digest")
         self.sha256=sha(canonical(value,MAX_CATALOG))
 
     @staticmethod
@@ -127,19 +151,24 @@ class Catalog:
             out[k]=copy.deepcopy(row)
         return out
 
-    def select(self,*,species,actions,speech,identity=None,preferences=(),used=(),limit=8):
+    def select(self,*,species,actions,speech,identity=None,preferences=(),used=(),limit=8,scene_mode="catalog"):
         ident(species,"required species")
         required=set(_names(actions,"required actions"))
         S.boolean(speech,"speech")
         if identity is not None:
             ident(identity,"required identity")
         S.integer(limit,"candidate limit",lo=1,hi=MAX_CANDIDATES)
+        if scene_mode not in ("catalog","flat","native-world"):
+            raise AetherError("SCENE_MODE_UNSUPPORTED")
         preferred=set(preferences)
         occupied=set(used)
         candidates=[]
         for k,r in self.characters.items():
             p=r["pin"]
-            if r["species"]!=species or not required<=set(r["actions"]) or (speech and not r["speech"]):
+            if scene_mode=="flat" and p["kind"]=="mechanical":
+                continue
+            available=self.actions(r,scene_mode)
+            if r["species"]!=species or not required<=set(available) or (speech and not r["speech"]):
                 continue
             if identity is not None and p["characterId"]!=identity:
                 continue
@@ -148,11 +177,20 @@ class Catalog:
             score=(p["characterId"] in occupied,-len(preferred&set(r["tags"])),p["characterId"],p["kind"],k)
             candidates.append((score,{"ace_id":p["characterId"],"definition_sha256":k,
                 "kind":p["kind"],"species":r["species"],"label":r["label"],
-                "actions":list(r["actions"]),"slots":list(r["slots"]),"speech":r["speech"],"tags":list(r["tags"])}))
+                "actions":available,"slots":list(r["slots"]),"speech":r["speech"],"tags":list(r["tags"])}))
         if not candidates:
             return {"status":"MISSING_CAPABILITY","species":species,"actions":sorted(required),
                     "speech":speech,"identity":identity,"candidates":[]}
         return {"status":"MATCH","candidates":[v for _,v in sorted(candidates,key=lambda x:x[0])[:limit]]}
+
+    def actions(self,row,scene_mode):
+        if scene_mode=="native-world" and row["pin"]["kind"]!="mechanical":
+            if not self.production:
+                raise AetherError("WORLD_ADAPTER_ADMISSION_UNKNOWN")
+            return sorted(set(row["actions"])&set(self.production["native_world_actions"]))
+        if scene_mode=="flat" and row["pin"]["kind"]=="mechanical":
+            return []
+        return list(row["actions"])
 
     def environment(self,selection,*,marks,props):
         env=validate_environment(selection,"environment selection")

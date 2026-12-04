@@ -50,9 +50,12 @@ def native_checks(settings):
     expected={"ace_b7_amira","ace_b8_fern","ace_b82_atlas","ace_b82_beacon"}
     if not expected<={r["pin"]["characterId"] for r in base.characters.values()}:
         raise AetherError("C5_REQUIRED_PINNED_IDENTITIES_MISSING")
+    if base.select(species="red_fox",actions=["givePaw"],speech=False,scene_mode="native-world")["status"]!="MISSING_CAPABILITY":
+        raise AetherError("C5_WORLD_ACTION_OVERCLAIM")
     return catalog, variants, costume, {"base_catalog_sha256":base.sha256,"catalog_sha256":catalog.sha256,
         "ace_commit":catalog.commit,"characters":len(catalog.characters),"variants":variants,
-        "deterministic_native_variants":"PASS","invalid_native_variant":"REJECTED"}
+        "deterministic_native_variants":"PASS","invalid_native_variant":"REJECTED",
+        "world_action_negative_control":"REJECTED","production_admissions":base.production}
 
 
 def media_checks(settings,catalog,variants,costume,work):
@@ -91,7 +94,7 @@ def media_checks(settings,catalog,variants,costume,work):
         selection={"schemaVersion":1,"id":environment,"assetDigest":env["assetDigest"],"aspect":"16:9","lighting":"day"}
         placements=[{"id":who,"appearance":{"identity_sha256":by_id[who]["identity_sha256"],
                          "costume":costume if who=="amira" and index==1 else None},
-                     "actions":["givePaw"] if who=="fern" else ["wave"],"speech":who!="fern",
+                     "actions":["express"] if who=="fern" else ["wave"],"speech":who!="fern",
                      "mark":mark,"height":150 if who=="fern" else 260}
                     for who,mark in [("amira","center"),("river","partner"),("fern","interaction")]]
         request={"id":"scene-"+str(index+1),"environment":selection,"actors":placements,"props":[]}
@@ -100,7 +103,7 @@ def media_checks(settings,catalog,variants,costume,work):
             "characters":[{"name":p["id"],"mark":p["mark"],**({"costume":costume} if p["appearance"]["costume"] else {})}
                           for p in placements],
             "script":[{"who":"amira","say":"Hello, Fern. Shall we explore the garden?" if index==0 else "We are home, Fern. Thank you for exploring.","do":["wave"]},
-                      {"who":"fern","do":["givePaw"]},
+                      {"who":"fern","do":[["express","happy",1]]},
                       {"who":"river","say":"Fern found the path. Let us follow together." if index==0 else "The same friends will return for another adventure.","do":["wave"]}]})
     # Negative controls are bound to real pins, never fabricated rendered media.
     tampered=copy.deepcopy(lock);tampered["actors"][0]["voice"]="am_puck"
@@ -146,7 +149,15 @@ def main():
                    "network_boundary":"offline configuration; isolation requires external OS enforcement",
                    "rendered_films":0,"media_status":"UNVERIFIED"})
     if args.render:
-        report.update(media_checks(settings,catalog,variants,costume,work))
+        try:
+            report.update(media_checks(settings,catalog,variants,costume,work))
+        except Exception as exc:
+            # Preserve native report and failure classification without leaking
+            # private tool paths/messages into the public evidence artifact.
+            report.update({"media_status":"FAIL","failure_class":type(exc).__name__,
+                           "elapsed_seconds":round(time.monotonic()-start,3)})
+            write_new(work/"c5-evidence.json",canonical(report,8*1024*1024))
+            raise
     report["elapsed_seconds"]=round(time.monotonic()-start,3)
     # A reports can contain source paths. Public record keeps only status and
     # gate outcomes; complete private logs remain in the caller's scratch root.
