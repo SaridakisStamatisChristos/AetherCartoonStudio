@@ -40,17 +40,21 @@ Windows offline configuration/monitoring is not enforced isolation.
 
 Exact 78cce11 hosted units: Windows 691 passed/11 skipped; Linux 684 passed/18 skipped,
 702 collected each, zero failures. Native catalog/variant workflow 47291754486,
-C0 paired 47291754485 and voice-only 47291754496 success. Full ci 47291754490:
-units/classifier and both offline jobs passed; Windows/Linux cold-warm jobs still
-pending final inspection. No transfer of partial CI to a completed full-suite claim.
+C0 paired 47291754485 and voice-only 47291754496 success. Full ci 47291754490: all seven jobs success. Cold/warm E2E Windows and Linux each
+8 passed/zero skips (1421.85s and 1555.29s); each offline job 1 passed/zero skips,
+with the other platform's test explicitly deselected. C0 paired artifact independently
+downloaded/hash-checked and comparison PASS. These results qualify exact production
+code 78cce11, not the failed C5 preview or any release claim.
 Local broad working candidate: 690 passed/11 skipped; final cast/transition focus
 17 passed. Latest reporting-only fix: two narrow tests pass, actual failed completed
 film count/status preserved, private verification detail excluded from public record.
 
-Pending operations: let 78cce11 full CI finish without cancelling its in-flight real
-jobs; inspect exact results; commit/push this checkpoint and reporting-only correction.
-Reporting changes do not change production media; any new head CI remains explicitly
-unverified until inspected. Rollback: preserve original/failed media and old cache
+Checkpoint parent 46e087b4515ce96840fe27281ff24972b5f94168 contains the reporting-only
+correction and two tests (19 combined focused tests passed). Current HEAD is the
+following evidence checkpoint; resolve it from Git. Production files and lock are
+byte-identical to qualified 78cce11. Pending operation at write: push checkpoint;
+then inspect any newly triggered CI without transferring exact-head status. C5
+remains BLOCKED regardless of green CI. No local processes or renders pending. Rollback: preserve original/failed media and old cache
 entries; revert only feature-branch Studio changes if needed, never reset main or
 user/dependency worktrees. Campaign C14 is not achieved; no readiness/release claim.
 

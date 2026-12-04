@@ -431,5 +431,48 @@
     "hyperframes_cli": "0.9.52",
     "rhubarb": "1.14.0"
   },
-  "lock_sha256": "2b325b4c5ece7e2cd00337afe5ebc53ca77fbedb7e79e37d87373cacad884203"
+  "lock_sha256": "2b325b4c5ece7e2cd00337afe5ebc53ca77fbedb7e79e37d87373cacad884203",
+  "ci": {
+    "studio_revision": "78cce1172a7262e31ef791432b76b8ea9679a995",
+    "run_id": 47291754490,
+    "status": "success",
+    "successful_jobs": 7,
+    "windows_units": {
+      "passed": 691,
+      "skipped": 11,
+      "failed": 0
+    },
+    "linux_units": {
+      "passed": 684,
+      "skipped": 18,
+      "failed": 0
+    },
+    "windows_e2e": {
+      "passed": 8,
+      "skipped": 0,
+      "seconds": 1421.85
+    },
+    "linux_e2e": {
+      "passed": 8,
+      "skipped": 0,
+      "seconds": 1555.29
+    },
+    "windows_offline": {
+      "passed": 1,
+      "skipped": 0,
+      "deselected": 1,
+      "boundary": "monitoring only"
+    },
+    "linux_offline": {
+      "passed": 1,
+      "skipped": 0,
+      "deselected": 1,
+      "boundary": "OS-enforced network isolation"
+    },
+    "paired_run": 47291754485,
+    "paired_artifact_sha256": "73a7c860c63f9741b7f87fa1f70338fded2f2a01ddba2fbb798bd49e5a5b9ccd",
+    "native_catalog_run": 47291754486,
+    "voice_run": 47291754496,
+    "limitation": "green CI does not override the failed C5 preview gate"
+  }
 }

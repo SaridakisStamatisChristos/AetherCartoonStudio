@@ -153,3 +153,20 @@ archive SHA-256 73a7c860c63f9741b7f87fa1f70338fded2f2a01ddba2fbb798bd49e5a5b9ccd
 matches the GitHub artifact digest. comparison.json status PASS, failures=[],
 acceptance differences=[]; scope remains owner-approved Linux one-fixture pair.
 Other five fixtures and Windows pair remain explicitly deferred, not passed.
+
+## Full production-code CI closed; C5 media still FAIL
+
+Exact 78cce1172a7262e31ef791432b76b8ea9679a995 ordinary run 47291754490 completed
+successfully with all seven jobs executed/successful. Windows E2E: 8 passed,
+zero skips, 1421.85 seconds. Linux E2E: 8 passed, zero skips, 1555.29 seconds.
+Each platform offline job: 1 passed, zero skips, one other-platform test explicitly
+deselected (105.69s Windows monitoring; 126.37s Linux enforced isolation). Unit
+counts remain 691/11 Windows and 684/18 Linux. No failures. Paired, voice and native
+workflows also completed successfully. Baseline compatibility is technical evidence,
+not C5 media acceptance. The failed contrast observation remains unchanged.
+
+Reporting/evidence checkpoint parent 46e087b includes no production-code or dependency
+change relative to 78cce11; only qualifier failure accounting, two reporting tests,
+state and sanitized evidence. Combined cast/transition/reporting local check: 19
+passed, zero failures, 9.06 seconds. New remote checkpoint CI remains unverified
+until inspected; no final Campaign C or release-candidate qualification claimed.
