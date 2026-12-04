@@ -18,9 +18,9 @@ MAX_CANDIDATES=32
 LANGUAGES=("en-us","en-gb")
 
 
-def _run(args,root,timeout=30):
+def _run(args,root,timeout=30,input=None):
     try:
-        p=subprocess.run(args,cwd=root,capture_output=True,timeout=timeout,check=True)
+        p=subprocess.run(args,cwd=root,input=input,capture_output=True,timeout=timeout,check=True)
     except (OSError,subprocess.SubprocessError) as e:
         raise AetherError("ACE catalog command failed: "+type(e).__name__) from None
     if len(p.stdout)>MAX_CATALOG:
@@ -28,7 +28,7 @@ def _run(args,root,timeout=30):
     return p.stdout
 
 
-def load_catalog(settings=None):
+def load_catalog(settings=None,*,variants=()):
     s=settings or Settings(offline=True)
     root=s.require_char_root()
     if root.is_symlink():
@@ -37,12 +37,34 @@ def load_catalog(settings=None):
     if head!=s.char_commit_pinned:
         raise AetherError("ACE_PIN_MISMATCH")
     # Reject relevant tracked modifications and untracked executable inputs.
-    relevant=["foundry","runtime","characters","dist","vendor","configs","tools"]
+    relevant=["foundry","runtime","characters","dist","vendor","configs","tools","package.json"]
     if _run(["git","status","--porcelain","--untracked-files=all","--",*relevant],root):
         raise AetherError("ACE_DIRTY")
-    raw=_run(["node",str(Path(__file__).with_name("cast_catalog.mjs")),str(root)],root,90)
+    requests=validate_variants(list(variants))
+    raw=_run(["node",str(Path(__file__).with_name("cast_catalog.mjs")),str(root)],root,90,
+             input=canonical(requests))
     value=decode(raw,MAX_CATALOG)
     return Catalog(value,head)
+
+
+def validate_variants(requests):
+    for row in S.arr(requests,"native variants",max_len=24):
+        S.obj(row,"native variant",required={"mode"})
+        if row["mode"]=="seeded":
+            fields(row,"mode seed character_id label","seeded variant")
+            S.integer(row["seed"],"variant seed",lo=0,hi=2**32-1)
+            ident(row["character_id"],"variant identity")
+            if not row["character_id"].startswith("ace_"):
+                raise AetherError("VARIANT_ID_NAMESPACE")
+            text(row["label"],"variant label",128)
+        elif row["mode"] in ("wardrobe","visual"):
+            fields(row,"mode base_sha256 "+("wardrobe" if row["mode"]=="wardrobe" else "selection"),"appearance variant")
+            digest(row["base_sha256"],"variant base")
+            S.obj(row.get("wardrobe",row.get("selection")),"native variant data")
+        else:
+            raise AetherError("VARIANT_MODE_UNSUPPORTED")
+        canonical(row)
+    return requests
 
 
 def _names(values,path):
@@ -190,6 +212,9 @@ def validate_locked(catalog,lock,installed_voices,voice_engine):
     fields(lock,"schema_version actors warnings","cast lock")
     if type(lock["schema_version"]) is not int or lock["schema_version"]!=1:
         raise AetherError("CAST_VERSION")
+    rows=S.arr(lock["actors"],"cast actors",min_len=1,max_len=24)
+    for r in rows:
+        validate_actor(catalog,r)
     choices=[{"id":r["id"],"definition_sha256":r["pin"]["digest"],"voice":r["voice"],
               "language":r["language"],"speed":r["speed"]} for r in lock["actors"]]
     if lock_cast(catalog,choices,installed_voices,voice_engine)!=lock:
@@ -197,14 +222,25 @@ def validate_locked(catalog,lock,installed_voices,voice_engine):
     return lock
 
 
+def validate_actor(catalog,actor):
+    fields(actor,"id ace_commit catalog_sha256 pin voice language speed voice_engine_sha256 identity_sha256","cast actor")
+    ident(actor["id"],"story actor")
+    pin=validate_pin(actor["pin"],"actor pin")
+    row=catalog.characters.get(pin["digest"])
+    body={k:v for k,v in actor.items() if k!="identity_sha256"}
+    if (row is None or pin!=row["pin"] or actor["ace_commit"]!=catalog.commit or
+        actor["catalog_sha256"]!=catalog.sha256 or sha(canonical(body))!=actor["identity_sha256"]):
+        raise AetherError("IDENTITY_DRIFT")
+    return row
+
+
 def validate_appearance(catalog,actor,appearance,actions,speech=False):
     """Scene receipt checks identity and approved costume without new rig synthesis."""
     fields(appearance,"identity_sha256 costume","appearance")
+    r=validate_actor(catalog,actor)
+    S.boolean(speech,"scene speech")
     if appearance["identity_sha256"]!=actor["identity_sha256"]:
         raise AetherError("IDENTITY_DRIFT")
-    r=catalog.characters.get(actor["pin"]["digest"])
-    if r is None:
-        raise AetherError("MISSING_CAPABILITY")
     if not set(_names(actions,"scene actions"))<=set(r["actions"]):
         raise AetherError("ACTION_UNSUPPORTED")
     if speech and (not actor["voice"] or not r["speech"]):

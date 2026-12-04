@@ -4,6 +4,8 @@ on:
     paths:
       - 'aethercartoon/cast_catalog.py'
       - 'aethercartoon/cast_catalog.mjs'
+      - 'aethercartoon/cast_scenes.py'
+      - 'scripts/campaign_c/c5_qualify.py'
       - '.github/workflows/campaign-c5-catalog.yml'
 permissions:
   contents: read
@@ -15,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -34,8 +37,11 @@ jobs:
           mkdir -p reports-ci
           python -m aethercartoon project cast catalog reports-ci/c5-catalog.json --ace-root "$RUNNER_TEMP/ace"
           python -m aethercartoon project cast select human --speech --actions idle --ace-root "$RUNNER_TEMP/ace"
+          python -m scripts.campaign_c.c5_qualify reports-ci/c5-native --ace-root "$RUNNER_TEMP/ace"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: c5-pinned-catalog
-          path: reports-ci/c5-catalog.json
+          path: |
+            reports-ci/c5-catalog.json
+            reports-ci/c5-native/c5-evidence.json
           if-no-files-found: error

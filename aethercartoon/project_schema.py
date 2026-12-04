@@ -270,9 +270,12 @@ def validate_data(kind, d):
             ident(r["ace_id"], "ace_id")
             text(r["ace_version"], "ace_version", 128)
             digest(r["ace_sha256"], "ace_sha256")
-            ident(r["voice"], "voice")
-            text(r["language"], "language", 32)
-            S.number(r["speed"], "speed", lo=0.25, hi=4)
+            if r["voice"] is not None:
+                ident(r["voice"], "voice")
+                text(r["language"], "language", 32)
+                S.number(r["speed"], "speed", lo=0.25, hi=4)
+            elif r["language"] is not None or r["speed"] is not None:
+                S.fail("voice", "silent cast requires null language and speed")
             S.obj(r["wardrobe"], "wardrobe")
     elif kind == "shot-plan":
         ident(d["scene_id"], "scene_id")

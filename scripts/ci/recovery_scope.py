@@ -29,6 +29,10 @@ C0_ALLOWED = {
 
 C1_BASE = "6c3d3fe5ef87d5d5d9918851e68b006b1edf9afc"
 C1_ALLOWED = {
+    "aethercartoon/project_assets.py", "aethercartoon/asset_cli.py", "tests/test_project_assets.py",
+    "aethercartoon/cast_scenes.py", "aethercartoon/cast_project.py", "scripts/campaign_c/c5_qualify.py",
+    "docs/CAMPAIGN-C.md", "docs/campaign-c/START-HERE.md", "docs/campaign-c/C5-EVIDENCE.md",
+    "pyproject.toml",
     "aethercartoon/creative_provider.py", "aethercartoon/provider_http.py", "tests/test_creative_provider.py",
     "aethercartoon/provider_worker.py", "aethercartoon/provider_config.py",
     "aethercartoon/narrative_planner.py", "aethercartoon/narrative_cli.py",
@@ -58,10 +62,17 @@ def additive_cli(before, after):
     return before.count("    return ap\n") == 1 and after == before.replace("    return ap\n", CLI_INSERT + "    return ap\n")
 
 
-def accepts_c1(paths, before, after, *, branch, base, event, cli_additive=False):
+def additive_package_data(before, after):
+    old='aethercartoon = ["probe.js", "probe_registry.js", "foundry_pin.mjs"]'
+    new='aethercartoon = ["probe.js", "probe_registry.js", "foundry_pin.mjs", "cast_catalog.mjs"]'
+    return before.count(old)==1 and after==before.replace(old,new)
+
+
+def accepts_c1(paths, before, after, *, branch, base, event, cli_additive=False, package_additive=False):
     return (event == "pull_request" and branch == C0_BRANCH and base == C0_BASE
             and bool(paths) and set(paths) <= C1_ALLOWED and before == after
             and ("aethercartoon/cli.py" not in paths or cli_additive)
+            and ("pyproject.toml" not in paths or package_additive)
             and after.get("dependencies", {}).get("character-skill-build", {}).get("commit") == CHARACTER)
 
 
@@ -115,7 +126,8 @@ def main():
         before = json.loads(git("show", C1_BASE + ":aether.lock.json"))
         after = json.loads(git("show", head + ":aether.lock.json"))
         cli_ok = additive_cli(git("show", C1_BASE + ":aethercartoon/cli.py"), git("show", head + ":aethercartoon/cli.py"))
-        c1 = accepts_c1(c1_paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"], cli_additive=cli_ok)
+        package_ok = additive_package_data(git("show", C1_BASE+":pyproject.toml"),git("show",head+":pyproject.toml"))
+        c1 = accepts_c1(c1_paths, before, after, branch=branch, base=os.environ["PR_BASE_SHA"], event=os.environ["CI_EVENT"], cli_additive=cli_ok, package_additive=package_ok)
         c1 = c1 and git("rev-parse", C1_BASE + ":aether.lock.json") == git("rev-parse", head + ":aether.lock.json")
     print(json.dumps({"c1Scoped":c1, "c1Base":C1_BASE, "c1ChangedPaths":c1_paths if c1 else [],
         "c1PriorRun":"https://github.com/SaridakisStamatisChristos/AetherCartoonStudio/actions/runs/47190587507" if c1 else None,

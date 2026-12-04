@@ -79,3 +79,86 @@ def test_environment_catalog_constraints():
         c.environment(p,marks=["center"],props=["missing"])
     with pytest.raises(AetherError,match="ENVIRONMENT_CAPABILITY_MISSING"):
         c.environment(dict(p,assetDigest="c"*64),marks=[],props=[])
+
+
+def test_scene_cannot_accept_tampered_actor_receipt():
+    c=fixture()
+    a=lock_cast(c,[choice(c)],["af_heart"],{})["actors"][0]
+    appearance={"identity_sha256":a["identity_sha256"],"costume":None}
+    a["voice"]="am_puck"
+    with pytest.raises(AetherError,match="IDENTITY_DRIFT"):
+        validate_appearance(c,a,appearance,[],True)
+
+
+@pytest.mark.parametrize("value",[None,[],{"schema_version":1,"actors":[None],"warnings":[]}])
+def test_malformed_lock_has_boundary_error(value):
+    with pytest.raises(AetherError):
+        validate_locked(fixture(),value,["af_heart"],{})
+
+
+def test_native_variant_data_grammar_rejects_code_and_boundaries():
+    from aethercartoon.cast_catalog import validate_variants
+    good={"mode":"seeded","seed":0,"character_id":"ace_fixture","label":"Fixture"}
+    assert validate_variants([good])==[good]
+    for row in [dict(good,seed=True),dict(good,seed=2**32),dict(good,command="whoami"),
+                dict(good,character_id="../escape"),{"mode":"code","source":"evil()"}]:
+        with pytest.raises(AetherError):
+            validate_variants([row])
+
+
+def test_project_cast_edit_requires_explicit_change_and_reapproval(tmp_path):
+    from aethercartoon.cast_project import commit_cast
+    from aethercartoon.project_store import ProjectStore
+    c=fixture()
+    p=ProjectStore.init(tmp_path/"project","demo")
+    voices=["af_heart","am_puck"]
+    lock=lock_cast(c,[choice(c)],voices,{})
+    first=commit_cast(p,c,lock,voices,{},None)
+    artifact=p.inspect()["revision"]["artifacts"]["cast:cast"]
+    p.approve(first,artifact,"v1","owner","reviewed")
+    changed=lock_cast(c,[choice(c,voice="am_puck")],voices,{})
+    with pytest.raises(AetherError):
+        commit_cast(p,c,changed,voices,{},first)
+    assert p.inspect()["head"]==first
+    second=commit_cast(p,c,changed,voices,{},first,change_reason="Owner recast voice")
+    assert second!=first
+    with p.transaction(False) as db:
+        assert db.execute("SELECT count(*) FROM approvals WHERE revision=?",(second,)).fetchone()[0]==0
+        assert db.execute("SELECT count(*) FROM approvals WHERE revision=?",(first,)).fetchone()[0]==1
+
+
+def scene_catalog():
+    v=fixture().raw
+    v["environments"][0]["marks"]=["center","partner","seat"]
+    v["environments"][0]["geometry"]={"marks":[{"id":"center","x":0,"z":0},
+        {"id":"partner","x":100,"z":0},{"id":"seat","x":10,"z":0}],
+        "objects":[{"id":"bench-instance","prop":"bench","x":0,"z":-100}]}
+    v["props"][0].update(assetDigest="c"*64,anchor=[0,20,0],geometry={"w":40,"depth":20,"h":20})
+    return Catalog(v,"b"*40)
+
+
+def scene_fixture(c,lock):
+    return {"id":"s1","environment":{"schemaVersion":1,"id":"park","assetDigest":"a"*64,
+        "aspect":"16:9","lighting":"day"},"actors":[{"id":a["id"],
+        "appearance":{"identity_sha256":a["identity_sha256"],"costume":None},
+        "mark":m,"height":200,"actions":["idle"],"speech":True}
+        for a,m in zip(lock["actors"],["center","partner"])],"props":[
+        {"instance_id":"bench-instance","prop_id":"bench","asset_sha256":"c"*64,
+         "anchor":[0,20,0],"access":"scenery"}]}
+
+
+def test_scene_binding_ground_clearance_prop_anchor_and_access():
+    from aethercartoon.cast_scenes import bind_scene
+    c=scene_catalog()
+    lock=lock_cast(c,[choice(c),choice(c,"sam")],["af_heart"],{})
+    scene=scene_fixture(c,lock)
+    assert bind_scene(c,lock,scene,["af_heart"],{})["media_status"]=="UNVERIFIED"
+    mutants=[("ACTOR_ANCHOR_COLLISION",lambda s:s["actors"][1].update(mark="seat")),
+             ("PROP_ANCHOR_MISMATCH",lambda s:s["props"][0].update(anchor=[1,20,0])),
+             ("PROP_ACTION_UNSUPPORTED",lambda s:s["props"][0].update(access="hold")),
+             ("PROP_MISSING",lambda s:s["props"][0].update(instance_id="absent")),
+             ("ACTION_UNSUPPORTED",lambda s:s["actors"][0].update(actions=["fly"]))]
+    for code,mutate in mutants:
+        bad=copy.deepcopy(scene);mutate(bad)
+        with pytest.raises(AetherError,match=code):
+            bind_scene(c,lock,bad,["af_heart"],{})

@@ -277,9 +277,12 @@ class ProjectStore:
             chain, objects, approvals = self._snapshot(db)
             from .project_jobs import snapshot as job_snapshot
             jobs, steps = job_snapshot(self, db)
+            from .project_assets import AssetStore
+            media = AssetStore(self).portable()
             orphan = sorted(p.name for p in self.objects.iterdir() if p.name not in objects)
             return {"project_id": self.project_id, "revisions": len(chain), "objects": len(objects),
-                    "approvals": len(approvals), "runs": len(jobs), "run_steps": len(steps), "orphans": orphan, "status": "VALID"}
+                    "approvals": len(approvals), "runs": len(jobs), "run_steps": len(steps), "orphans": orphan,
+                    "media_assets": len(media), "status": "VALID"}
 
     def export(self, destination, dependencies):
         destination = Path(destination).absolute()
@@ -293,6 +296,10 @@ class ProjectStore:
             bundle = {"format": "aether-project", "schema_version": VERSION, "project_id": self.project_id,
                       "dependencies": dependencies, "revisions": chain, "objects": objects, "approvals": approvals,
                       "runs": runs, "run_steps": steps, "events": events}
+            from .project_assets import AssetStore
+            media = AssetStore(self).portable()
+            if media:
+                bundle["media_assets"] = media
             raw = canonical(bundle, MAX_BUNDLE)
         write_new(destination, raw)
         return sha(raw)
@@ -303,13 +310,15 @@ class ProjectStore:
         source_raw = read_limited(Path(source), MAX_BUNDLE)
         bundle = decode(source_raw, MAX_BUNDLE)
         keys = {"format", "schema_version", "project_id", "dependencies", "revisions", "objects", "approvals"}
-        S.obj(bundle, "bundle", allowed=keys | {"runs", "run_steps", "events"}, required=keys)
+        S.obj(bundle, "bundle", allowed=keys | {"runs", "run_steps", "events", "media_assets"}, required=keys)
         present = set(bundle) & {"runs", "run_steps", "events"}
         if present and present != {"runs", "run_steps", "events"}:
             raise AetherError("incomplete portable ledger")
         if bundle["format"] != "aether-project" or type(bundle["schema_version"]) is not int or bundle["schema_version"] != VERSION:
             raise AetherError("unsupported bundle format/version")
         pid = ident(bundle["project_id"], "project_id")
+        from .project_assets import validate_portable as validate_media, AssetStore
+        validate_media(bundle.get("media_assets", []), pid)
         S.obj(bundle["dependencies"], "dependencies")
         objects = S.obj(bundle["objects"], "objects")
         if len(objects) > MAX_OBJECTS:
@@ -368,6 +377,7 @@ class ProjectStore:
             S.string(event["kind"], "event.kind", min_len=1, max_len=64)
             S.obj(event["body"], "event.body")
         store = cls.init(root, pid)
+        AssetStore(store).restore(bundle.get("media_assets", []))
         with store.transaction() as db:
             for art in parsed.values():
                 write_new(store.objects / art.sha256, art.raw)

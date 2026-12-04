@@ -11,7 +11,7 @@ const {foundry}=loadTrusted();
 const {validateSpeciesPreset,speciesCatalog}=await load('b8-species.mjs');
 const {validateMechanical,mechanicalCatalog}=await load('b82-mechanics.mjs');
 const {pinVisual}=await load('b116-look.mjs');
-const {environmentCatalog,getEnvironment,validateEnvironmentSelection}=await load('b9-catalog.mjs');
+const {environmentCatalog,getEnvironment,getEnvironmentProp,validateEnvironmentSelection}=await load('b9-catalog.mjs');
 const {cameraCatalog}=await load('b10-camera.mjs');
 const {catalog:visualCatalog}=await load('b72-assets.mjs');
 const coreRows=read('b7-people.json');
@@ -48,7 +48,33 @@ const mechanical=read('b82-mechanics.json').presets.map(input=>{
 });
 const world=environmentCatalog();
 const env=world.environments.map(x=>({...x,geometry:getEnvironment(x.id)}));
+const characters=[...people,...looks,...animals,...mechanical];
+// Python admits the bounded data grammar; native ACE validators remain the
+// authority for all parameters. No paths/code/import names are taken from data.
+const requests=JSON.parse(readFileSync(0,'utf8')||'[]');
+for(const q of requests){
+  let pin,base;
+  if(q.mode==='seeded'){
+    if(characters.some(r=>r.pin.characterId===q.character_id))throw Error('variant identity already exists');
+    const definition=foundry.generate({seed:q.seed,characterId:q.character_id,displayName:q.label});
+    pin={kind:'core',characterId:definition.characterId,revision:definition.revision,digest:sha256(canonical(definition)),definition};
+    base=definition;
+  }else{
+    const prior=characters.find(r=>r.pin.digest===q.base_sha256);
+    if(!prior||prior.pin.kind!=='core'||prior.species!=='human')throw Error('variant requires catalog core human');
+    base=prior.pin.definition;
+    if(q.mode==='wardrobe'){
+      const definition=foundry.withWardrobe({...base,revision:base.revision+1},q.wardrobe);
+      pin={kind:'core',characterId:definition.characterId,revision:definition.revision,digest:sha256(canonical(definition)),definition};
+    }else if(q.mode==='visual'){
+      pin=pinVisual(foundry,{family:'human',base,selection:q.selection});
+    }else throw Error('unsupported variant');
+  }
+  if(characters.some(r=>r.pin.digest===pin.digest))throw Error('duplicate variant');
+  characters.push({pin,species:base.species,actions:base.capabilities.actions,tags:base.acting.tags,
+                   slots:base.capabilities.slots,speech:true,label:base.displayName});
+}
 // Catalog functions are the authoritative executable exports, checked against
 // tracked checkout bytes by the Studio caller before importing this adapter.
-process.stdout.write(JSON.stringify({schema_version:1,characters:[...people,...looks,...animals,...mechanical],
-  environments:env,props:world.props,cameras:cameraCatalog(),wardrobe:visualCatalog()}));
+process.stdout.write(JSON.stringify({schema_version:1,characters,
+  environments:env,props:world.props.map(p=>({...p,geometry:getEnvironmentProp(p.id)})),cameras:cameraCatalog(),wardrobe:visualCatalog()}));

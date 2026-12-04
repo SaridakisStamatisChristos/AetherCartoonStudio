@@ -74,6 +74,18 @@ def test_c1_cli_guard_exact_insertion():
     assert accepts_c1(["aethercartoon/cli.py"],current,current,cli_additive=True,**kw)
 
 
+def test_c5_package_guard_allows_only_catalog_data_inclusion():
+    from scripts.ci.recovery_scope import additive_package_data, accepts_c1, C0_BASE, C0_BRANCH
+    before='aethercartoon = ["probe.js", "probe_registry.js", "foundry_pin.mjs"]\n'
+    after=before.replace('"foundry_pin.mjs"','"foundry_pin.mjs", "cast_catalog.mjs"')
+    assert additive_package_data(before,after)
+    assert not additive_package_data(before,after+'requires-python = ">=3.12"\n')
+    current=lock();current["dependencies"]["character-skill-build"]["commit"]=CHARACTER
+    kw=dict(branch=C0_BRANCH,base=C0_BASE,event="pull_request")
+    assert not accepts_c1(["pyproject.toml"],current,current,**kw)
+    assert accepts_c1(["pyproject.toml"],current,current,package_additive=True,**kw)
+
+
 def test_c2_additive_provider_modules_stay_scoped():
     from scripts.ci.recovery_scope import accepts_c1, C0_BASE, C0_BRANCH
     current=lock()

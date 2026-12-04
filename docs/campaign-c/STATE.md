@@ -1,3 +1,31 @@
+# Campaign C — current continuation checkpoint (2026-12-04)
+
+Campaign ACS-C-1.0; lifecycle ACTIVE_C5. Branch campaign-c/c0-integration-baseline;
+PR #15 (owner-requested combined dependency group). Implementation parent
+9d259c6c63fc2500a730044e16f6d5b2be159f1f; resolve candidate HEAD from Git.
+C0 owner-scoped and C1-C4 bounded gates remain qualified as recorded below.
+Complete supplied ZIP read and SHA-256 verified; byte-exact specification now in
+docs/CAMPAIGN-C.md. Prepared document instructions are reference; current owner's
+continuation directive supplies action authority. No dependency writes or pin changes.
+
+C5 first-slice exact-head CI inspected: 672 Windows / 665 Linux pass, zero failures;
+catalog native export PASS. New continuation adds safe managed media/import-export,
+native variants, cast revision/preview/scene binding and package inclusion repair.
+Two first-slice defects reproduced and repaired (voice receipt tamper, malformed row).
+See C5-EVIDENCE.md for requirement/gate ledger and limitations. Focused local checks
+passed; new full units, exact-head CI, actual voice and one-film media gates pending.
+Default installed ACE baseline preserved; exact current pin provisioned separately
+under ignored build/campaign-c/ace-c5. No creative-provider calls or spending.
+
+Next: commit C5 candidate, run/inspect actual CPU preview and new CI, repair only
+observed failures, close C5 only after requirement evidence; then C6. C6-C14 not started.
+Pending operations: local full unit run; candidate commit/push; one fresh film.
+Blockers: none currently. Rollback: preserve prior C5 commit and immutable generations;
+revert additive Studio changes on this feature branch if required; do not reset user
+files or alter main/dependency worktrees. No merge, auto-merge, release, tag or Campaign D.
+
+## Historical checkpoint and superseding decisions
+
 # Campaign C — C0 prerequisite recovery checkpoint (2026-12-03)
 
 Lifecycle: **BLOCKED at C0**. Owner activated Campaign C with explicit branch-only write scope, no merge, no auto-merge, no release/tag, no existing branch modification and no writes to dependencies. Activation is not final B12 acceptance. C0 documentation only; C1–C14 not started. Campaign D forbidden. Preserve all earlier instructions and evidence.
