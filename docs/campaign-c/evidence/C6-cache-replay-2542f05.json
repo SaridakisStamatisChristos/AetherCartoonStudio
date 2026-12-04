@@ -1,0 +1,14 @@
+{
+  "all_render_cache_hits": true,
+  "film_sha256": "e7c406bfc735668e644ad88de5243d283f085e5527b40d6185aa385f500fcd3a",
+  "fresh_native_renders": 0,
+  "manifest_sha256": "190274c6efef017e2c43b53a3f11e397a4b0cbc91fe73b0689fa717b61c23d3e",
+  "new_generation": "generations/20261204-150835-505220-b52a17",
+  "original_fail_report_sha256": "7f47a47d1518ffe534a9f6055b5624c352ab57ee025e4906924f207dfd10a8e0",
+  "publication_state": "verified",
+  "status": "PASS",
+  "verify_sha256": "e9891f866e8e996630b86604a293a61f221b821edee2205e580a2a1866af7232",
+  "studio_revision": "2542f05653cf0cac682b2ed91fc1a3dd6cd8d1f8",
+  "scope": "A-verified local generation from identical cached bytes; full C6 remains PARTIAL",
+  "editorial_status": "UNVERIFIED"
+}

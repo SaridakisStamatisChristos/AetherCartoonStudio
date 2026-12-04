@@ -154,3 +154,25 @@ with zero additional films; portrait pixel qualification remains UNVERIFIED.
 Same-assistant image inspection is not independent editorial acceptance. Full C6
 is still PARTIAL: flat camera integration and remaining corpus/visibility cases
 remain open. New exact-head hosted CI is required for these measurement repairs.
+
+
+## Exact-commit cached publication and lightweight CLI recovery
+
+At 2542f05653cf0cac682b2ed91fc1a3dd6cd8d1f8, a new local generation reused both
+validated scene renders and the assembled film, ran the repaired A verifier, and
+published as A-verified in 19 seconds. A guard forbade invoking a fresh renderer.
+The MP4 hash is unchanged: e7c406bfc735668e644ad88de5243d283f085e5527b40d6185aa385f500fcd3a.
+The old failed generation/report remain unchanged. Exact new report/manifest hashes
+are in evidence/C6-cache-replay-2542f05.json. This is local A publication, not a
+release, complete C6 acceptance or independent editorial review.
+
+Hosted catalog job 145067562698 (run 47340726821) exposed a CLI import regression:
+registering C6 commands imported NumPy even for `project cast catalog`, whose
+workflow intentionally needs only Python/Node. Reproduced with real `python -S`
+(disabled site-packages), two tests FAIL before repair. Move numerical checker import
+inside the actual check action; 46 focused tests now pass, including both -S CLI
+regressions. A complete actual 25-character catalog export with -S also passes on
+pin 47a402ba, digest be920e5826a29533f31e55a40d102c1215c33370dbe4d9098b3a9fc027b55852.
+No dependency installation or CI gate change masks this defect. This import-only
+repair does not change rendering, geometry or numerical media checks. New exact-head
+hosted CI must still be inspected; 2542f05 is not globally green.

@@ -10,7 +10,6 @@ from .project_schema import canonical, decode, sha
 from .project_store import read_limited, write_new
 from .shot_context import inspect_composition
 from .shot_plan import make_plan, sample_frames, validate_receipt
-from .shot_verify import check_geometry
 from .probe import probe_composition
 
 
@@ -62,6 +61,7 @@ def execute(a):
                 geometry=decode(read_limited(a.geometry,32*1024*1024),32*1024*1024)
                 result=check_media(plan,geometry,a.generation,a.destination,settings)
             else:
+                from .shot_verify import check_geometry
                 context=inspect_composition(a.composition,plan['source_context']['fps'],catalog,chrome=settings.chrome())
                 trace=probe_composition(a.composition,[f/context['fps'] for f in sample_frames(plan)],
                                         chrome=settings.chrome(),framing=True)

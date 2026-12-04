@@ -3,8 +3,8 @@
 Campaign ACS-C-1.0; lifecycle **C6_IN_PROGRESS**. C5 accepted with exact owner
 contrast deviation (receipt evidence/C5-owner-acceptance-20261204.json). That
 exception is not a waiver for new C6 films. C7–C14 not started. Branch
-campaign-c/c0-integration-baseline, draft PR #15. Working implementation parent
-367b7ba4f0000fd2ce88efa050e7f2bbeb28a8be; resolve later HEAD from Git.
+campaign-c/c0-integration-baseline, draft PR #15. Current repair parent
+2542f05653cf0cac682b2ed91fc1a3dd6cd8d1f8; resolve later HEAD from Git.
 
 Exact 367b7ba CI now completed/success: ordinary 47310592049 all seven jobs; C0 pair
 47310592039, voice 47310592273, native catalog 47310592029. No transfer to new edits.
@@ -34,11 +34,21 @@ Native loader provenance now independently rebuilt before browser probing.
 Portrait preflight: 180 geometry samples PASS; no portrait film/pixel qualification.
 Final local suite: 738 passed, 11 skipped, zero failed, 120.43s; focused 109 passed.
 Evidence: evidence/C6-world-media-qualification.json (actual source/artifact hashes).
-No render process pending. Optional new local generation may reuse the identical
-validated cached scene/film bytes and run the repaired verifier; preserve original
-failed generation. New candidate hosted CI pending; do not transfer f8feae2 results.
+No local process pending. At exact 2542f05 a new A-verified local generation
+reused both scene renders and assembled film (zero new renderer calls), 19 seconds.
+Identical MP4 hash; original FAIL report preserved. Receipt:
+evidence/C6-cache-replay-2542f05.json. Contact sheets and verified MP4 remain in
+ignored build/campaign-c/c6-native-qualification/film/generations/20261204-150835-505220-b52a17.
 
-Next: publish a new locally verified generation from cached bytes, inspect CI, complete C6
+Hosted catalog failure at 2542f05: eager C6 CLI registration imported NumPy into
+lightweight catalog commands. Real -S repro: two failures before lazy import repair;
+46 focused tests pass after. Actual pin catalog export also passes with -S, no
+site-packages. No CI/dependency changes. Latest broad pre-import-fix test evidence
+is 738/11 skips; new two tests add focused coverage. New exact-head CI pending;
+older 2542f05 ordinary/C0 jobs were queued, voice passed, catalog failed. Do not
+claim all-green until new candidate workflows are inspected.
+
+Next: inspect new CI, then complete C6
 flat/portrait/visibility corpus and record editorial review separately. Do not mark
 C6 complete from world-only metadata, unit tests or geometry checks. No independent
 editorial quality, C14 or release readiness claim. ACE 47a402ba isolated candidate,
