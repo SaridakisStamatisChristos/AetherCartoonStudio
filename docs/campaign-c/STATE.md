@@ -1,45 +1,42 @@
 # Campaign C — current continuation checkpoint (2026-12-04)
 
-Campaign ACS-C-1.0; lifecycle **C6_IN_PROGRESS**. C5 accepted with one explicit
-USER_ACCEPTED_DEVIATION by the current owner. This changes acceptance authority,
-not the measured technical result. C6 is the first open milestone; C7-C14 not started.
-Branch campaign-c/c0-integration-baseline, draft PR #15. Acceptance documentation
-parent HEAD 308bb7aa87db9a422d3d060b2bf434b5313f4fbb; production code unchanged
-from 78cce1172a7262e31ef791432b76b8ea9679a995. Resolve later HEAD from Git.
+Campaign ACS-C-1.0; lifecycle **C6_IN_PROGRESS**. C5 accepted with exact owner
+contrast deviation (receipt evidence/C5-owner-acceptance-20261204.json). That
+exception is not a waiver for new C6 films. C7–C14 not started. Branch
+campaign-c/c0-integration-baseline, draft PR #15. Working implementation parent
+367b7ba4f0000fd2ce88efa050e7f2bbeb28a8be; resolve later HEAD from Git.
 
-Owner acceptance: exact preserved C5 height-350 film SHA-256
-9cc7fd8e6d20e056dad89d00db503855ad4a3708be23f3701d6f0eac0eea6d00, Amira
-scene-2 mouth contrast reported 4.99 against 5.0 grayscale levels (not milliseconds).
-Receipt: evidence/C5-owner-acceptance-20261204.json. Five artifact digests rechecked;
-exactly one failing mouth line; every other applicable A check PASS. No rounding,
-threshold change, report rewrite, new render or verified-film publication. Failed
-generation and absent CURRENT pointer preserved. Exception applies only to this
-artifact and C5 acceptance, not later artifacts or final qualification. Independent
-editorial quality remains UNVERIFIED. C5-EVIDENCE.md contains final requirement ledger.
+Exact 367b7ba CI now completed/success: ordinary 47310592049 all seven jobs; C0 pair
+47310592039, voice 47310592273, native catalog 47310592029. No transfer to new edits.
 
-Exact remote HEAD 308bb7a: all four workflows completed/success, ordinary CI
-47296259555 all seven jobs green; paired 47296259349, voice 47296259536 and native
-catalog 47296259452 success. This is prior exact-head evidence, not CI for later edits.
-Existing installed ACE baseline 59e01db and isolated pin 47a402ba remain read-only;
-HyperFrames/pins unchanged. No provider calls/spend, merges, releases, tags or D.
+C6 now includes deterministic versioned world shot grammar, separate exact fallback
+permissions and warning acknowledgements, compiled-input binding, intermediate
+native bounds checks, decoded-pixel/reference checks and local timeline/contact
+HTML. CLI: project shots plan/check/preview. C6-SHOTS.md describes exact contracts
+and limits. Unsupported flat close/reaction/insert/over-shoulder framing is explicit;
+no invented camera behavior or silent fallback. Source ZIP/specification unchanged.
 
-Next: implement C6 declarative shot intent mapped to actual pinned camera grammar;
-validate actual compiler timing and sampled native geometry, including negative
-controls. Read docs/CAMPAIGN-C.md section 9 and pinned b10/b117 camera contracts.
-No unsupported lens/framing capabilities, fabricated geometry or editorial claims.
-Owner acceptance committed/pushed as 8407c62dcc7091519760ffc5f36596c730d09f57;
-draft PR #15 updated. First C6 code admits strict native cameraTrack data in the A
-screenplay parser, retaining the pinned native compiler's exact digest/bounds checks.
-Focused local units: 40 passed; broader screenplay/project compatibility: 85 passed,
-zero failed/skipped. Actual pin 47a402ba compiled
-nine world profiles and rejected a wrong preset digest. No new film or provider call.
-Evidence: C6-SHOTS.md and evidence/C6-native-camera-ingress.json, including source
-hashes. These are ingress checks, not C6 framing/media acceptance. High-level grammar,
-geometry/time solver, sampled frames, fixture corpus and editorial review remain open.
-New runtime candidate hosted CI is pending; do not transfer prior exact-head green.
-Pending: commit/push C6 ingress, inspect CI, then continue C6 solver/qualification. Rollback:
-revert only feature-branch Studio changes while preserving all failed media/evidence
-and owner decision history. Campaign C14 is not achieved.
+Local working candidate: 108 focused tests passed; broad Windows suite 735 passed,
+11 skipped, zero failed, 138.05s. Actual native preflight passed 378 required-subject
+samples across two scenes at a native 1920x1080 canvas. Four existing Kokoro voice
+clips reused. A qualification-script cache-identity ambiguity was corrected by
+recording real compiler outputs; its failed preflight rendered zero films.
+
+Pending local operation: one actual two-scene C6 CPU render/check in ignored
+build/campaign-c/c6-native-qualification, launched by scripts/campaign_c/c6_qualify.py
+with --render; do not launch another while it runs. It must pass all unchanged A
+gates plus C6 pixel controls. Raw stdout/media remain private. Capture exact source
+hashes with evidence; reference capture/CLI code changed, production assembly and
+all acceptance thresholds unchanged. New candidate hosted CI pending.
+
+Next: finish this qualification and preserve failed outputs if any; complete C6
+flat/portrait/visibility corpus and record editorial review separately. Do not mark
+C6 complete from world-only metadata, unit tests or geometry checks. No independent
+editorial quality, C14 or release readiness claim. ACE 47a402ba isolated candidate,
+installed baseline 59e01db, HyperFrames and pins remain unchanged/read-only. No
+provider calls, spend, merges, tags, releases or Campaign D. Rollback: preserve
+accepted/failed media, revert only Studio feature-branch changes; never reset
+dependency or user-owned worktrees.
 
 ## Historical checkpoint and superseding decisions
 

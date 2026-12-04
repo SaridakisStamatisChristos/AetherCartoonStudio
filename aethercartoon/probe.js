@@ -98,6 +98,29 @@
     });
     return out;
   }
+  // C6 opt-in: native shotBox envelopes transformed at ALL FOUR corners. These
+  // are instrumented intent bounds, not evidence that an encoded pixel is visible.
+  function framingBounds(entry, rr) {
+    var rig = entry.rig, regions = {};
+    if (rig && rig.svg && typeof rig.shotBox === 'function') {
+      ['face', 'body'].forEach(function (key) {
+        try { regions[key] = svgBox(rig.svg, rr, rig.shotBox(key === 'body' ? 'full' : 'face')); }
+        catch (e) { regions[key] = null; }
+      });
+      var boxes = [regions.body];
+      ['batL', 'batR', 'chanL', 'chanR'].forEach(function (key) {
+        if (rig.el && rig.el[key]) boxes.push(box(rig.el[key], rr));
+      });
+      boxes = boxes.filter(function (b) { return b && b[2] > 0 && b[3] > 0; });
+      if (boxes.length) {
+        var x = Math.min.apply(null, boxes.map(function (b) { return b[0]; }));
+        var y = Math.min.apply(null, boxes.map(function (b) { return b[1]; }));
+        regions.action = [x, y, Math.max.apply(null, boxes.map(function (b) { return b[0]+b[2]; }))-x,
+          Math.max.apply(null, boxes.map(function (b) { return b[1]+b[3]; }))-y];
+      }
+    }
+    return {host: hostName(entry.host), visible: shown(entry.host), regions: regions};
+  }
   var out = { ok: true, probe: 1 };
   try {
     var root = document.querySelector('[data-composition-id]');
@@ -167,8 +190,19 @@
         return { host: entry[0], pose: p, spot: { x: a.spot.x, z: a.spot.z },
           ground: ground ? [ground.x, ground.y] : null, projected: [projected.x, projected.y] };
       });
-      return { t: t, chars: chars, mechanical: machines,
+      var sample = { t: t, chars: chars, mechanical: machines,
                caption: cap ? { text: (cap.textContent || '').trim(), opacity: +getComputedStyle(cap).opacity, visible: shown(cap) } : null };
+      if (cfg.framing) {
+        sample.framing = (window.__AETHER_FOUNDRY_RIGS || []).filter(function (e) {
+          return e.host && e.host.isConnected;
+        }).map(function (e) { return framingBounds(e, rr); });
+        mechanical.forEach(function (entry) {
+          var a = entry[1], b = svgBox(a.actor.svg, rr, a.actor.svg.getBBox());
+          sample.framing.push({host: entry[0], visible: shown(a.host), regions: {body:b, action:b}});
+        });
+        if (sample.caption) sample.caption.box = box(cap, rr);
+      }
+      return sample;
     });
   } catch (e) {
     out.ok = false;

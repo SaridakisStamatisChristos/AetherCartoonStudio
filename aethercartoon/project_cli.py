@@ -24,6 +24,8 @@ def register(parser):
     register_cast(sub.add_parser("cast",help="pinned local ACE casting and identity locks"))
     from .asset_cli import register as register_assets
     register_assets(sub.add_parser("asset",help="owner-attested local media ingress"))
+    from .shot_cli import register as register_shots
+    register_shots(sub.add_parser("shots",help="local shot planning and actual compiled framing checks"))
     for name in ("init", "inspect", "validate", "commit", "approve", "export", "import", "runs", "run-create", "run-advance", "migrate-screenplay", "restore-screenplay"):
         p = sub.add_parser(name)
         p.add_argument("root", type=Path)

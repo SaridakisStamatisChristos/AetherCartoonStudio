@@ -41,7 +41,7 @@ def _chrome_args(chrome: str, profile: Path, url: str, width: int, height: int, 
     return [*args, url]
 
 
-def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pose: bool = False, offline: bool = True) -> dict:
+def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pose: bool = False, offline: bool = True, framing: bool = False) -> dict:
     """Seek the composition in `comp` (a folder with index.html and its runtime files) to each time; return the probe JSON."""
     if not chrome:
         raise ProbeError("no Chrome/Chromium found (set CHROME): the DOM probe cannot run")
@@ -54,7 +54,7 @@ def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pos
         page = (work / "index.html").read_text(encoding="utf-8")
         if "</body>" not in page:
             raise ProbeError(f"{comp / 'index.html'}: no </body>")
-        cfg = json.dumps({"times": [round(float(t), 6) for t in times], "pose": bool(pose)})
+        cfg = json.dumps({"times": [round(float(t), 6) for t in times], "pose": bool(pose), "framing": bool(framing)})
         (work / "aether-probe.js").write_text(PROBE_JS.read_text(encoding="utf-8"), encoding="utf-8")
         inject = f'<script>window.__AETHER_PROBE = {cfg};</script>\n<script src="aether-probe.js"></script>\n'
         idx = page.rfind("</body>")
@@ -110,6 +110,9 @@ def probe_composition(comp: Path, times: list[float], *, chrome: str | None, pos
             if c.get("host"):
                 c["host"] = cast_name(c["host"])
         for c in sample.get("mechanical", []):
+            if c.get("host"):
+                c["host"] = cast_name(c["host"])
+        for c in sample.get("framing", []):
             if c.get("host"):
                 c["host"] = cast_name(c["host"])
     return res

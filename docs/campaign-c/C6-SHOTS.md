@@ -51,3 +51,59 @@ the declarative solver and its trace/pixel checks over this real native bridge;
 unsupported intents must return an explicit diagnostic rather than an invented
 camera behavior or a silent fallback. Rollback reverts only Studio changes and
 preserves old screenplays, caches, evidence and dependency checkouts.
+
+
+## Shot solver and independent checks — implementation continuation
+
+`shot_plan.py` now maps data-only, versioned shot requests into the pinned world
+camera grammar. Integer frame intervals cover the actual compiled scene without
+gaps/overlap. Shared boundaries floor to native integer milliseconds (<1 ms early);
+the final camera entry is capped at the authored duration so it cannot extend the
+scene. Static shots hold the last native camera endpoint. Ordered subjects carry
+priority; every active speech event must have an explicit on/offscreen policy.
+Native easing/lighting and zero-duration cuts are explicit; unqualified blends,
+custom transforms and flat close/reaction/insert/over-shoulder framing fail closed.
+Seeded pan choices use stable hashing over finite pinned profiles.
+
+An unsupported intent produces MISSING_CAPABILITY plus an exact catalog/request/shot
+fallback digest. A separate CLI flag can approve that specific wide fallback;
+proposal JSON cannot grant itself that authority. A changed request invalidates the
+approval. Direction/axis changes and motion during speech produce visible warnings;
+separate exact digests acknowledge those warnings. Neither is editorial acceptance.
+
+`shot_context.py` reads A's actual compiled timing and native-world metadata. It
+binds all compiled non-camera bytes (including dialogue, identities and assets),
+and checks the loader digest. The final candidate may replace only the native
+camera track. `shot_verify.py` checks conservative native face/body/action envelopes
+at both sides of shot boundaries and at most 1/4-second intervals, including caption
+reserve, clipping, target availability, on/offscreen policy and measured ordering
+flips. Missing intermediate samples cannot pass. These envelopes do not prove
+occlusion, silhouette recognition or physically accurate eyeline.
+
+`shot_media.py` compares decoded film patches with separately captured native
+composition pixels at exact timestamps. It reports fixed-coordinate MAE/P95 limits,
+low-information UNVERIFIED results, shifted-reference negative controls and excluded
+film-transition blends. A remains the independent audio/mouth/motion/continuity gate.
+The HTML timeline/contact sheet embeds actual decoded frames, escapes authored text
+and contains no executable script or remote asset reference. Local compiled HTML
+retains A's trusted-project boundary; this is not an untrusted-code sandbox.
+
+Commands: `aether project shots plan`, `check`, and `preview` (see --help). Plan/check
+never invoke creative providers or production rendering. Preview reads an existing
+generation, verifies its film digest and captures local reference frames; it does
+not render another film. Generated proposals remain PENDING_GEOMETRY until checked.
+The high-level C8 screenplay compiler and C9 orchestrator are not implied.
+
+Local verification before media: 108 focused tests passed. Full Windows unit suite:
+735 passed, 11 skipped, zero failures, 138.05 seconds. Actual native 1080p preflight
+passed 195 + 183 required-subject samples (two scenes, three actors, original C5
+voices/text/actions/costumes preserved). An initial qualification-script lookup
+incorrectly inferred scene cache identity from metadata and found two equivalent
+static entries; replaced with observation of A's actual compiler return paths.
+No render occurred during that failed preflight. The final preflight uses cached
+voice clips and compiled timing; one actual C6 film is pending, with original A
+thresholds and no inherited C5 contrast waiver.
+
+Full C6 remains OPEN: flat framing adapter/corpus, portrait and intentional
+visibility/occlusion cases, exact-head hosted CI, real pixel/control calibration
+and independent editorial review still need recorded dispositions. No C7–C14 work.
