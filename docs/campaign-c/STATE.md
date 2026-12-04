@@ -22,14 +22,23 @@ samples across two scenes at a native 1920x1080 canvas. Four existing Kokoro voi
 clips reused. A qualification-script cache-identity ambiguity was corrected by
 recording real compiler outputs; its failed preflight rendered zero films.
 
-Pending local operation: one actual two-scene C6 CPU render/check in ignored
-build/campaign-c/c6-native-qualification, launched by scripts/campaign_c/c6_qualify.py
-with --render; do not launch another while it runs. It must pass all unchanged A
-gates plus C6 pixel controls. Raw stdout/media remain private. Capture exact source
-hashes with evidence; reference capture/CLI code changed, production assembly and
-all acceptance thresholds unchanged. New candidate hosted CI pending.
+The one C6 film completed (255 seconds): original motion FAIL for Fern, all other
+applicable A gates PASS. Preserved original generation and report. Causal A9
+appendage repair now measures visible native tails at the existing body camera
+scale, without lowering any threshold. Synthetic pre-repair failure reproduced;
+real frozen-pan and tail-only-suppressed controls rejected, humans still pass.
+Same encoded film rechecked PASS on all applicable A gates, with original FAIL
+report unchanged. C6 frame-zero reference initialization and cache-stamp identity
+repairs pass 378 geometry samples/39 pixel patches/39 rejected shifted controls.
+Native loader provenance now independently rebuilt before browser probing.
+Portrait preflight: 180 geometry samples PASS; no portrait film/pixel qualification.
+Final local suite: 738 passed, 11 skipped, zero failed, 120.43s; focused 109 passed.
+Evidence: evidence/C6-world-media-qualification.json (actual source/artifact hashes).
+No render process pending. Optional new local generation may reuse the identical
+validated cached scene/film bytes and run the repaired verifier; preserve original
+failed generation. New candidate hosted CI pending; do not transfer f8feae2 results.
 
-Next: finish this qualification and preserve failed outputs if any; complete C6
+Next: publish a new locally verified generation from cached bytes, inspect CI, complete C6
 flat/portrait/visibility corpus and record editorial review separately. Do not mark
 C6 complete from world-only metadata, unit tests or geometry checks. No independent
 editorial quality, C14 or release readiness claim. ACE 47a402ba isolated candidate,

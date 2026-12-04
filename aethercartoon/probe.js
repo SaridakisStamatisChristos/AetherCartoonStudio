@@ -12,6 +12,10 @@
   }
   function seek(root, tl, t) {
     tl.pause();
+    // C6: native camera fromTo clocks use immediateRender:false. A cold seek
+    // from 0 to 0 does not initialize them. Match native frame-zero/rewind
+    // semantics without dropping that frame or changing the production scene.
+    if (cfg.framing && t === 0) tl.totalTime(0.000001, false);
     tl.totalTime(t, false);
     var clips = root.querySelectorAll('.clip[data-start]');
     for (var i = 0; i < clips.length; i++) {
@@ -62,11 +66,21 @@
   // A9 / NEW-A8-05: boxes of the rig's limb groups (the arm group holds the forearm and hand; the leg group the shin
   // and foot), so the verifier can measure rendered change where a thin limb moves, not diluted over the whole body.
   var LIMBS = { armL: 'batL', armR: 'batR', legL: 'chanL', legR: 'chanR' };
-  function limbs(el, rr) {
+  function limbs(el, rr, foundry) {
     var o = {}, n = 0;
     for (var k in LIMBS) {
       var b = box(el[LIMBS[k]], rr);
       if (b && b[2] > 0 && b[3] > 0) { o[k] = b; n++; }
+    }
+    // C6: a visible Foundry animal tail is a thin moving appendage just like
+    // A9's arm. Include its stroke/AA footprint; legacy pets keep their old basis.
+    if (foundry && el.duoi && shown(el.duoi)) {
+      var tail = el.duoi, tb = tail.getBBox(), stroke = +tail.getAttribute('stroke-width') || 0;
+      if (stroke > 0 && (tb.width > 0 || tb.height > 0)) {
+        var pad = stroke/2+1;
+        var region = svgBox(tail, rr, {x:tb.x-pad,y:tb.y-pad,width:tb.width+2*pad,height:tb.height+2*pad});
+        if (region) { o.petTail = region; n++; }
+      }
     }
     return n ? o : null;
   }
@@ -177,7 +191,7 @@
                  // Hidden teeth/tongue retain old path data and inflate the group's bbox.
                  // Measure the actual mouth outline; keep the group's stable origin.
                  body: box(rig.svg || host, rr), face: box(rig.el.khuon, rr), mouth: box(foundry ? rig.el.mieng || rig.el.momG : rig.el.momG, rr), mouth_origin: origin(rig.el.momG, rr),
-                 limbs: limbs(rig.el, rr),
+                 limbs: limbs(rig.el, rr, foundry),
                  mieng: +(+(rig.s && rig.s.mieng) || 0).toFixed(4), pose: cfg.pose ? pose(rig) : undefined }, foundry ? mouthGeometry(rig, rr) : {});
       });
       var machines = mechanical.map(function (entry) {

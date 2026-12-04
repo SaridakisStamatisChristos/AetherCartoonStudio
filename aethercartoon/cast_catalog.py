@@ -50,7 +50,9 @@ def load_catalog(settings=None,*,variants=()):
     bridge=(root/"tools/scenelib/world.py").read_bytes()
     pinned=_run(["git","show","HEAD:tools/scenelib/world.py"],root)
     value["production"]=world_admission(bridge,pinned)
-    return Catalog(value,head)
+    catalog=Catalog(value,head)
+    catalog.source_root=root  # trusted execution handle, never serialized/model-facing
+    return catalog
 
 
 def world_admission(bridge: bytes,pinned: bytes) -> dict:

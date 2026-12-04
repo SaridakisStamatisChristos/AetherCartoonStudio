@@ -9,6 +9,7 @@ import copy
 from fractions import Fraction
 from pathlib import Path
 import re
+import subprocess
 
 from .config import AetherError
 from .project_schema import canonical, decode, sha
@@ -17,6 +18,28 @@ from .probe import probe_composition
 from .shot_plan import frame_count
 from . import schema as S
 from .offline_audit import audit_composition
+from .expect import parse_composition
+
+
+def verify_native_world(world: dict, width: int, height: int, catalog) -> None:
+    """Rebuild the claimed loader before executing it; a self-hash isn't provenance."""
+    root=getattr(catalog,'source_root',None)
+    if root is None:
+        raise AetherError('SHOT_TRUSTED_CATALOG_ROOT_REQUIRED')
+    actors=[]
+    for row in world.get('mechanical',[]):
+        keys=('name','ref','mark','height','steps') if 'steps' in row else ('name','ref','mark','height','start','duration','action')
+        actors.append({k:row[k] for k in keys})
+    track=[dict(row,start=row['start']/1000,duration=row['duration']/1000) for row in world.get('cameraTrack',[])]
+    request={'environment':world['selection'],'mechanical':actors,'width':width,'height':height,'cameraTrack':track}
+    try:
+        result=subprocess.run(['node',str(root/'foundry/b117-world.mjs'),'compile'],cwd=root,
+                              input=canonical(request),capture_output=True,timeout=60,check=True)
+        expected=decode(result.stdout,8*1024*1024)
+    except (OSError,subprocess.SubprocessError):
+        raise AetherError('SHOT_NATIVE_LOADER_REBUILD_FAILED') from None
+    if expected['digest']!=world['digest'] or expected['sources']!=world['sources']:
+        raise AetherError('SHOT_NATIVE_LOADER_NOT_REPRODUCIBLE')
 
 
 def inspect_composition(comp: Path, fps: int, catalog, *, chrome: str) -> dict:
@@ -49,6 +72,8 @@ def inspect_composition(comp: Path, fps: int, catalog, *, chrome: str) -> dict:
     page = read_limited(comp / 'index.html', 2 * 1024 * 1024).decode('utf-8')
     if page.count(loader) != 1:
         raise AetherError("SHOT_WORLD_LOADER_REFERENCE_MISMATCH")
+    compiled=parse_composition(comp/'index.html')
+    verify_native_world(world,int(compiled['width']),int(compiled['height']),catalog)
     # Bind every non-camera compiled input. Replacing just the pinned world
     # loader must not authorize changed dialogue, actions, identities or assets.
     semantic = {k:v for k,v in inventory.items() if k not in {world_name, loader, 'index.html', '.aether-compile.json'}}
@@ -76,5 +101,6 @@ def inspect_composition(comp: Path, fps: int, catalog, *, chrome: str) -> dict:
             'duration_ms_floor':int(Fraction(str(observed['duration'])) * 1000),
             'environment':copy.deepcopy(world['selection']), 'actors':actors, 'events':events,
             'mechanical':mechanical, 'catalog_sha256':catalog.sha256,
-            'composition_sha256':sha(canonical(inventory)), 'semantic_sha256':sha(canonical(semantic)),
+            'composition_sha256':sha(canonical({k:v for k,v in inventory.items() if k!='.aether-compile.json'})),
+            'semantic_sha256':sha(canonical(semantic)),
             'cameraTrack':[dict(row, start=row['start']/1000, duration=row['duration']/1000) for row in world.get('cameraTrack', [])]}

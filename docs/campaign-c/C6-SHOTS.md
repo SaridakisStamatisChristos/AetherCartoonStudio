@@ -107,3 +107,50 @@ thresholds and no inherited C5 contrast waiver.
 Full C6 remains OPEN: flat framing adapter/corpus, portrait and intentional
 visibility/occlusion cases, exact-head hosted CI, real pixel/control calibration
 and independent editorial review still need recorded dispositions. No C7–C14 work.
+
+
+## Actual world-film qualification and causal repairs
+
+One new native 1920x1080 film rendered both original C5 scenes; four Kokoro clips
+were reused. Initial A verification passed every applicable check except scene-2
+Fern motion: whole-body peak 1.976 against 2.1. All mouth checks passed (Amira
+contrast 9.69 / 6.45), with no C5 waiver and no threshold changes. Failed generation
+and original FAIL report remain intact. Evidence: C6-world-media-qualification.json.
+
+The observed motion was native tail angle `duoi`, not absent animation. A9 already
+measures thin human appendages in their own region, using the body's downscale and
+subpixel camera compensation. Native Foundry tails had no such region. A synthetic
+thin-tail reproducer failed before the repair. The same A9 machinery now includes
+a visible, positive-stroke Foundry tail's full stroke/AA footprint, gated by its
+own `duoi`/`duoiCong` changes. Legacy pets and all numeric thresholds are unchanged.
+On the preserved native pixels Fern peak is 15.524, mean 12.809, rho 0.942. A frozen
+frame under a pan is rejected (Fern peak 0.796); freezing just the tail is rejected
+(Fern peak 0.904) while both humans still pass. These codec mutants are negative
+controls, not fresh native renders or acceptance films. Independent synthetic and
+real-pixel counterexamples now pass; the full local suite passed 738/11 skipped,
+zero failures, 120.43 seconds. Focused acceptance/planning checks passed 109.
+
+Two C6 checker defects were reproduced and repaired. A's evidence copy deliberately
+omits `.aether-compile.json`; rendered-composition identity now consistently excludes
+that cache bookkeeping file, while still hashing every actual compiled input. A
+self-consistent loader filename/hash cannot assert native provenance: context now
+rebuilds the exact native world program from its data using the trusted pinned
+compiler before probing, and compares its digest/source list.
+
+At frame zero a cold `totalTime(0)` had not initialized native camera clocks using
+`immediateRender:false`. The reference camera differed from the encoded film: patch
+MAE 36–50, P95 106–117. Priming at 0.000001 then returning to zero matches a normal
+rewind from 8 seconds and the film (MAE 1.37–1.71, P95 3–4). C6-only framing probes
+and reference capture now perform that initialization. No production frame was
+changed, dropped or excluded to obtain a pass. Corrected C6 checks pass 378 native
+subject samples and 39 decoded subject patches; all 39 shifted-image controls fail.
+Maximum positive MAE is 1.9173 and P95 is 7, versus unchanged new-check limits
+10/35. Contact sheets and old/new reports remain in ignored qualification scratch.
+
+A read-only recheck of the same encoded film now passes all applicable A gates.
+The original FAIL report is byte-identical to its recorded hash. No second native
+render was needed. Portrait native compile/probe also passes 180 subject samples,
+with zero additional films; portrait pixel qualification remains UNVERIFIED.
+Same-assistant image inspection is not independent editorial acceptance. Full C6
+is still PARTIAL: flat camera integration and remaining corpus/visibility cases
+remain open. New exact-head hosted CI is required for these measurement repairs.

@@ -90,7 +90,8 @@ def check_media(plan, geometry, generation: Path, destination: Path, settings) -
             page.call('Network.enable');page.call('Network.setBlockedURLs',{'urls':['http://*','https://*']})
             page.evaluate('gsap.ticker.sleep();window.__shotTL=window.__timelines['+json.dumps(scene.id)+'];__shotTL.pause();void 0;')
             for f in selected:
-                page.evaluate('__shotTL.totalTime('+str(f/exp.fps)+',false);document.querySelectorAll(".clip[data-start]").forEach(e=>{const t='+str(f/exp.fps)+';e.style.visibility=t>=+e.dataset.start&&t<+e.dataset.start+(+e.dataset.duration||Infinity)?"":"hidden"});void 0;')
+                prime='__shotTL.totalTime(.000001,false);' if f==0 else ''
+                page.evaluate(prime+'__shotTL.totalTime('+str(f/exp.fps)+',false);document.querySelectorAll(".clip[data-start]").forEach(e=>{const t='+str(f/exp.fps)+';e.style.visibility=t>=+e.dataset.start&&t<+e.dataset.start+(+e.dataset.duration||Infinity)?"":"hidden"});void 0;')
                 png=page.capture()
                 result=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-vf',f'scale={exp.width}:{exp.height}:flags=lanczos',
                                        '-f','rawvideo','-pix_fmt','gray','pipe:1'],input=png,capture_output=True,timeout=30)
